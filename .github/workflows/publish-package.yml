@@ -13,6 +13,7 @@ on:
           - ncurses
           - zsh
           - clang
+          - flang
           - ca-certificates
           - git
           - openssl
@@ -392,10 +393,10 @@ jobs:
           YURTOS_X86_SOURCE: ${{ github.workspace }}/sources/yurtos-x86
           HOST_PYTHON: ${{ steps.host-python.outputs.python-path }}
           PORT: ${{ inputs.package }}
-          # node's and clang's ports fetch their pinned YurtOS/yurt-node and
-          # YurtOS/yurt-clang releases (private) with gh: the two builds that
+          # Node, Clang and Flang fetch pinned releases from private producer
+          # repositories with gh. Only these builds
           # get the read token in their environment.
-          GH_TOKEN: ${{ (inputs.package == 'node' || inputs.package == 'clang') && secrets.PACKAGE_READ_TOKEN || '' }}
+          GH_TOKEN: ${{ contains(fromJSON('["node", "clang", "flang"]'), inputs.package) && secrets.PACKAGE_READ_TOKEN || '' }}
           # numpy and pyzmq were built by the dependency step (outside it,
           # their build would not find cpython-base); pack those stages.
           YURT_PACKAGE_SKIP_BUILD: ${{ (inputs.package == 'numpy' || inputs.package == 'pyzmq') && '1' || '0' }}
