@@ -92,7 +92,7 @@ jobs:
     # A hang fails here, not at GitHub's 6-hour default. 45 minutes: the
     # slowest of the first 39 runs took 19.9. clang packs a pinned
     # yurt-clang release and builds no LLVM.
-    timeout-minutes: 45
+    timeout-minutes: ${{ contains(fromJSON('["python", "numpy", "python-dev"]'), inputs.package) && 90 || 45 }}
     outputs:
       ports_sha: ${{ steps.ports.outputs.sha }}
       pkg_sha: ${{ steps.pkg.outputs.sha }}
@@ -333,6 +333,41 @@ jobs:
           scripts/install-yurt-sdk-release.sh
           scripts/publish-yurt-sdk-github-env.sh "$PWD/target/yurt-sdk"
 
+      - name: Resolve Reference LAPACK support
+        id: reference-lapack
+        if: contains(fromJSON('["python", "numpy", "python-dev"]'), inputs.package)
+        run: |
+          if test -x yurt-ports/ports/reference-lapack/scripts/build.sh; then
+            echo "required=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install the pinned Yurt build environment for Reference LAPACK
+        if: steps.reference-lapack.outputs.required == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.PACKAGE_READ_TOKEN }}
+        run: |
+          set -euo pipefail
+          source yurt-ports/.github/ci-pins.env
+          gh api "repos/$YURT_CLI_REPO" --silent || {
+            echo "::error::PACKAGE_READ_TOKEN needs Contents: read on $YURT_CLI_REPO"
+            exit 1
+          }
+          gh release download "$YURT_CLI_RELEASE" --repo "$YURT_CLI_REPO" --pattern "$YURT_CLI_ASSET" --dir "$RUNNER_TEMP"
+          gh release download "$IMAGE_RELEASE" --repo "$IMAGE_REPO" --pattern playground-image.yurtimg --dir "$RUNNER_TEMP"
+          printf '%s  %s\n' "$YURT_CLI_SHA256" "$RUNNER_TEMP/$YURT_CLI_ASSET" | sha256sum -c -
+          printf '%s  %s\n' "$IMAGE_SHA256" "$RUNNER_TEMP/playground-image.yurtimg" | sha256sum -c -
+          sudo apt-get install -y -q "$RUNNER_TEMP/$YURT_CLI_ASSET"
+          printf '%s\n' "YURT_CLI=yurt" "YURT_IMAGE=$RUNNER_TEMP/playground-image.yurtimg" >> "$GITHUB_ENV"
+
+      - name: Stage the native compilers for Reference LAPACK
+        if: steps.reference-lapack.outputs.required == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.PACKAGE_READ_TOKEN }}
+        run: |
+          set -euo pipefail
+          yurt-ports/ports/clang/scripts/build.sh
+          yurt-ports/ports/flang/scripts/build.sh
+
       - name: Build dependency stages
         if: >-
           inputs.package == 'curl' || inputs.package == 'git' ||
@@ -343,6 +378,7 @@ jobs:
         env:
           YURT_KERNEL_ROOT: ${{ github.workspace }}/yurtos-kernel
           PACKAGE: ${{ inputs.package }}
+          REFERENCE_LAPACK_REQUIRED: ${{ steps.reference-lapack.outputs.required }}
           HOST_PYTHON: ${{ steps.host-python.outputs.python-path }}
           # Every step builds from source here; nothing is read from or
           # stored in a port cache.
@@ -357,14 +393,18 @@ jobs:
           # the interpreter the python package (ports/python) is composed
           # from. perl links zlib and bzip2.
           chain="zlib bzip2 xz openssl libzmq sqlite cpython-base"
+          blas=""
+          if [[ "$REFERENCE_LAPACK_REQUIRED" == true ]]; then
+            blas=" reference-lapack"
+          fi
           case "$PACKAGE" in
             curl) ports="zlib openssl" ;;
             git) ports="zlib openssl curl" ;;
-            numpy) ports="$chain numpy" ;;
+            numpy) ports="$chain$blas numpy" ;;
             pyzmq) ports="$chain pyzmq" ;;
-            python) ports="$chain pyzmq numpy cpython" ;;
+            python) ports="$chain pyzmq$blas numpy cpython" ;;
             # Headers and libpython from the same cpython stage as python.
-            python-dev) ports="$chain pyzmq numpy cpython" ;;
+            python-dev) ports="$chain pyzmq$blas numpy cpython" ;;
             # The sealable interpreter: C-only, so the chain without
             # cpython-base; its build checks the kernel would admit it.
             python-seal) ports="zlib bzip2 xz openssl libzmq sqlite cpython-seal" ;;

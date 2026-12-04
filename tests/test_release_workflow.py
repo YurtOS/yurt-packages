@@ -205,6 +205,21 @@ class PublishPackagePortsTest(unittest.TestCase):
         self.assertIn("git merge-base --is-ancestor HEAD origin/main", self.step("The yurt-ports commit is on main")["run"])
         self.assertLess(names.index("The yurt-ports commit is on main"), names.index("Build package artifact"))
 
+    def test_reference_lapack_build_uses_isolated_compiler_credentials(self) -> None:
+        native = self.step("Stage the native compilers for Reference LAPACK")
+        self.assertIn("ports/flang/scripts/build.sh", native["run"])
+        self.assertIn("ports/clang/scripts/build.sh", native["run"])
+        self.assertIn("PACKAGE_READ_TOKEN", native["env"]["GH_TOKEN"])
+        deps = self.step("Build dependency stages")
+        self.assertNotIn("PACKAGE_READ_TOKEN", str(deps))
+        resolve = self.step("Resolve Reference LAPACK support")
+        self.assertIn("test -x yurt-ports/ports/reference-lapack/scripts/build.sh", resolve["run"])
+        self.assertIn("steps.reference-lapack.outputs.required", native["if"])
+        self.assertIn('blas=" reference-lapack"', deps["run"])
+        self.assertIn('blas=""', deps["run"])
+        names = [step.get("name") for step in self.steps]
+        self.assertLess(names.index(native["name"]), names.index(deps["name"]))
+
     def test_the_cpython_chain_is_built_before_its_packages(self) -> None:
         deps = self.step("Build dependency stages")
         for package in ["python", "numpy", "pyzmq", "python-seal", "python-dev", "perl", "curl", "git"]:
@@ -216,13 +231,13 @@ class PublishPackagePortsTest(unittest.TestCase):
         run = deps["run"]
         self.assertIn('chain="zlib bzip2 xz openssl libzmq sqlite cpython-base"', run)
         # python's interpreter links numpy's and pyzmq's extensions in.
-        self.assertIn('python) ports="$chain pyzmq numpy cpython" ;;', run)
+        self.assertIn('python) ports="$chain pyzmq$blas numpy cpython" ;;', run)
         # python-dev packs headers and libpython from that same cpython stage.
-        self.assertIn('python-dev) ports="$chain pyzmq numpy cpython" ;;', run)
+        self.assertIn('python-dev) ports="$chain pyzmq$blas numpy cpython" ;;', run)
         # numpy and pyzmq build here, against cpython-base (their own
         # build.sh outside port-cache.sh would look for cpython's full
         # stage), and the package step only packs them.
-        self.assertIn('numpy) ports="$chain numpy" ;;', run)
+        self.assertIn('numpy) ports="$chain$blas numpy" ;;', run)
         self.assertIn('pyzmq) ports="$chain pyzmq" ;;', run)
         # The sealable interpreter builds C-only, its admission check included.
         self.assertIn('python-seal) ports="zlib bzip2 xz openssl libzmq sqlite cpython-seal" ;;', run)
