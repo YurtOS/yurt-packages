@@ -19,7 +19,10 @@ class JobTimeoutTest(unittest.TestCase):
         # Publish Package: the slowest of its first 39 runs took 19.9 minutes. clang packs a
         # pinned yurt-clang release (no LLVM build). The CI jobs take a few minutes.
         jobs = yaml.safe_load((WORKFLOWS / "publish-package.yml").read_text())["jobs"]
-        self.assertEqual(jobs["build"]["timeout-minutes"], 45)
+        self.assertEqual(
+            jobs["build"]["timeout-minutes"],
+            "${{ contains(fromJSON('[\"python\", \"numpy\", \"python-dev\"]'), inputs.package) && 90 || 45 }}",
+        )
         # The publish job builds yurt-repo-ci from cold and commits.
         self.assertEqual(jobs["publish"]["timeout-minutes"], 20)
         # The push job runs git only.

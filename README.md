@@ -76,7 +76,8 @@ anything is built, the workflow's "Publish only a new version" step
 **Tokens.** `build` reads the private repositories with `PACKAGE_READ_TOKEN`,
 a repository secret: a fine-grained token with Contents: read on yurt-ports,
 yurt-pkg, yurtos-kernel, yurt-toolchain and yurt-rust (the guest SDK
-installer fetches both releases), yurt-node, yurt-go and yurt-clang.
+installer fetches both releases), yurt-node, yurt-go, yurt-clang and
+yurt-sandbox (the pinned CLI for the Reference LAPACK build).
 `publish` reads yurt-ports and yurt-pkg with it. Only the last step of `push`
 gets `PACKAGE_PUBLISH_TOKEN`; `publish`, which builds and runs yurt-repo-ci
 and its crates' build scripts, never sees it. No job's `GITHUB_TOKEN` can
