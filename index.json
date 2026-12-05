@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "index_version": 80,
-  "generated_at": "2026-12-05T06:02:50Z",
-  "expires_at": "2026-12-12T06:02:50Z",
+  "index_version": 81,
+  "generated_at": "2026-12-05T20:10:42Z",
+  "expires_at": "2026-12-12T20:10:42Z",
   "packages": {
     "btop": {
       "sha256": "82112629279a4a7346205a807dfb355f4a0c0f4df73d2d0e182aa3ad07db5ec3",
@@ -120,8 +120,8 @@
       "url": "packages/pkgconf.json"
     },
     "python": {
-      "sha256": "cdfb90d7fcd40e461a9235d0912543663233ed70c3e5d9f2cdcc79b23253e514",
-      "size": 1272,
+      "sha256": "c45a938a0b2c809b93e8bfacb4b51c5055fa5d0ad3e2bad48911bcd521650515",
+      "size": 1922,
       "url": "packages/python.json"
     },
     "python-dev": {
