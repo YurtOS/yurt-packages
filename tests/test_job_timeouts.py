@@ -21,7 +21,7 @@ class JobTimeoutTest(unittest.TestCase):
         jobs = yaml.safe_load((WORKFLOWS / "publish-package.yml").read_text())["jobs"]
         self.assertEqual(
             jobs["build"]["timeout-minutes"],
-            "${{ contains(fromJSON('[\"python\", \"numpy\", \"python-dev\"]'), inputs.package) && 90 || 45 }}",
+            "${{ contains(fromJSON('[\"python\", \"numpy\", \"python-dev\"]'), inputs.package) && 150 || 45 }}",
         )
         # The publish job builds yurt-repo-ci from cold and commits.
         self.assertEqual(jobs["publish"]["timeout-minutes"], 20)
