@@ -92,7 +92,9 @@ jobs:
     # A hang fails here, not at GitHub's 6-hour default. 45 minutes: the
     # slowest of the first 39 runs took 19.9. clang packs a pinned
     # yurt-clang release and builds no LLVM.
-    timeout-minutes: ${{ contains(fromJSON('["python", "numpy", "python-dev"]'), inputs.package) && 90 || 45 }}
+    # The Python, NumPy and python-dev builds compile LAPACK in Yurt. A
+    # successful AMD64 dry run took 87m32s and a slower run exceeded 90m.
+    timeout-minutes: ${{ contains(fromJSON('["python", "numpy", "python-dev"]'), inputs.package) && 150 || 45 }}
     outputs:
       ports_sha: ${{ steps.ports.outputs.sha }}
       pkg_sha: ${{ steps.pkg.outputs.sha }}
