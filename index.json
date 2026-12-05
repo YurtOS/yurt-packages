@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "index_version": 79,
-  "generated_at": "2026-12-05T05:02:02Z",
-  "expires_at": "2026-12-12T05:02:02Z",
+  "index_version": 80,
+  "generated_at": "2026-12-05T06:02:50Z",
+  "expires_at": "2026-12-12T06:02:50Z",
   "packages": {
     "btop": {
       "sha256": "82112629279a4a7346205a807dfb355f4a0c0f4df73d2d0e182aa3ad07db5ec3",
@@ -145,8 +145,8 @@
       "url": "packages/rtk.json"
     },
     "yurtos-x86": {
-      "sha256": "f062531848c90824a272a2c200084fb651a41aa1c1ad19aa311d2edad3979f55",
-      "size": 1015,
+      "sha256": "9196f86788a24f5a36df388342d926adb06646ab64fffb5111ee6f96f994388d",
+      "size": 1504,
       "url": "packages/yurtos-x86.json"
     },
     "zlib": {
