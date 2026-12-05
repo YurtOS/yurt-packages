@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "index_version": 83,
-  "generated_at": "2026-12-05T21:48:59Z",
-  "expires_at": "2026-12-12T21:48:59Z",
+  "index_version": 84,
+  "generated_at": "2026-12-05T21:54:25Z",
+  "expires_at": "2026-12-12T21:54:25Z",
   "packages": {
     "btop": {
       "sha256": "82112629279a4a7346205a807dfb355f4a0c0f4df73d2d0e182aa3ad07db5ec3",
@@ -55,8 +55,8 @@
       "url": "packages/go.json"
     },
     "jupyter-kernel": {
-      "sha256": "9bb8dc325cde15cb6bfeaecb851dacf4263df4151c740272c18eb3bc09aa5700",
-      "size": 1422,
+      "sha256": "2c705c8c329d8bafb652a7c2a08ad34189b7f98b36fe0c9c73702df43b11a376",
+      "size": 2143,
       "url": "packages/jupyter-kernel.json"
     },
     "lazygit": {
