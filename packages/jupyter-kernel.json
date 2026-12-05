@@ -48,6 +48,32 @@
         }
       ],
       "yanked": false
+    },
+    {
+      "version": "0.0.1",
+      "build": "yurt_2",
+      "url": "artifacts/jupyter-kernel/0.0.1/jupyter-kernel-0.0.1-yurt_2.yurtpkg",
+      "sha256": "eb9caded1181c667143f3dca99084a669453b0aeb0b2bae5997701eb5e0513ab",
+      "size": 8032876,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [
+        {
+          "name": "pip",
+          "req": "^26.1"
+        },
+        {
+          "name": "python",
+          "req": "^3.14"
+        },
+        {
+          "name": "pyzmq",
+          "req": "^26.4"
+        }
+      ],
+      "yanked": false
     }
   ]
 }
