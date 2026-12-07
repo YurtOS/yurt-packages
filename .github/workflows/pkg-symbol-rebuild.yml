@@ -100,20 +100,22 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/pkg-maps"
-          mv "$YURT_WASM_OPT" "$YURT_WASM_OPT.real"
-          cat > "$YURT_WASM_OPT" <<'WRAPPER'
+          cat > "$RUNNER_TEMP/map-optimizer" <<'WRAPPER'
           #!/usr/bin/env bash
           set -euo pipefail
           real="$0.real"
-          "$real" "$@"
-          case " $* " in
-            *" --asyncify "*)
-              dir=$(mktemp -d "$RUNNER_TEMP/pkg-maps/pass.XXXXXX")
-              "$real" "$@" --print-function-map -o "$dir/comparison.wasm" > "$dir/functions.txt"
-              ;;
-          esac
+          for arg in "$@"; do
+            if [[ $arg == --asyncify ]]; then
+              map=$(mktemp "$RUNNER_TEMP/pkg-maps/functions.XXXXXX")
+              exec "$real" "$@" --print-function-map > "$map"
+            fi
+          done
+          exec "$real" "$@"
           WRAPPER
-          chmod +x "$YURT_WASM_OPT"
+          while read -r opt; do
+            mv "$opt" "$opt.real"
+            install -m755 "$RUNNER_TEMP/map-optimizer" "$opt"
+          done < <(find -L "$YURT_TOOLCHAIN_ROOT" "$YURT_RUST_TOOLCHAIN_ROOT" "$HOME/.binaryen" -name wasm-opt -type f -exec realpath {} \; | sort -u)
       - name: Rebuild and compare shipped executable
         env:
           YURT_KERNEL_ROOT: ${{ github.workspace }}/yurtos-kernel
@@ -130,6 +132,7 @@ jobs:
           mkdir evidence
           cp "$exe" evidence/pkg.wasm
           cp -r "$RUNNER_TEMP/pkg-maps" evidence/
+          find evidence/pkg-maps -type f -size +0 | grep .
       - uses: actions/upload-artifact@v4
         with:
           name: pkg-symbol-evidence
