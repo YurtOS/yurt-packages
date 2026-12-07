@@ -1,0 +1,127 @@
+name: Rebuild shipped pkg with function map
+on:
+  push:
+    branches: [build/pkg-symbol-rebuild]
+permissions:
+  contents: read
+jobs:
+  rebuild:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      CARGO_TERM_COLOR: never
+    steps:
+      - name: Check out yurt-ports
+        uses: actions/checkout@v7
+        with:
+          repository: YurtOS/yurt-ports
+          path: yurt-ports
+          ref: f510efeab4d396b7d26046b6e15ea666b2eb5558
+          # main's history, for the check below.
+          fetch-depth: 0
+          token: ${{ secrets.PACKAGE_READ_TOKEN }}
+          # Read once here: no build step finds the token in a clone's
+          # git config.
+          persist-credentials: false
+
+      - name: Check out yurt-pkg
+        uses: actions/checkout@v7
+        with:
+          repository: YurtOS/yurt-pkg
+          ref: 14e9d9e2486a34e75b167b06fc1f18379c31eea1
+          path: yurt-pkg
+          token: ${{ secrets.PACKAGE_READ_TOKEN }}
+          # Read once here: no build step finds the token in a clone's
+          # git config.
+          persist-credentials: false
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@1.97.1
+        with:
+          targets: wasm32-wasip1,wasm32-wasip1-threads
+          components: rust-src
+
+      - name: Check out yurtos-kernel
+        uses: actions/checkout@v7
+        with:
+          repository: YurtOS/yurtos-kernel
+          ref: b3b415add45fc192170ce5614a01ef07ee6869f4
+          path: yurtos-kernel
+          token: ${{ secrets.PACKAGE_READ_TOKEN }}
+          # Read once here: no build step finds the token in a clone's
+          # git config.
+          persist-credentials: false
+
+      - name: Install Binaryen
+        run: |
+          set -euxo pipefail
+          BINARYEN_VER=131
+          curl -sSL -o /tmp/binaryen.tar.gz \
+            "https://github.com/WebAssembly/binaryen/releases/download/version_${BINARYEN_VER}/binaryen-version_${BINARYEN_VER}-x86_64-linux.tar.gz"
+          mkdir -p "$HOME/.binaryen"
+          tar -xzf /tmp/binaryen.tar.gz -C "$HOME/.binaryen" --strip-components=1
+          echo "$HOME/.binaryen/bin" >> "$GITHUB_PATH"
+
+      - name: Install WASI SDK
+        run: |
+          set -euxo pipefail
+          WASI_SDK_VER=33.0
+          curl -sSL -o /tmp/wasi-sdk.tar.gz \
+            "https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-${WASI_SDK_VER%%.*}/wasi-sdk-${WASI_SDK_VER}-x86_64-linux.tar.gz"
+          mkdir -p "$HOME/.local/share"
+          tar -xzf /tmp/wasi-sdk.tar.gz -C "$HOME/.local/share"
+          mv "$HOME/.local/share"/wasi-sdk-${WASI_SDK_VER}* "$HOME/.local/share/wasi-sdk"
+          echo "WASI_SDK_PATH=$HOME/.local/share/wasi-sdk" >> "$GITHUB_ENV"
+
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Install Yurt guest SDK
+        working-directory: yurtos-kernel
+        env:
+          GH_TOKEN: ${{ secrets.PACKAGE_READ_TOKEN }}
+        run: |
+          set -euxo pipefail
+          scripts/install-yurt-sdk-release.sh
+          scripts/publish-yurt-sdk-github-env.sh "$PWD/target/yurt-sdk"
+
+      - name: Record optimizer function maps
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/pkg-maps"
+          mv "$YURT_WASM_OPT" "$YURT_WASM_OPT.real"
+          cat > "$YURT_WASM_OPT" <<'WRAPPER'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          real="$0.real"
+          "$real" "$@"
+          case " $* " in
+            *" --asyncify "*)
+              dir=$(mktemp -d "$RUNNER_TEMP/pkg-maps/pass.XXXXXX")
+              "$real" "$@" --print-function-map -o "$dir/comparison.wasm" > "$dir/functions.txt"
+              ;;
+          esac
+          WRAPPER
+          chmod +x "$YURT_WASM_OPT"
+      - name: Rebuild and compare shipped executable
+        env:
+          YURT_KERNEL_ROOT: ${{ github.workspace }}/yurtos-kernel
+          YURT_ROOT: ${{ github.workspace }}/yurtos-kernel
+          YURT_RUST_STD: ${{ github.workspace }}/yurtos-kernel/abi/build/rust-std/1.95.0
+          YURT_PKG_ROOT: ${{ github.workspace }}/yurt-pkg
+          YURT_PKG_SOURCE: ${{ github.workspace }}/yurt-pkg
+        run: |
+          set -euo pipefail
+          yurt-ports/ports/pkg/scripts/package.sh
+          exe=yurt-ports/ports/pkg/build/stage/bin/pkg
+          echo "75ad716b3d93cea377cfc33f16a9764d0d70eca32e1e31c6a6b2db2c159c4c66  $exe" | sha256sum -c -
+          mkdir evidence
+          cp "$exe" evidence/pkg.wasm
+          cp -r "$RUNNER_TEMP/pkg-maps" evidence/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pkg-symbol-evidence
+          path: evidence/
+          if-no-files-found: error
