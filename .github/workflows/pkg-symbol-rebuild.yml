@@ -107,6 +107,9 @@ jobs:
           for arg in "$@"; do
             if [[ $arg == --asyncify ]]; then
               map=$(mktemp "$RUNNER_TEMP/pkg-maps/functions.XXXXXX")
+              args=("$@")
+              args[-1]="$map.named.wasm"
+              "$real" "${args[@]}" -g
               exec "$real" "$@" --print-function-map > "$map"
             fi
           done
