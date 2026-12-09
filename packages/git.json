@@ -1,0 +1,23 @@
+{
+  "name": "git",
+  "versions": [
+    {
+      "version": "2.55.0",
+      "build": "yurt_1",
+      "url": "artifacts/git/2.55.0/git-2.55.0-yurt_1.yurtpkg",
+      "sha256": "89d916704a165bc56efd767bdda8dac064b5d4cbe533f3f27d4f1282ab54f752",
+      "size": 10867650,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [
+        {
+          "name": "ca-certificates",
+          "req": "^2026.9.25"
+        }
+      ],
+      "yanked": false
+    }
+  ]
+}
