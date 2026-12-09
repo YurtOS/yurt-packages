@@ -387,8 +387,10 @@ jobs:
           YURT_PORT_CACHE: "off"
         run: |
           set -euxo pipefail
-          # curl and git link these ports' staged static libraries; git's
-          # curl stage itself needs the zlib and OpenSSL stages. The cpython
+          # curl and git link these ports' staged static libraries. git
+          # builds its own libcurl on the gnutls port (Git is GPL-2.0-only,
+          # so no OpenSSL: YurtOS/yurt-sandbox#527); nettle links gmp, and
+          # gnutls nettle and libtasn1. The cpython
           # chain is yurt-ports' scripts/build-playground-image.sh order:
           # numpy and pyzmq compile against cpython-base (the interpreter
           # without them), and the cpython step links their extensions into
@@ -401,7 +403,7 @@ jobs:
           fi
           case "$PACKAGE" in
             curl) ports="zlib openssl" ;;
-            git) ports="zlib openssl curl" ;;
+            git) ports="zlib gmp nettle libtasn1 gnutls" ;;
             numpy) ports="$chain$blas numpy" ;;
             pyzmq) ports="$chain pyzmq" ;;
             python) ports="$chain pyzmq$blas numpy cpython" ;;
