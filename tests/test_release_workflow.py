@@ -247,6 +247,15 @@ class PublishPackagePortsTest(unittest.TestCase):
             "${{ (inputs.package == 'numpy' || inputs.package == 'pyzmq') && '1' || '0' }}",
         )
 
+    def test_git_links_gnutls_not_openssl(self) -> None:
+        # Git is GPL-2.0-only: its HTTPS transport is a private libcurl on
+        # the gnutls port, never OpenSSL (YurtOS/yurt-sandbox#527).
+        run = self.step("Build dependency stages")["run"]
+        self.assertIn('git) ports="zlib gmp nettle libtasn1 gnutls" ;;', run)
+        git_line = next(line for line in run.splitlines() if line.strip().startswith("git)"))
+        self.assertNotIn("openssl", git_line)
+        self.assertNotIn("curl", git_line)
+
     def test_pkg_builds_its_pinned_yurt_pkg_against_a_fresh_sqlite(self) -> None:
         # rusqlite is not bundled on wasm32: the pkg port links the sqlite
         # port's stage, which nothing else in this job builds.
