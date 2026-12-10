@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "index_version": 96,
-  "generated_at": "2026-12-09T10:34:02Z",
-  "expires_at": "2026-12-16T10:34:02Z",
+  "index_version": 97,
+  "generated_at": "2026-12-10T08:34:08Z",
+  "expires_at": "2026-12-17T08:34:08Z",
   "packages": {
     "btop": {
       "sha256": "82112629279a4a7346205a807dfb355f4a0c0f4df73d2d0e182aa3ad07db5ec3",
@@ -60,8 +60,8 @@
       "url": "packages/glow.json"
     },
     "go": {
-      "sha256": "b69c760e9eefbb4757e5342aaa71ce3110e31ce32656c81b5c7bc9271516a261",
-      "size": 2974,
+      "sha256": "952192bbdf93bf621d1a51b462e91bb2a965e34608e78d873507fe33c4a79f04",
+      "size": 3563,
       "url": "packages/go.json"
     },
     "jq": {
