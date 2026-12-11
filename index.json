@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "index_version": 99,
-  "generated_at": "2026-12-11T18:19:49Z",
-  "expires_at": "2026-12-18T18:19:49Z",
+  "index_version": 100,
+  "generated_at": "2026-12-11T18:36:58Z",
+  "expires_at": "2026-12-18T18:36:58Z",
   "packages": {
     "btop": {
       "sha256": "82112629279a4a7346205a807dfb355f4a0c0f4df73d2d0e182aa3ad07db5ec3",
@@ -145,8 +145,8 @@
       "url": "packages/python-dev.json"
     },
     "python-seal": {
-      "sha256": "d3c71354860d341f53e177c8c41b6b61a8794e584cae0272fa3312dec3b4c1a3",
-      "size": 1533,
+      "sha256": "80f70b6e3ab55cc289382778443c5609e5cd51bf717dabd71d48e013c0c8e933",
+      "size": 2028,
       "url": "packages/python-seal.json"
     },
     "pyzmq": {
