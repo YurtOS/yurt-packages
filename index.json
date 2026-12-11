@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "index_version": 103,
-  "generated_at": "2026-12-11T22:00:15Z",
-  "expires_at": "2026-12-18T22:00:15Z",
+  "index_version": 104,
+  "generated_at": "2026-12-11T22:06:36Z",
+  "expires_at": "2026-12-18T22:06:36Z",
   "packages": {
     "btop": {
       "sha256": "82112629279a4a7346205a807dfb355f4a0c0f4df73d2d0e182aa3ad07db5ec3",
@@ -70,8 +70,8 @@
       "url": "packages/jq.json"
     },
     "jupyter-kernel": {
-      "sha256": "2c705c8c329d8bafb652a7c2a08ad34189b7f98b36fe0c9c73702df43b11a376",
-      "size": 2143,
+      "sha256": "01cf36448d0c49302052208e8f887d2078b27f9728cc8274a7dfa3ab8190cb62",
+      "size": 2864,
       "url": "packages/jupyter-kernel.json"
     },
     "lazygit": {
