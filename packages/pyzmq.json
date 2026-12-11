@@ -54,6 +54,24 @@
         }
       ],
       "yanked": false
+    },
+    {
+      "version": "26.4.0",
+      "build": "yurt_3",
+      "url": "artifacts/pyzmq/26.4.0/pyzmq-26.4.0-yurt_3.yurtpkg",
+      "sha256": "b0172156ce8094038338e0fcfe48ce55205963782e04b849217f663495e435e6",
+      "size": 85942,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [
+        {
+          "name": "python",
+          "req": "^3.14"
+        }
+      ],
+      "yanked": false
     }
   ]
 }
