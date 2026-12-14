@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "index_version": 105,
-  "generated_at": "2026-12-11T22:19:32Z",
-  "expires_at": "2026-12-18T22:19:32Z",
+  "index_version": 106,
+  "generated_at": "2026-12-14T05:29:57Z",
+  "expires_at": "2026-12-21T05:29:57Z",
   "packages": {
     "btop": {
       "sha256": "82112629279a4a7346205a807dfb355f4a0c0f4df73d2d0e182aa3ad07db5ec3",
