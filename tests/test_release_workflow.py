@@ -229,7 +229,9 @@ class PublishPackagePortsTest(unittest.TestCase):
         for package in ["python", "numpy", "pyzmq", "python-seal", "python-dev"]:
             self.assertIn(f"inputs.package == '{package}'", host["if"])
         run = deps["run"]
-        self.assertIn('chain="zlib bzip2 xz openssl libzmq sqlite cpython-base"', run)
+        # libffi before either interpreter: without its stage cpython builds
+        # with _ctypes disabled and only `import ctypes` would tell.
+        self.assertIn('chain="zlib bzip2 xz openssl libzmq sqlite libffi cpython-base"', run)
         # python's interpreter links numpy's and pyzmq's extensions in.
         self.assertIn('python) ports="$chain pyzmq$blas numpy cpython" ;;', run)
         # python-dev packs headers and libpython from that same cpython stage.
@@ -240,7 +242,7 @@ class PublishPackagePortsTest(unittest.TestCase):
         self.assertIn('numpy) ports="$chain$blas numpy" ;;', run)
         self.assertIn('pyzmq) ports="$chain pyzmq" ;;', run)
         # The sealable interpreter builds C-only, its admission check included.
-        self.assertIn('python-seal) ports="zlib bzip2 xz openssl libzmq sqlite cpython-seal" ;;', run)
+        self.assertIn('python-seal) ports="zlib bzip2 xz openssl libzmq sqlite libffi cpython-seal" ;;', run)
         self.assertEqual(deps["env"]["YURT_PORT_CACHE"], "off")
         self.assertEqual(
             self.step("Build package artifact")["env"]["YURT_PACKAGE_SKIP_BUILD"],
