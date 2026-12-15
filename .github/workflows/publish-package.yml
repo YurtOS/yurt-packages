@@ -395,8 +395,10 @@ jobs:
           # numpy and pyzmq compile against cpython-base (the interpreter
           # without them), and the cpython step links their extensions into
           # the interpreter the python package (ports/python) is composed
-          # from. perl links zlib and bzip2.
-          chain="zlib bzip2 xz openssl libzmq sqlite cpython-base"
+          # from. cpython's _ctypes links libffi, and cpython builds without
+          # _ctypes when libffi's stage is missing (yurt-ports#225). perl
+          # links zlib and bzip2.
+          chain="zlib bzip2 xz openssl libzmq sqlite libffi cpython-base"
           blas=""
           if [[ "$REFERENCE_LAPACK_REQUIRED" == true ]]; then
             blas=" reference-lapack"
@@ -411,7 +413,7 @@ jobs:
             python-dev) ports="$chain pyzmq$blas numpy cpython" ;;
             # The sealable interpreter: C-only, so the chain without
             # cpython-base; its build checks the kernel would admit it.
-            python-seal) ports="zlib bzip2 xz openssl libzmq sqlite cpython-seal" ;;
+            python-seal) ports="zlib bzip2 xz openssl libzmq sqlite libffi cpython-seal" ;;
             perl) ports="zlib bzip2" ;;
             # rusqlite is not bundled on wasm32: pkg links the sqlite stage.
             pkg) ports="sqlite" ;;

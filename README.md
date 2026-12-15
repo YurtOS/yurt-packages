@@ -121,8 +121,9 @@ a sandbox picks up a new build with `pkg update` / `pkg upgrade`. Notes:
   changed between the two, and the shared `yurt_0` marks it as the same set.
   - The `python`, `numpy`, `pyzmq` and `python-dev` runs build the cpython
     chain first, with yurt-ports' `scripts/port-cache.sh`, cache off: zlib,
-    bzip2, xz, OpenSSL, libzmq, SQLite and the interpreter the extensions
-    compile against.
+    bzip2, xz, OpenSSL, libzmq, SQLite, libffi (cpython's `_ctypes`) and the
+    interpreter the extensions compile against. libffi needs yurt-ports#386 on
+    the commit being built.
   - `python` then builds pyzmq, numpy and the interpreter with them linked in,
     and packs it.
   - `numpy` and `pyzmq` build themselves.
