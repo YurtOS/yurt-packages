@@ -128,7 +128,7 @@ a sandbox picks up a new build with `pkg update` / `pkg upgrade`. Notes:
     and packs it.
   - `numpy` and `pyzmq` build themselves.
   - `python-dev` builds the same chain as `python` and packs the headers,
-    `libpython3.14.a`, `config-3.14` and pkg-config files from its cpython
+    `libpython3.14.a`, `config-3.14-wasm32-linux-musl` and pkg-config files from its cpython
     stage.
   - `python-seal` builds the C-only sealable interpreter (`cpython-seal`), whose
     build fails if the kernel's checkpoint admission would refuse it.
