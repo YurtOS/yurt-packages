@@ -189,21 +189,23 @@ class PublishPushTest(unittest.TestCase):
         tamper=None,
         sha256: str = ARCHIVE_SHA256,
         zlib_sha256: str | None = None,
+        releases: str | None = None,
     ) -> subprocess.CompletedProcess[str]:
         """The publish job's "Commit repository update" step; then, on a fresh runner, the push
         job's "Verify the commit" and "Push to main", each step with only the env the workflow
         gives it. `tamper(work)` stands in for a publish job that changes its commit after the
         commit step: it runs on the publish clone, and the hand-over bundle is made again.
         With `zlib_sha256`, the run publishes zlib 1.3.1-2 too, and the build reported that
-        sha256 for it."""
+        sha256 for it. `releases` replaces the versions and builds the build job recorded."""
         packages, archives = "zstd", ARCHIVE
-        releases, sha256s = "zstd/1.5.7/1", f"zstd={sha256}"
+        recorded, sha256s = "zstd/1.5.7/1", f"zstd={sha256}"
         if zlib_sha256 is not None:
             self.write(self.work / ZLIB_ARCHIVE, ZLIB_TEXT)
             self.write(self.work / f"{ZLIB_ARCHIVE}.bundle", "local test fixture bundle\n")
             self.write(self.work / "packages/zlib.json", '{"name": "zlib", "versions": ["1.3.1-1", "1.3.1-2"]}\n')
             packages, archives = "zstd zlib", f"{ARCHIVE} {ZLIB_ARCHIVE}"
-            releases, sha256s = f"{releases} zlib/1.3.1/2", f"{sha256s} zlib={zlib_sha256}"
+            recorded, sha256s = f"{recorded} zlib/1.3.1/2", f"{sha256s} zlib={zlib_sha256}"
+        releases = recorded if releases is None else releases
         publish_temp = self.tmp / "publish-temp"
         publish_temp.mkdir(exist_ok=True)
         outputs = publish_temp / "github-output"
@@ -292,6 +294,22 @@ class PublishPushTest(unittest.TestCase):
     def test_the_push_job_checks_every_package_sha256(self) -> None:
         # The first package matches; only the second's archive differs from what the build hashed.
         self.assert_not_pushed(self.run_step(zlib_sha256="0" * 64), f"{ZLIB_ARCHIVE}'s sha256")
+
+    def test_the_push_job_refuses_a_commit_without_one_of_the_packages(self) -> None:
+        # Two packages in the input, but the commit carries only zstd: zlib's archive is gone
+        # and its metadata is back to main's.
+        result = self.run_step(
+            zlib_sha256=ZLIB_SHA256,
+            tamper=self.amend({ZLIB_ARCHIVE: None, "packages/zlib.json": '{"name": "zlib"}\n'}),
+        )
+        self.assert_not_pushed(result, f"the commit must add zlib's archive and packages/zlib.json; it does not change {ZLIB_ARCHIVE}")
+
+    def test_the_push_job_needs_one_release_for_each_package(self) -> None:
+        for releases in ("zstd/1.5.7/1", "zstd/1.5.7/1 zlib/1.3.1/2 zlib/1.3.1/2"):
+            with self.subTest(releases=releases):
+                self.checkout()
+                result = self.run_step(zlib_sha256=ZLIB_SHA256, releases=releases)
+                self.assert_not_pushed(result, "the build job recorded no single version and build for zlib")
 
     # -- the push job trusts only what it verifies in the bundle ---------------------------
 
