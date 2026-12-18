@@ -1,6 +1,6 @@
 """Runs publish-package.yml's commit, hand-over and push steps against a local bare repository.
 
-The publish job's "Commit repository update" step commits one package's archive and metadata
+The publish job's "Commit repository update" step commits each package's archive and metadata
 and bundles the commit. The push job, on a fresh checkout of the run's commit, verifies the
 bundle ("Verify the commit") and pushes it to main ("Push to main"). Other writers (a
 merged pull request, a Release run) push to main while the build runs, so the step must rebase
@@ -32,6 +32,11 @@ REAL_GIT = shutil.which("git")
 ARCHIVE = "artifacts/zstd/1.5.7/zstd-1.5.7-1.yurtpkg"
 ARCHIVE_TEXT = "zstd archive\n"
 ARCHIVE_SHA256 = hashlib.sha256(ARCHIVE_TEXT.encode()).hexdigest()
+# A second package in the same run (the Python set publishes six): a new build of zlib, whose
+# metadata main already has, so the commit modifies packages/zlib.json instead of adding it.
+ZLIB_ARCHIVE = "artifacts/zlib/1.3.1/zlib-1.3.1-2.yurtpkg"
+ZLIB_TEXT = "zlib build 2\n"
+ZLIB_SHA256 = hashlib.sha256(ZLIB_TEXT.encode()).hexdigest()
 
 
 def step(name: str, job: str = "publish") -> dict:
@@ -183,11 +188,22 @@ class PublishPushTest(unittest.TestCase):
         extra: dict[str, str] | None = None,
         tamper=None,
         sha256: str = ARCHIVE_SHA256,
+        zlib_sha256: str | None = None,
     ) -> subprocess.CompletedProcess[str]:
         """The publish job's "Commit repository update" step; then, on a fresh runner, the push
         job's "Verify the commit" and "Push to main", each step with only the env the workflow
         gives it. `tamper(work)` stands in for a publish job that changes its commit after the
-        commit step: it runs on the publish clone, and the hand-over bundle is made again."""
+        commit step: it runs on the publish clone, and the hand-over bundle is made again.
+        With `zlib_sha256`, the run publishes zlib 1.3.1-2 too, and the build reported that
+        sha256 for it."""
+        packages, archives = "zstd", ARCHIVE
+        releases, sha256s = "zstd/1.5.7/1", f"zstd={sha256}"
+        if zlib_sha256 is not None:
+            self.write(self.work / ZLIB_ARCHIVE, ZLIB_TEXT)
+            self.write(self.work / f"{ZLIB_ARCHIVE}.bundle", "local test fixture bundle\n")
+            self.write(self.work / "packages/zlib.json", '{"name": "zlib", "versions": ["1.3.1-1", "1.3.1-2"]}\n')
+            packages, archives = "zstd zlib", f"{ARCHIVE} {ZLIB_ARCHIVE}"
+            releases, sha256s = f"{releases} zlib/1.3.1/2", f"{sha256s} zlib={zlib_sha256}"
         publish_temp = self.tmp / "publish-temp"
         publish_temp.mkdir(exist_ok=True)
         outputs = publish_temp / "github-output"
@@ -199,7 +215,7 @@ class PublishPushTest(unittest.TestCase):
         }
         commit = self.run_script(
             commit_step(),
-            {**base, "RUNNER_TEMP": str(publish_temp), "GITHUB_OUTPUT": str(outputs), "PACKAGES": "zstd", "ARCHIVES": ARCHIVE},
+            {**base, "RUNNER_TEMP": str(publish_temp), "GITHUB_OUTPUT": str(outputs), "PACKAGES": packages, "ARCHIVES": archives},
             self.work,
         )
         bundle = publish_temp / "handover" / "commit.bundle"
@@ -223,7 +239,7 @@ class PublishPushTest(unittest.TestCase):
         self.git("checkout", "-q", "-B", "main", "FETCH_HEAD", cwd=clone)
         env = {**base, "RUNNER_TEMP": str(push_temp)}
         verify = self.run_script(
-            verify_step(), {**env, "PACKAGES": "zstd", "RELEASES": "zstd/1.5.7/1", "SHA256S": f"zstd={sha256}"}, clone
+            verify_step(), {**env, "PACKAGES": packages, "RELEASES": releases, "SHA256S": sha256s}, clone
         )
         out, err = commit.stdout + verify.stdout, commit.stderr + verify.stderr
         if verify.returncode != 0:
@@ -248,12 +264,14 @@ class PublishPushTest(unittest.TestCase):
         self.assertIn(message, result.stdout + result.stderr)
         self.assertEqual(self.head(), self.start)
 
-    def assert_published_on(self, parent: str, result: subprocess.CompletedProcess[str]) -> None:
+    def assert_published_on(
+        self, parent: str, result: subprocess.CompletedProcess[str], files: tuple[str, ...] = (ARCHIVE, "packages/zstd.json")
+    ) -> None:
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         head = self.head()
         self.assertEqual(self.git("--git-dir", str(self.origin), "rev-parse", f"{head}^"), parent)
-        files = self.git("--git-dir", str(self.origin), "diff", "--name-only", parent, head).splitlines()
-        self.assertEqual(sorted(files), sorted([ARCHIVE, "packages/zstd.json"]))
+        changed = self.git("--git-dir", str(self.origin), "diff", "--name-only", parent, head).splitlines()
+        self.assertEqual(sorted(changed), sorted(files))
 
     def assert_refused(self, head: str, result: subprocess.CompletedProcess[str], path: str) -> None:
         self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -265,6 +283,15 @@ class PublishPushTest(unittest.TestCase):
 
     def test_pushes_when_main_did_not_move(self) -> None:
         self.assert_published_on(self.start, self.run_step())
+
+    def test_publishes_two_packages_in_one_commit(self) -> None:
+        result = self.run_step(zlib_sha256=ZLIB_SHA256)
+        self.assert_published_on(self.start, result, (ARCHIVE, "packages/zstd.json", ZLIB_ARCHIVE, "packages/zlib.json"))
+        self.assertEqual(self.git("--git-dir", str(self.origin), "show", f"main:{ZLIB_ARCHIVE}"), ZLIB_TEXT.strip())
+
+    def test_the_push_job_checks_every_package_sha256(self) -> None:
+        # The first package matches; only the second's archive differs from what the build hashed.
+        self.assert_not_pushed(self.run_step(zlib_sha256="0" * 64), f"{ZLIB_ARCHIVE}'s sha256")
 
     # -- the push job trusts only what it verifies in the bundle ---------------------------
 

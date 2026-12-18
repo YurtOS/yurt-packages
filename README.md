@@ -111,27 +111,30 @@ a sandbox picks up a new build with `pkg update` / `pkg upgrade`. Notes:
   hold only the Python files that go with them, `python-seal` (the
   playground's Suspend/Resume interpreter) runs `python`'s standard library,
   and `python-dev` holds the headers and static libpython of `python`'s
-  cpython build, for compiling extensions. So publish all six from one
-  yurt-ports commit (the same `ports_sha`), with the one `yurt_N`
-  build they share in yurt-ports, which marks the set; the playground installs
+  cpython build, for compiling extensions. So the six publish together: the
+  one `package: python-set` choice builds them in one run from one yurt-ports
+  commit (the same `ports_sha`) and publishes all six archives in one commit,
+  with the one `yurt_N` build they share in yurt-ports, which marks the set;
+  none of them can be dispatched alone. The playground installs
   the newest build the first four have, and a suspended notebook resumes only
   on the set it was suspended with. `python-dev` joined the set after the
   rest of 3.14.7 `yurt_0` was published (from yurt-ports b1760fa), so its
   first build comes from f4ff9bc. Nothing the cpython chain builds from
   changed between the two, and the shared `yurt_0` marks it as the same set.
-  - The `python`, `numpy`, `pyzmq` and `python-dev` runs build the cpython
-    chain first, with yurt-ports' `scripts/port-cache.sh`, cache off: zlib,
-    bzip2, xz, OpenSSL, libzmq, SQLite, libffi (cpython's `_ctypes`) and the
-    interpreter the extensions compile against. libffi needs yurt-ports#386 on
-    the commit being built.
-  - `python` then builds pyzmq, numpy and the interpreter with them linked in,
-    and packs it.
-  - `numpy` and `pyzmq` build themselves.
-  - `python-dev` builds the same chain as `python` and packs the headers,
-    `libpython3.14.a`, `config-3.14-wasm32-linux-musl` and pkg-config files from its cpython
-    stage.
-  - `python-seal` builds the C-only sealable interpreter (`cpython-seal`), whose
-    build fails if the kernel's checkpoint admission would refuse it.
+  - The run builds the cpython chain once, with yurt-ports'
+    `scripts/port-cache.sh`, cache off, in the order yurt-ports'
+    `scripts/build-playground-image.sh` uses: zlib, bzip2, xz, OpenSSL,
+    libzmq, SQLite, libffi (cpython's `_ctypes`), the interpreter the
+    extensions compile against (`cpython-base`), pyzmq, Reference LAPACK
+    (when the ports commit has it), numpy, the interpreter with them linked
+    in (`cpython`) and the C-only sealable interpreter (`cpython-seal`),
+    whose build fails if the kernel's checkpoint admission would refuse it.
+    libffi needs yurt-ports#386 on the commit being built.
+  - It then packs the six from those stages: `python` the interpreter,
+    `numpy` and `pyzmq` their Python files (their stages are not rebuilt),
+    `python-dev` the headers, `libpython3.14.a`,
+    `config-3.14-wasm32-linux-musl` and pkg-config files of the cpython
+    stage, and `python-seal` the sealable interpreter.
 - `jupyter-kernel` fetches the pinned, public `jupyter-payload-v0.0.1`
   release of this repository; nothing is built.
 - `pip` (`26.1.0`, pip 26.1 spelled as SemVer) takes pip from that same
