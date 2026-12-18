@@ -222,31 +222,41 @@ class PublishPackagePortsTest(unittest.TestCase):
 
     def test_the_cpython_chain_is_built_before_its_packages(self) -> None:
         deps = self.step("Build dependency stages")
-        for package in ["python", "numpy", "pyzmq", "python-seal", "python-dev", "perl", "curl", "git"]:
-            self.assertIn(f"inputs.package == '{package}'", deps["if"])
-        # Every package that builds the cpython chain gets the host Python it builds with.
-        host = self.step("Set up the host Python the cpython chain builds with")
-        for package in ["python", "numpy", "pyzmq", "python-seal", "python-dev"]:
-            self.assertIn(f"inputs.package == '{package}'", host["if"])
+        self.assertEqual(deps["if"], """contains(fromJSON('["curl", "git", "python-set", "perl", "pkg"]'), inputs.package)""")
+        # The Python set builds the cpython chain, with the host Python it builds with, and
+        # Reference LAPACK for numpy.
+        for name in ["Set up the host Python the cpython chain builds with", "Resolve Reference LAPACK support"]:
+            self.assertEqual(self.step(name)["if"], "inputs.package == 'python-set'", name)
         run = deps["run"]
-        # libffi before either interpreter: without its stage cpython builds
-        # with _ctypes disabled and only `import ctypes` would tell.
-        self.assertIn('chain="zlib bzip2 xz openssl libzmq sqlite libffi cpython-base"', run)
-        # python's interpreter links numpy's and pyzmq's extensions in.
-        self.assertIn('python) ports="$chain pyzmq$blas numpy cpython" ;;', run)
-        # python-dev packs headers and libpython from that same cpython stage.
-        self.assertIn('python-dev) ports="$chain pyzmq$blas numpy cpython" ;;', run)
-        # numpy and pyzmq build here, against cpython-base (their own
-        # build.sh outside port-cache.sh would look for cpython's full
-        # stage), and the package step only packs them.
-        self.assertIn('numpy) ports="$chain$blas numpy" ;;', run)
-        self.assertIn('pyzmq) ports="$chain pyzmq" ;;', run)
-        # The sealable interpreter builds C-only, its admission check included.
-        self.assertIn('python-seal) ports="zlib bzip2 xz openssl libzmq sqlite libffi cpython-seal" ;;', run)
+        # Once, in yurt-ports' scripts/build-playground-image.sh order: libffi before either
+        # interpreter (without its stage cpython builds with _ctypes disabled and only
+        # `import ctypes` would tell); numpy and pyzmq against cpython-base (their own build.sh
+        # outside port-cache.sh would look for cpython's full stage); cpython, which links
+        # their extensions in and whose stage python and python-dev pack; and the C-only
+        # sealable interpreter python-seal packs, its admission check included.
+        self.assertIn(
+            'python-set) ports="zlib bzip2 xz openssl libzmq sqlite libffi cpython-base pyzmq$blas numpy cpython cpython-seal" ;;',
+            run,
+        )
         self.assertEqual(deps["env"]["YURT_PORT_CACHE"], "off")
+        # The package step only packs numpy's and pyzmq's stages.
+        package = self.step("Build package artifact")["run"]
+        self.assertIn("numpy | pyzmq) skip=1 ;;", package)
+        self.assertIn('YURT_PACKAGE_SKIP_BUILD=$skip "yurt-ports/ports/${port}/scripts/package.sh"', package)
+        self.assertNotIn("YURT_PACKAGE_SKIP_BUILD", self.step("Build package artifact")["env"])
+
+    def test_the_python_set_is_one_choice(self) -> None:
+        # The six share one yurt_N build and one cpython build, so one run publishes them.
+        trigger = self.wf.get("on", self.wf.get(True))
+        options = trigger["workflow_dispatch"]["inputs"]["package"]["options"]
+        self.assertIn("python-set", options)
+        for package in ["python", "numpy", "pyzmq", "jupyter-kernel", "python-seal", "python-dev"]:
+            self.assertNotIn(package, options)
         self.assertEqual(
-            self.step("Build package artifact")["env"]["YURT_PACKAGE_SKIP_BUILD"],
-            "${{ (inputs.package == 'numpy' || inputs.package == 'pyzmq') && '1' || '0' }}",
+            self.wf["env"],
+            {
+                "PACKAGES": "${{ inputs.package == 'python-set' && 'python numpy pyzmq jupyter-kernel python-seal python-dev' || inputs.package }}"
+            },
         )
 
     def test_git_links_gnutls_not_openssl(self) -> None:
@@ -262,7 +272,7 @@ class PublishPackagePortsTest(unittest.TestCase):
         # rusqlite is not bundled on wasm32: the pkg port links the sqlite
         # port's stage, which nothing else in this job builds.
         deps = self.step("Build dependency stages")
-        self.assertIn("inputs.package == 'pkg'", deps["if"])
+        self.assertIn('"pkg"', deps["if"])
         self.assertIn('pkg) ports="sqlite" ;;', deps["run"])
         # The pkg port refuses a yurt-pkg checkout other than the one its
         # port.toml pins.
@@ -300,7 +310,7 @@ class PublishPackagePortsTest(unittest.TestCase):
         # PyYAML reads the `on:` key as True.
         trigger = self.wf.get("on", self.wf.get(True))
         options = trigger["workflow_dispatch"]["inputs"]["package"]["options"]
-        for package in ["python", "pip", "numpy", "pyzmq", "jupyter-kernel", "python-seal", "python-dev", "node", "gemini-cli", "perl", "make", "zstd", "pkgconf", "zlib", "btop", "file", "glow", "lazygit"]:
+        for package in ["python-set", "pip", "node", "gemini-cli", "perl", "make", "zstd", "pkgconf", "zlib", "btop", "file", "glow", "lazygit"]:
             self.assertIn(package, options)
         # The image's bootstrap: an install of sudo would replace the sudo it runs under.
         self.assertNotIn("sudo", options)

@@ -199,7 +199,7 @@ class PublishPushTest(unittest.TestCase):
         }
         commit = self.run_script(
             commit_step(),
-            {**base, "RUNNER_TEMP": str(publish_temp), "GITHUB_OUTPUT": str(outputs), "PACKAGE": "zstd", "ARCHIVE": ARCHIVE},
+            {**base, "RUNNER_TEMP": str(publish_temp), "GITHUB_OUTPUT": str(outputs), "PACKAGES": "zstd", "ARCHIVES": ARCHIVE},
             self.work,
         )
         bundle = publish_temp / "handover" / "commit.bundle"
@@ -223,7 +223,7 @@ class PublishPushTest(unittest.TestCase):
         self.git("checkout", "-q", "-B", "main", "FETCH_HEAD", cwd=clone)
         env = {**base, "RUNNER_TEMP": str(push_temp)}
         verify = self.run_script(
-            verify_step(), {**env, "PACKAGE": "zstd", "VERSION": "1.5.7", "BUILD": "1", "SHA256": sha256}, clone
+            verify_step(), {**env, "PACKAGES": "zstd", "RELEASES": "zstd/1.5.7/1", "SHA256S": f"zstd={sha256}"}, clone
         )
         out, err = commit.stdout + verify.stdout, commit.stderr + verify.stderr
         if verify.returncode != 0:
@@ -257,7 +257,7 @@ class PublishPushTest(unittest.TestCase):
 
     def assert_refused(self, head: str, result: subprocess.CompletedProcess[str], path: str) -> None:
         self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn("main changed this package's files", result.stdout)
+        self.assertIn("main changed this run's packages' files", result.stdout)
         self.assertIn(path, result.stdout)
         self.assertEqual(self.head(), head)
 
@@ -502,12 +502,7 @@ class PublishPushStaticTest(unittest.TestCase):
         self.assertNotIn("PUSH_TOKEN", step("Commit repository update").get("env", {}))
         self.assertEqual(
             step("Verify the commit", "push")["env"],
-            {
-                "PACKAGE": "${{ inputs.package }}",
-                "VERSION": "${{ needs.build.outputs.version }}",
-                "BUILD": "${{ needs.build.outputs.build }}",
-                "SHA256": "${{ needs.build.outputs.sha256 }}",
-            },
+            {"RELEASES": "${{ needs.build.outputs.releases }}", "SHA256S": "${{ needs.build.outputs.sha256s }}"},
         )
         self.assertEqual(step("Push to main", "push")["env"], {"PUSH_TOKEN": "${{ secrets.PACKAGE_PUBLISH_TOKEN }}"})
 

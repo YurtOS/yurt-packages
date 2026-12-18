@@ -88,9 +88,8 @@ class JobSplitTest(unittest.TestCase):
         self.assertEqual(self.publish["outputs"], {"commit_artifact_id": "${{ steps.upload-commit.outputs.artifact-id }}"})
         names = self.names(self.push)
         ids = self.push["steps"][names.index("Check the handover")]
-        self.assertEqual(ids["env"], {"ARTIFACT_ID": "${{ needs.publish.outputs.commit_artifact_id }}", "SHA256": "${{ needs.build.outputs.sha256 }}"})
+        self.assertEqual(ids["env"], {"ARTIFACT_ID": "${{ needs.publish.outputs.commit_artifact_id }}"})
         self.assertIn('[[ "$ARTIFACT_ID" =~ ^[0-9]+$ ]]', ids["run"])
-        self.assertIn('[[ "$SHA256" =~ ^[0-9a-f]{64}$ ]]', ids["run"])
         download = self.push["steps"][names.index("Download the commit")]
         self.assertEqual(download["with"]["artifact-ids"], "${{ steps.handover.outputs.artifact_id }}")
         order = ["Check out yurt-packages", "Check the handover", "Download the commit", "Verify the commit", "Push to main"]
@@ -132,9 +131,8 @@ class JobSplitTest(unittest.TestCase):
             {
                 "ports_sha": "${{ steps.ports.outputs.sha }}",
                 "pkg_sha": "${{ steps.pkg.outputs.sha }}",
-                "version": "${{ steps.release.outputs.version }}",
-                "build": "${{ steps.release.outputs.build }}",
-                "sha256": "${{ steps.archive.outputs.sha256 }}",
+                "releases": "${{ steps.release.outputs.releases }}",
+                "sha256s": "${{ steps.archive.outputs.sha256s }}",
                 "artifact_id": "${{ steps.upload.outputs.artifact-id }}",
             },
         )
@@ -145,12 +143,12 @@ class JobSplitTest(unittest.TestCase):
         ids = next(step for step in self.publish["steps"] if step.get("name") == "Check the artifact id")
         self.assertEqual(ids["env"], {"ARTIFACT_ID": "${{ needs.build.outputs.artifact_id }}"})
         self.assertIn('[[ "$ARTIFACT_ID" =~ ^[0-9]+$ ]]', ids["run"])
-        check = next(step for step in self.publish["steps"] if step.get("name") == "Check the archive")
-        self.assertEqual(check["env"]["SHA256"], "${{ needs.build.outputs.sha256 }}")
+        check = next(step for step in self.publish["steps"] if step.get("name") == "Check the archives")
+        self.assertEqual(check["env"], {"SHA256S": "${{ needs.build.outputs.sha256s }}"})
         names = self.names(self.publish)
-        self.assertLess(names.index("Check the archive"), names.index("Publish package metadata"))
+        self.assertLess(names.index("Check the archives"), names.index("Publish package metadata"))
         metadata = next(step for step in self.publish["steps"] if step.get("name") == "Publish package metadata")
-        self.assertEqual(metadata["env"]["ARTIFACT"], "${{ steps.archive.outputs.path }}")
+        self.assertEqual(metadata["env"], {"ARCHIVES": "${{ steps.archive.outputs.archives }}"})
 
     def test_the_publish_job_reads_the_manifest_at_the_built_commit(self) -> None:
         checkout = next(step for step in self.publish["steps"] if step.get("name") == "Check out yurt-ports")
@@ -194,12 +192,13 @@ class JobSplitTest(unittest.TestCase):
         self.assertIn('[[ -z "$REQUESTED_PORTS_SHA" || "$PORTS_SHA" = "$REQUESTED_PORTS_SHA" ]]', check["run"])
 
     def test_the_build_job_records_the_release_before_building(self) -> None:
-        # The push job pins the archive's path to the manifest's version and build, read before
-        # any build code runs.
+        # The push job pins each archive's path to its manifest's version and build, read
+        # before any build code runs, for every package the input names.
         names = self.names(self.build)
         record = self.build["steps"][names.index("Record the release")]
         self.assertEqual(record["id"], "release")
-        self.assertEqual(record["env"], {"PORT": "${{ inputs.package }}"})
+        self.assertNotIn("env", record)
+        self.assertIn("for port in $PACKAGES; do", record["run"])
         self.assertIn("tomllib", record["run"])
         self.assertIn("^[A-Za-z0-9._+~-]+$", record["run"])
         self.assertGreater(names.index("Record the release"), names.index("The yurt-ports commit is on main"))
@@ -219,7 +218,7 @@ class JobSplitTest(unittest.TestCase):
 
     def test_the_commit_allows_only_the_package_s_two_paths(self) -> None:
         commit = next(step for step in self.publish["steps"] if step.get("name") == "Commit repository update")
-        self.assertEqual(commit["env"], {"PACKAGE": "${{ inputs.package }}", "ARCHIVE": "${{ steps.archive.outputs.rel }}"})
+        self.assertEqual(commit["env"], {"ARCHIVES": "${{ steps.archive.outputs.archives }}"})
         run = commit["run"]
         self.assertLess(run.index('allowed="$('), run.index("git commit"))
 
@@ -240,25 +239,28 @@ class JobSplitTest(unittest.TestCase):
 
 
 class CheckArchiveTest(unittest.TestCase):
-    """The publish job's "Check the archive" step, run with bash against local fixtures."""
+    """The publish job's "Check the archives" step, run with bash against local fixtures."""
 
     def setUp(self) -> None:
         steps = load()["jobs"]["publish"]["steps"]
-        self.script = next(step for step in steps if step.get("name") == "Check the archive")["run"]
+        self.script = next(step for step in steps if step.get("name") == "Check the archives")["run"]
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.tmp = Path(tmp.name)
         self.work = self.tmp / "work"
-        manifest = self.work / "yurt-ports/ports/zstd/yurt-pack.toml"
-        manifest.parent.mkdir(parents=True)
-        manifest.write_text('name = "zstd"\nversion = "1.5.7"\nbuild = "1"\n')
         self.package = self.tmp / "runner-temp/package"
         self.package.mkdir(parents=True)
+        self.shas = {}
+        for name, version in [("zstd", "1.5.7"), ("zlib", "1.3.1")]:
+            manifest = self.work / f"yurt-ports/ports/{name}/yurt-pack.toml"
+            manifest.parent.mkdir(parents=True)
+            manifest.write_text(f'name = "{name}"\nversion = "{version}"\nbuild = "1"\n')
+            data = f"{name} archive bytes".encode()
+            (self.package / f"{name}-{version}-1.yurtpkg").write_bytes(data)
+            self.shas[name] = hashlib.sha256(data).hexdigest()
         self.archive = self.package / "zstd-1.5.7-1.yurtpkg"
-        self.archive.write_bytes(b"archive bytes")
-        self.sha = hashlib.sha256(b"archive bytes").hexdigest()
 
-    def run_check(self, port: str = "zstd", sha: str | None = None) -> tuple[int, str, dict[str, str]]:
+    def run_check(self, packages: str = "zstd zlib", sha256s: str | None = None) -> tuple[int, str, dict[str, str]]:
         script = self.tmp / "step.sh"
         script.write_text(self.script)
         output = self.tmp / "github-output"
@@ -267,8 +269,8 @@ class CheckArchiveTest(unittest.TestCase):
             "PATH": os.environ["PATH"],
             "RUNNER_TEMP": str(self.tmp / "runner-temp"),
             "GITHUB_OUTPUT": str(output),
-            "PORT": port,
-            "SHA256": self.sha if sha is None else sha,
+            "PACKAGES": packages,
+            "SHA256S": " ".join(f"{k}={v}" for k, v in self.shas.items()) if sha256s is None else sha256s,
         }
         result = subprocess.run(
             ["bash", "--noprofile", "--norc", "-eo", "pipefail", str(script)],
@@ -277,49 +279,74 @@ class CheckArchiveTest(unittest.TestCase):
         outputs = dict(line.split("=", 1) for line in output.read_text().splitlines() if "=" in line)
         return result.returncode, result.stdout + result.stderr, outputs
 
-    def test_accepts_the_archive_the_manifest_names(self) -> None:
+    def test_accepts_the_archives_the_manifests_name(self) -> None:
         code, out, outputs = self.run_check()
         self.assertEqual(code, 0, out)
-        self.assertEqual(outputs, {"path": str(self.archive), "rel": "artifacts/zstd/1.5.7/zstd-1.5.7-1.yurtpkg"})
+        self.assertEqual(
+            outputs,
+            {"archives": "artifacts/zstd/1.5.7/zstd-1.5.7-1.yurtpkg artifacts/zlib/1.3.1/zlib-1.3.1-1.yurtpkg"},
+        )
+
+    def test_accepts_one_package(self) -> None:
+        (self.package / "zlib-1.3.1-1.yurtpkg").unlink()
+        code, out, outputs = self.run_check(packages="zstd")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(outputs, {"archives": "artifacts/zstd/1.5.7/zstd-1.5.7-1.yurtpkg"})
 
     def test_refuses_a_hash_mismatch(self) -> None:
-        code, out, outputs = self.run_check(sha="0" * 64)
+        code, out, outputs = self.run_check(sha256s=f"zstd={self.shas['zstd']} zlib={'0' * 64}")
         self.assertNotEqual(code, 0)
-        self.assertIn("sha256 does not match", out)
+        self.assertIn("zlib-1.3.1-1.yurtpkg's sha256 does not match", out)
         self.assertEqual(outputs, {})
 
-    def test_refuses_a_missing_hash(self) -> None:
-        self.assertNotEqual(self.run_check(sha="")[0], 0)
+    def test_refuses_another_package_s_hash(self) -> None:
+        code, out, _ = self.run_check(sha256s=f"zstd={self.shas['zlib']} zlib={self.shas['zlib']}")
+        self.assertNotEqual(code, 0)
+        self.assertIn("zstd-1.5.7-1.yurtpkg's sha256 does not match", out)
 
-    def test_refuses_a_second_file(self) -> None:
+    def test_refuses_a_missing_or_doubled_hash(self) -> None:
+        for sha256s in ["", f"zstd={self.shas['zstd']}", f"zstd={self.shas['zstd']} zstd={self.shas['zstd']} zlib={self.shas['zlib']}"]:
+            with self.subTest(sha256s=sha256s):
+                self.assertNotEqual(self.run_check(sha256s=sha256s)[0], 0)
+
+    def test_refuses_an_extra_file(self) -> None:
         (self.package / ".hidden").write_text("x")
         code, out, _ = self.run_check()
         self.assertNotEqual(code, 0)
-        self.assertIn("exactly one regular file", out)
+        self.assertIn("exactly 2 files", out)
+
+    def test_refuses_a_missing_archive(self) -> None:
+        (self.package / "zlib-1.3.1-1.yurtpkg").unlink()
+        code, out, _ = self.run_check()
+        self.assertNotEqual(code, 0)
+        self.assertIn("exactly 2 files", out)
 
     def test_refuses_a_symlink(self) -> None:
         self.archive.unlink()
         target = self.tmp / "elsewhere"
-        target.write_bytes(b"archive bytes")
+        target.write_bytes(b"zstd archive bytes")
         self.archive.symlink_to(target)
-        self.assertNotEqual(self.run_check()[0], 0)
-
-    def test_refuses_another_name(self) -> None:
-        self.archive.rename(self.package / "zlib-1.3.1-1.yurtpkg")
         code, out, _ = self.run_check()
         self.assertNotEqual(code, 0)
-        self.assertIn("not zstd-1.5.7-1.yurtpkg", out)
+        self.assertIn("no regular file zstd-1.5.7-1.yurtpkg", out)
+
+    def test_refuses_another_name(self) -> None:
+        self.archive.rename(self.package / "zstd-1.5.8-1.yurtpkg")
+        code, out, _ = self.run_check()
+        self.assertNotEqual(code, 0)
+        self.assertIn("no regular file zstd-1.5.7-1.yurtpkg", out)
 
     def test_refuses_a_manifest_for_another_package(self) -> None:
         other = self.work / "yurt-ports/ports/evil/yurt-pack.toml"
         other.parent.mkdir(parents=True)
         other.write_text('name = "zstd"\nversion = "1.5.7"\nbuild = "1"\n')
-        code, out, _ = self.run_check(port="evil")
+        code, out, _ = self.run_check(packages="evil zlib", sha256s=f"evil={self.shas['zstd']} zlib={self.shas['zlib']}")
         self.assertNotEqual(code, 0)
         self.assertIn("manifest names zstd", out)
 
     def test_refuses_an_empty_artifact(self) -> None:
-        self.archive.unlink()
+        for archive in self.package.iterdir():
+            archive.unlink()
         self.assertNotEqual(self.run_check()[0], 0)
 
 
