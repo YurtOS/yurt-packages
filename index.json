@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "index_version": 134,
-  "generated_at": "2026-12-19T17:29:14Z",
-  "expires_at": "2026-12-26T17:29:14Z",
+  "index_version": 135,
+  "generated_at": "2026-12-19T17:36:40Z",
+  "expires_at": "2026-12-26T17:36:40Z",
   "packages": {
     "btop": {
       "sha256": "e7a594cff396aba43b327d153658223cef82ce43e6a9e67de62aa5cd29702cb6",
@@ -105,8 +105,8 @@
       "url": "packages/ncurses.json"
     },
     "node": {
-      "sha256": "78d871d1124a98c2299b31c69c3204dae2e8d0edaf43921a20cb084843ab9a1b",
-      "size": 1009,
+      "sha256": "bdc269e806424959019d437b40f9ca81d526b41a6faf101e083d3de16d2f6e2c",
+      "size": 1493,
       "url": "packages/node.json"
     },
     "numpy": {
