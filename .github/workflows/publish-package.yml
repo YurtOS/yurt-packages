@@ -450,7 +450,14 @@ jobs:
               # (tools/reference_lapack_pin.py) is checked against it.
               reference-lapack)
                 "yurt-ports/ports/${port}/scripts/build.sh"
-                doc="yurt-ports/ports/${port}/build/stage/usr/share/doc/${port}"
+                # The record belongs in the usr/ layout (yurt-ports#405); a build from an
+                # older ports commit has lib/ at the root, and must not be packed.
+                stage="yurt-ports/ports/${port}/build/stage"
+                for need in usr/lib/liblapack.a usr/include/cblas.h; do
+                  [ -f "$stage/$need" ] ||
+                    { echo "::error::${port}'s stage has no ${need}: build from a yurt-ports commit with the usr/ layout"; exit 1; }
+                done
+                doc="$stage/usr/share/doc/${port}"
                 mkdir -p "$doc"
                 git -C yurt-ports rev-parse HEAD > "$doc/yurt-ports-commit"
                 skip=1
