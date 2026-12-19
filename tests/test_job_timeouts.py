@@ -17,13 +17,13 @@ WORKFLOWS = Path(__file__).resolve().parent.parent / ".github" / "workflows"
 class JobTimeoutTest(unittest.TestCase):
     def test_limits(self) -> None:
         # Publish Package: the slowest of its first 39 runs took 19.9 minutes. clang packs a
-        # pinned yurt-clang release (no LLVM build). The Python set and reference-lapack compile
-        # LAPACK in Yurt.
+        # pinned yurt-clang release (no LLVM build). reference-lapack compiles LAPACK in Yurt; the
+        # Python set links the pinned release (about 29 minutes without LAPACK).
         # The CI jobs take a few minutes.
         jobs = yaml.safe_load((WORKFLOWS / "publish-package.yml").read_text())["jobs"]
         self.assertEqual(
             jobs["build"]["timeout-minutes"],
-            "${{ inputs.package == 'python-set' && 150 || inputs.package == 'reference-lapack' && 90 || 45 }}",
+            "${{ inputs.package == 'python-set' && 60 || inputs.package == 'reference-lapack' && 90 || 45 }}",
         )
         # The publish job builds yurt-repo-ci from cold and commits.
         self.assertEqual(jobs["publish"]["timeout-minutes"], 20)
