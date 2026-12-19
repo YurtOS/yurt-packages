@@ -99,10 +99,13 @@ jobs:
     # A hang fails here, not at GitHub's 6-hour default. 45 minutes: the
     # slowest of the first 39 runs took 19.9. clang packs a pinned
     # yurt-clang release and builds no LLVM.
-    # The Python set compiles LAPACK in Yurt. A successful AMD64 dry run of
-    # one of its packages took 87m32s and a slower run exceeded 90m.
-    # reference-lapack's Yurt build alone took 32 to 47 minutes.
-    timeout-minutes: ${{ inputs.package == 'python-set' && 150 || inputs.package == 'reference-lapack' && 90 || 45 }}
+    # The Python set links the pinned Reference LAPACK and compiles the rest
+    # of its chain: about 29 of run 50417964774's 67.9 build minutes were
+    # not LAPACK, but earlier runs took 87.5 and over 90 minutes. 90 until
+    # the first run that links the pinned release is measured; then lower it
+    # to about twice that run. reference-lapack's Yurt build alone took 32
+    # to 47 minutes (39.8 in dry run 50460311989).
+    timeout-minutes: ${{ inputs.package == 'python-set' && 90 || inputs.package == 'reference-lapack' && 90 || 45 }}
     outputs:
       ports_sha: ${{ steps.ports.outputs.sha }}
       pkg_sha: ${{ steps.pkg.outputs.sha }}
@@ -342,16 +345,25 @@ jobs:
           scripts/install-yurt-sdk-release.sh
           scripts/publish-yurt-sdk-github-env.sh "$PWD/target/yurt-sdk"
 
-      - name: Resolve Reference LAPACK support
-        id: reference-lapack
-        if: contains(fromJSON('["python-set", "reference-lapack"]'), inputs.package)
+      # The Python set links the reference-lapack release
+      # pins/reference-lapack.json names instead of building it (#56):
+      # tools/reference_lapack_pin.py checks it is published with the pinned
+      # sha256, records the pin's yurt-ports commit and holds what numpy
+      # links, and that ports/reference-lapack, ports/clang, ports/flang and
+      # the Yurt CLI and image pins have not changed since that commit, then
+      # unpacks it where numpy's build reads it. A stale or mismatched pin
+      # fails the run.
+      - name: Stage the pinned Reference LAPACK
+        if: inputs.package == 'python-set'
         run: |
-          if test -x yurt-ports/ports/reference-lapack/scripts/build.sh; then
-            echo "required=true" >> "$GITHUB_OUTPUT"
-          fi
+          set -euo pipefail
+          python3 yurt-packages/tools/reference_lapack_pin.py stage \
+            --repo-root yurt-packages \
+            --ports yurt-ports \
+            --dest yurt-ports/ports/reference-lapack/build/stage
 
       - name: Install the pinned Yurt build environment for Reference LAPACK
-        if: steps.reference-lapack.outputs.required == 'true'
+        if: inputs.package == 'reference-lapack'
         env:
           GH_TOKEN: ${{ secrets.PACKAGE_READ_TOKEN }}
         run: |
@@ -369,7 +381,7 @@ jobs:
           printf '%s\n' "YURT_CLI=yurt" "YURT_IMAGE=$RUNNER_TEMP/playground-image.yurtimg" >> "$GITHUB_ENV"
 
       - name: Stage the native compilers for Reference LAPACK
-        if: steps.reference-lapack.outputs.required == 'true'
+        if: inputs.package == 'reference-lapack'
         env:
           GH_TOKEN: ${{ secrets.PACKAGE_READ_TOKEN }}
         run: |
@@ -382,7 +394,6 @@ jobs:
         env:
           YURT_KERNEL_ROOT: ${{ github.workspace }}/yurtos-kernel
           PACKAGE: ${{ inputs.package }}
-          REFERENCE_LAPACK_REQUIRED: ${{ steps.reference-lapack.outputs.required }}
           HOST_PYTHON: ${{ steps.host-python.outputs.python-path }}
           # Every step builds from source here; nothing is read from or
           # stored in a port cache.
@@ -402,14 +413,10 @@ jobs:
           # checks the kernel would admit it. cpython's _ctypes links libffi,
           # and cpython builds without _ctypes when libffi's stage is missing
           # (yurt-ports#225). perl links zlib and bzip2.
-          blas=""
-          if [[ "$REFERENCE_LAPACK_REQUIRED" == true ]]; then
-            blas=" reference-lapack"
-          fi
           case "$PACKAGE" in
             curl) ports="zlib openssl" ;;
             git) ports="zlib gmp nettle libtasn1 gnutls" ;;
-            python-set) ports="zlib bzip2 xz openssl libzmq sqlite libffi cpython-base pyzmq$blas numpy cpython cpython-seal" ;;
+            python-set) ports="zlib bzip2 xz openssl libzmq sqlite libffi cpython-base pyzmq numpy cpython cpython-seal" ;;
             perl) ports="zlib bzip2" ;;
             # rusqlite is not bundled on wasm32: pkg links the sqlite stage.
             pkg) ports="sqlite" ;;
