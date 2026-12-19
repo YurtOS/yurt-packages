@@ -11,9 +11,11 @@ local fixtures.
 from __future__ import annotations
 
 import hashlib
+import io
 import os
 import re
 import subprocess
+import tarfile
 import tempfile
 import unittest
 from pathlib import Path
@@ -144,7 +146,10 @@ class JobSplitTest(unittest.TestCase):
         self.assertEqual(ids["env"], {"ARTIFACT_ID": "${{ needs.build.outputs.artifact_id }}"})
         self.assertIn('[[ "$ARTIFACT_ID" =~ ^[0-9]+$ ]]', ids["run"])
         check = next(step for step in self.publish["steps"] if step.get("name") == "Check the archives")
-        self.assertEqual(check["env"], {"SHA256S": "${{ needs.build.outputs.sha256s }}"})
+        self.assertEqual(
+            check["env"],
+            {"SHA256S": "${{ needs.build.outputs.sha256s }}", "PORTS_SHA": "${{ needs.build.outputs.ports_sha }}"},
+        )
         names = self.names(self.publish)
         self.assertLess(names.index("Check the archives"), names.index("Publish package metadata"))
         metadata = next(step for step in self.publish["steps"] if step.get("name") == "Publish package metadata")
@@ -260,7 +265,9 @@ class CheckArchiveTest(unittest.TestCase):
             self.shas[name] = hashlib.sha256(data).hexdigest()
         self.archive = self.package / "zstd-1.5.7-1.yurtpkg"
 
-    def run_check(self, packages: str = "zstd zlib", sha256s: str | None = None) -> tuple[int, str, dict[str, str]]:
+    def run_check(
+        self, packages: str = "zstd zlib", sha256s: str | None = None, ports_sha: str = "a" * 40
+    ) -> tuple[int, str, dict[str, str]]:
         script = self.tmp / "step.sh"
         script.write_text(self.script)
         output = self.tmp / "github-output"
@@ -271,6 +278,7 @@ class CheckArchiveTest(unittest.TestCase):
             "GITHUB_OUTPUT": str(output),
             "PACKAGES": packages,
             "SHA256S": " ".join(f"{k}={v}" for k, v in self.shas.items()) if sha256s is None else sha256s,
+            "PORTS_SHA": ports_sha,
         }
         result = subprocess.run(
             ["bash", "--noprofile", "--norc", "-eo", "pipefail", str(script)],
@@ -348,6 +356,97 @@ class CheckArchiveTest(unittest.TestCase):
         for archive in self.package.iterdir():
             archive.unlink()
         self.assertNotEqual(self.run_check()[0], 0)
+
+    # reference-lapack's archive must record the yurt-ports commit the publish job checked out.
+    def add_reference_lapack(self, recorded: bytes | None) -> None:
+        manifest = self.work / "yurt-ports/ports/reference-lapack/yurt-pack.toml"
+        manifest.parent.mkdir(parents=True)
+        manifest.write_text('name = "reference-lapack"\nversion = "3.12.0"\nbuild = "yurt_0"\n')
+        files = {"info/index.json": b"{}", "usr/lib/liblapack.a": b"lapack"}
+        if recorded is not None:
+            files["usr/share/doc/reference-lapack/yurt-ports-commit"] = recorded
+        raw = io.BytesIO()
+        with tarfile.open(fileobj=raw, mode="w") as tar:
+            for name, data in files.items():
+                member = tarfile.TarInfo(name)
+                member.size = len(data)
+                tar.addfile(member, io.BytesIO(data))
+        data = subprocess.run(["zstd", "-q", "-c"], input=raw.getvalue(), check=True, capture_output=True).stdout
+        (self.package / "reference-lapack-3.12.0-yurt_0.yurtpkg").write_bytes(data)
+        self.shas["reference-lapack"] = hashlib.sha256(data).hexdigest()
+
+    def test_accepts_the_commit_the_publish_job_checked_out(self) -> None:
+        self.add_reference_lapack(b"a" * 40 + b"\n")
+        code, out, outputs = self.run_check(packages="zstd zlib reference-lapack")
+        self.assertEqual(code, 0, out)
+        self.assertIn("artifacts/reference-lapack/3.12.0/reference-lapack-3.12.0-yurt_0.yurtpkg", outputs["archives"])
+
+    def test_refuses_another_recorded_commit(self) -> None:
+        self.add_reference_lapack(b"b" * 40 + b"\n")
+        code, out, outputs = self.run_check(packages="zstd zlib reference-lapack")
+        self.assertNotEqual(code, 0)
+        self.assertIn(f"records yurt-ports {'b' * 40}, not {'a' * 40}", out)
+        self.assertEqual(outputs, {})
+
+    def test_refuses_an_archive_that_records_no_commit(self) -> None:
+        self.add_reference_lapack(None)
+        code, out, outputs = self.run_check(packages="zstd zlib reference-lapack")
+        self.assertNotEqual(code, 0)
+        self.assertIn("records no yurt-ports commit", out)
+        self.assertEqual(outputs, {})
+
+
+
+class BuildPackageStepTest(unittest.TestCase):
+    """The build job's "Build package artifact" step records reference-lapack's yurt-ports commit."""
+
+    def run_step(self, stage_files: list[str]) -> tuple[subprocess.CompletedProcess, Path, str]:
+        steps = load()["jobs"]["build"]["steps"]
+        script = next(step for step in steps if step.get("name") == "Build package artifact")["run"]
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        work = Path(tmp.name)
+        scripts = work / "yurt-ports/ports/reference-lapack/scripts"
+        scripts.mkdir(parents=True)
+        port = "$(dirname \"$0\")/.."
+        build = "".join(
+            f'mkdir -p "$(dirname "{port}/build/stage/{name}")"; : > "{port}/build/stage/{name}"\n' for name in stage_files
+        )
+        (scripts / "build.sh").write_text(f"#!/bin/sh\nset -e\n{build}")
+        # package.sh only packs (the step built the stage): it keeps what the archive would hold.
+        (scripts / "package.sh").write_text(
+            f'#!/bin/sh\nset -e\ntest "$YURT_PACKAGE_SKIP_BUILD" = 1\ncp -R "{port}/build/stage" "{port}/packed"\n'
+        )
+        for name in ("build.sh", "package.sh"):
+            (scripts / name).chmod(0o755)
+        env = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+        identity = ["-c", "user.name=t", "-c", "user.email=t@example.com"]
+        subprocess.run(["git", "init", "-q", "yurt-ports"], cwd=work, env=env, check=True)
+        subprocess.run(["git", *identity, "commit", "-q", "--allow-empty", "-m", "x"], cwd=work / "yurt-ports", env=env, check=True)
+        head = subprocess.run(
+            ["git", "rev-parse", "HEAD"], cwd=work / "yurt-ports", env=env, check=True, capture_output=True, text=True
+        ).stdout.strip()
+        (work / "step.sh").write_text(script)
+        result = subprocess.run(
+            ["bash", "--noprofile", "--norc", "-eo", "pipefail", str(work / "step.sh")],
+            cwd=work, env={**env, "PACKAGES": "reference-lapack"}, capture_output=True, text=True,
+        )
+        packed = work / "yurt-ports/ports/reference-lapack/packed"
+        return result, packed, head
+
+    def test_reference_lapack_records_the_commit_before_it_is_packed(self) -> None:
+        result, packed, head = self.run_step(["usr/lib/liblapack.a", "usr/include/cblas.h"])
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        recorded = packed / "usr/share/doc/reference-lapack/yurt-ports-commit"
+        self.assertEqual(recorded.read_text(), head + "\n")
+
+    def test_reference_lapack_root_layout_stage_is_refused(self) -> None:
+        # A build from a yurt-ports commit before #405 leaves lib/ and include/ at the root.
+        result, packed, _ = self.run_step(["lib/liblapack.a", "include/cblas.h"])
+        output = result.stdout + result.stderr
+        self.assertNotEqual(result.returncode, 0, output)
+        self.assertIn("::error::reference-lapack's stage has no usr/lib/liblapack.a", output)
+        self.assertFalse(packed.exists(), "nothing was packed")
 
 
 if __name__ == "__main__":

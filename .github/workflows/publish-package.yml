@@ -26,6 +26,7 @@ on:
           - gh
           - go
           - python-set
+          - reference-lapack
           - pip
           - node
           - gemini-cli
@@ -100,7 +101,8 @@ jobs:
     # yurt-clang release and builds no LLVM.
     # The Python set compiles LAPACK in Yurt. A successful AMD64 dry run of
     # one of its packages took 87m32s and a slower run exceeded 90m.
-    timeout-minutes: ${{ inputs.package == 'python-set' && 150 || 45 }}
+    # reference-lapack's Yurt build alone took 32 to 47 minutes.
+    timeout-minutes: ${{ inputs.package == 'python-set' && 150 || inputs.package == 'reference-lapack' && 90 || 45 }}
     outputs:
       ports_sha: ${{ steps.ports.outputs.sha }}
       pkg_sha: ${{ steps.pkg.outputs.sha }}
@@ -342,7 +344,7 @@ jobs:
 
       - name: Resolve Reference LAPACK support
         id: reference-lapack
-        if: inputs.package == 'python-set'
+        if: contains(fromJSON('["python-set", "reference-lapack"]'), inputs.package)
         run: |
           if test -x yurt-ports/ports/reference-lapack/scripts/build.sh; then
             echo "required=true" >> "$GITHUB_OUTPUT"
@@ -443,6 +445,23 @@ jobs:
             # their build would not find cpython-base); pack those stages.
             case "$port" in
               numpy | pyzmq) skip=1 ;;
+              # reference-lapack's package records the yurt-ports commit it
+              # is built from, so a pin of the release
+              # (tools/reference_lapack_pin.py) is checked against it.
+              reference-lapack)
+                "yurt-ports/ports/${port}/scripts/build.sh"
+                # The record belongs in the usr/ layout (yurt-ports#405); a build from an
+                # older ports commit has lib/ at the root, and must not be packed.
+                stage="yurt-ports/ports/${port}/build/stage"
+                for need in usr/lib/liblapack.a usr/include/cblas.h; do
+                  [ -f "$stage/$need" ] ||
+                    { echo "::error::${port}'s stage has no ${need}: build from a yurt-ports commit with the usr/ layout"; exit 1; }
+                done
+                doc="$stage/usr/share/doc/${port}"
+                mkdir -p "$doc"
+                git -C yurt-ports rev-parse HEAD > "$doc/yurt-ports-commit"
+                skip=1
+                ;;
               *) skip=0 ;;
             esac
             YURT_PACKAGE_SKIP_BUILD=$skip "yurt-ports/ports/${port}/scripts/package.sh"
@@ -597,6 +616,7 @@ jobs:
         id: archive
         env:
           SHA256S: ${{ needs.build.outputs.sha256s }}
+          PORTS_SHA: ${{ needs.build.outputs.ports_sha }}
         run: |
           set -euo pipefail
           shopt -s nullglob dotglob
@@ -622,6 +642,14 @@ jobs:
             [[ "$sha256" =~ ^[0-9a-f]{64}$ ]] &&
               [ "$(sha256sum "$file" | cut -d' ' -f1)" = "$sha256" ] ||
               { echo "::error::${expected}'s sha256 does not match the build job's"; exit 1; }
+            # The yurt-ports commit reference-lapack records is the one
+            # checked out here (a pin is checked against it).
+            if [ "$port" = reference-lapack ]; then
+              recorded=$(zstd -dcq "$file" | tar -xOf - "usr/share/doc/${port}/yurt-ports-commit") ||
+                { echo "::error::${expected} records no yurt-ports commit"; exit 1; }
+              [ "$recorded" = "$PORTS_SHA" ] ||
+                { echo "::error::${expected} records yurt-ports ${recorded}, not ${PORTS_SHA}"; exit 1; }
+            fi
             archives+=("artifacts/${name}/${version}/${expected}")
           done
           echo "archives=${archives[*]}" >> "$GITHUB_OUTPUT"
