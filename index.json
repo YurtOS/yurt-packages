@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "index_version": 128,
-  "generated_at": "2026-12-19T16:28:28Z",
-  "expires_at": "2026-12-26T16:28:28Z",
+  "index_version": 129,
+  "generated_at": "2026-12-19T16:45:35Z",
+  "expires_at": "2026-12-26T16:45:35Z",
   "packages": {
     "btop": {
       "sha256": "82112629279a4a7346205a807dfb355f4a0c0f4df73d2d0e182aa3ad07db5ec3",
@@ -50,8 +50,8 @@
       "url": "packages/gh.json"
     },
     "git": {
-      "sha256": "659d8a7ed6ba34574fd6b8da7d4a61ace5efb950b89ccaccd93879896a31bd56",
-      "size": 613,
+      "sha256": "bbaac25ec46e29420e613e27bc6d4ed0d7b4fa33edb0d2d51556a4b990c6a088",
+      "size": 1186,
       "url": "packages/git.json"
     },
     "glow": {
