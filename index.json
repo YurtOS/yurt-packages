@@ -1,12 +1,12 @@
 {
   "schema": 1,
-  "index_version": 129,
-  "generated_at": "2026-12-19T16:45:35Z",
-  "expires_at": "2026-12-26T16:45:35Z",
+  "index_version": 130,
+  "generated_at": "2026-12-19T16:55:13Z",
+  "expires_at": "2026-12-26T16:55:13Z",
   "packages": {
     "btop": {
-      "sha256": "82112629279a4a7346205a807dfb355f4a0c0f4df73d2d0e182aa3ad07db5ec3",
-      "size": 994,
+      "sha256": "e7a594cff396aba43b327d153658223cef82ce43e6a9e67de62aa5cd29702cb6",
+      "size": 1471,
       "url": "packages/btop.json"
     },
     "busybox": {
