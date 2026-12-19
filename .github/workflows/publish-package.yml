@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       package:
-        description: "Package port to build and publish"
+        description: "Package port to build and publish. python-set: the Python set (python, numpy, pyzmq, jupyter-kernel, python-seal, python-dev), built once and published in one commit"
         required: true
         type: choice
         options:
@@ -25,13 +25,8 @@ on:
           - rtk
           - gh
           - go
-          - python
+          - python-set
           - pip
-          - numpy
-          - pyzmq
-          - jupyter-kernel
-          - python-seal
-          - python-dev
           - node
           - gemini-cli
           - perl
@@ -46,7 +41,7 @@ on:
           - lazygit
           - mkpdf
       ports_sha:
-        description: "yurt-ports commit to build from (full 40-hex SHA, in yurt-ports main's history); empty: main's head. The Python set (python, numpy, pyzmq, jupyter-kernel, python-seal, python-dev) is published from one commit: pass the same one to all six (python-dev's first build, 3.14.7 yurt_0, comes from f4ff9bc, where its port was added)."
+        description: "yurt-ports commit to build from (full 40-hex SHA, in yurt-ports main's history); empty: main's head."
         required: false
         type: string
         default: ""
@@ -81,6 +76,16 @@ concurrency:
   group: ${{ inputs.dry_run && format('publish-package-dry-run-{0}', github.run_id) || 'publish-package' }}
   cancel-in-progress: false
 
+# The packages this run publishes: the chosen one, or for `python-set` the
+# Python set. python's interpreter links numpy's and pyzmq's C extensions,
+# python-seal runs python's standard library and python-dev holds python's
+# headers and libpython, so the set shares one yurt_N build and one cpython
+# build: the build job builds the chain once and packs all six, and one
+# commit publishes them together. Every job reads the list from the input,
+# never from another job's outputs.
+env:
+  PACKAGES: ${{ inputs.package == 'python-set' && 'python numpy pyzmq jupyter-kernel python-seal python-dev' || inputs.package }}
+
 jobs:
   # Builds the port and hands over only the archive. Everything the build
   # runs (port scripts, fetched toolchains, crates, pip and npm packages)
@@ -92,15 +97,15 @@ jobs:
     # A hang fails here, not at GitHub's 6-hour default. 45 minutes: the
     # slowest of the first 39 runs took 19.9. clang packs a pinned
     # yurt-clang release and builds no LLVM.
-    # The Python, NumPy and python-dev builds compile LAPACK in Yurt. A
-    # successful AMD64 dry run took 87m32s and a slower run exceeded 90m.
-    timeout-minutes: ${{ contains(fromJSON('["python", "numpy", "python-dev"]'), inputs.package) && 150 || 45 }}
+    # The Python set compiles LAPACK in Yurt. A successful AMD64 dry run of
+    # one of its packages took 87m32s and a slower run exceeded 90m.
+    timeout-minutes: ${{ inputs.package == 'python-set' && 150 || 45 }}
     outputs:
       ports_sha: ${{ steps.ports.outputs.sha }}
       pkg_sha: ${{ steps.pkg.outputs.sha }}
-      version: ${{ steps.release.outputs.version }}
-      build: ${{ steps.release.outputs.build }}
-      sha256: ${{ steps.archive.outputs.sha256 }}
+      # "name/version/build ..." and "name=sha256 ...", one per package.
+      releases: ${{ steps.release.outputs.releases }}
+      sha256s: ${{ steps.archive.outputs.sha256s }}
       artifact_id: ${{ steps.upload.outputs.artifact-id }}
     env:
       # dtolnay/rust-toolchain exports CARGO_TERM_COLOR=always when it is
@@ -167,35 +172,37 @@ jobs:
       # tools/publish_policy.py has the rules. The publish job checks again.
       - name: Publish only a new version
         env:
-          PORT: ${{ inputs.package }}
           ALLOW_NEW_BUILD: ${{ inputs.allow_new_build }}
           ALLOW_DOWNGRADE: ${{ inputs.allow_downgrade }}
         run: |
           set -euo pipefail
-          python3 yurt-packages/tools/publish_policy.py check \
-            --repo-root yurt-packages \
-            --manifest "yurt-ports/ports/${PORT}/yurt-pack.toml" \
-            --allow-new-build "$ALLOW_NEW_BUILD" \
-            --allow-downgrade "$ALLOW_DOWNGRADE"
+          for port in $PACKAGES; do
+            python3 yurt-packages/tools/publish_policy.py check \
+              --repo-root yurt-packages \
+              --manifest "yurt-ports/ports/${port}/yurt-pack.toml" \
+              --allow-new-build "$ALLOW_NEW_BUILD" \
+              --allow-downgrade "$ALLOW_DOWNGRADE"
+          done
 
-      # Before any build code runs: the push job accepts only an archive at
-      # this version and build, the ones the policy just checked.
+      # Before any build code runs: the push job accepts only archives at
+      # these versions and builds, the ones the policy just checked.
       - name: Record the release
         id: release
-        env:
-          PORT: ${{ inputs.package }}
         run: |
           set -euo pipefail
-          read -r version build < <(python3 -c '
+          releases=()
+          for port in $PACKAGES; do
+            read -r version build < <(python3 -c '
           import sys, tomllib
           m = tomllib.load(open(sys.argv[1], "rb"))
           print(m["version"], m["build"])
-          ' "yurt-ports/ports/${PORT}/yurt-pack.toml")
-          for value in "$version" "$build"; do
-            [[ "$value" =~ ^[A-Za-z0-9._+~-]+$ ]] || { echo "::error::unexpected version or build: $value"; exit 1; }
+          ' "yurt-ports/ports/${port}/yurt-pack.toml")
+            for value in "$version" "$build"; do
+              [[ "$value" =~ ^[A-Za-z0-9._+~-]+$ ]] || { echo "::error::unexpected version or build: $value"; exit 1; }
+            done
+            releases+=("${port}/${version}/${build}")
           done
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "build=$build" >> "$GITHUB_OUTPUT"
+          echo "releases=${releases[*]}" >> "$GITHUB_OUTPUT"
 
       # The pkg port builds the guest pkg from the yurt-pkg commit its
       # port.toml pins, and refuses any other checkout; every other package
@@ -313,15 +320,12 @@ jobs:
         with:
           deno-version: v2.x
 
-      # The cpython chain (python, numpy, pyzmq) cross-builds with a host
-      # python of the target's minor version (cython, meson), as yurt-ports'
+      # The cpython chain cross-builds with a host python of the target's
+      # minor version (cython, meson), as yurt-ports'
       # release-playground-image.yml does.
       - name: Set up the host Python the cpython chain builds with
         id: host-python
-        if: >-
-          inputs.package == 'python' || inputs.package == 'numpy' ||
-          inputs.package == 'pyzmq' || inputs.package == 'python-seal' ||
-          inputs.package == 'python-dev'
+        if: inputs.package == 'python-set'
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.14"
@@ -337,7 +341,7 @@ jobs:
 
       - name: Resolve Reference LAPACK support
         id: reference-lapack
-        if: contains(fromJSON('["python", "numpy", "python-dev"]'), inputs.package)
+        if: inputs.package == 'python-set'
         run: |
           if test -x yurt-ports/ports/reference-lapack/scripts/build.sh; then
             echo "required=true" >> "$GITHUB_OUTPUT"
@@ -371,12 +375,7 @@ jobs:
           yurt-ports/ports/flang/scripts/build.sh
 
       - name: Build dependency stages
-        if: >-
-          inputs.package == 'curl' || inputs.package == 'git' ||
-          inputs.package == 'python' || inputs.package == 'numpy' ||
-          inputs.package == 'pyzmq' || inputs.package == 'python-seal' ||
-          inputs.package == 'python-dev' || inputs.package == 'perl' ||
-          inputs.package == 'pkg'
+        if: contains(fromJSON('["curl", "git", "python-set", "perl", "pkg"]'), inputs.package)
         env:
           YURT_KERNEL_ROOT: ${{ github.workspace }}/yurtos-kernel
           PACKAGE: ${{ inputs.package }}
@@ -390,15 +389,16 @@ jobs:
           # curl and git link these ports' staged static libraries. git
           # builds its own libcurl on the gnutls port (Git is GPL-2.0-only,
           # so no OpenSSL: YurtOS/yurt-sandbox#527); nettle links gmp, and
-          # gnutls nettle and libtasn1. The cpython
-          # chain is yurt-ports' scripts/build-playground-image.sh order:
-          # numpy and pyzmq compile against cpython-base (the interpreter
-          # without them), and the cpython step links their extensions into
-          # the interpreter the python package (ports/python) is composed
-          # from. cpython's _ctypes links libffi, and cpython builds without
-          # _ctypes when libffi's stage is missing (yurt-ports#225). perl
-          # links zlib and bzip2.
-          chain="zlib bzip2 xz openssl libzmq sqlite libffi cpython-base"
+          # gnutls nettle and libtasn1. The Python set's chain is yurt-ports'
+          # scripts/build-playground-image.sh order: numpy and pyzmq compile
+          # against cpython-base (the interpreter without them), and the
+          # cpython step links their extensions into the interpreter the
+          # python package (ports/python) is composed from; python-dev packs
+          # headers and libpython from that same cpython stage. cpython-seal
+          # is the C-only sealable interpreter python-seal packs; its build
+          # checks the kernel would admit it. cpython's _ctypes links libffi,
+          # and cpython builds without _ctypes when libffi's stage is missing
+          # (yurt-ports#225). perl links zlib and bzip2.
           blas=""
           if [[ "$REFERENCE_LAPACK_REQUIRED" == true ]]; then
             blas=" reference-lapack"
@@ -406,14 +406,7 @@ jobs:
           case "$PACKAGE" in
             curl) ports="zlib openssl" ;;
             git) ports="zlib gmp nettle libtasn1 gnutls" ;;
-            numpy) ports="$chain$blas numpy" ;;
-            pyzmq) ports="$chain pyzmq" ;;
-            python) ports="$chain pyzmq$blas numpy cpython" ;;
-            # Headers and libpython from the same cpython stage as python.
-            python-dev) ports="$chain pyzmq$blas numpy cpython" ;;
-            # The sealable interpreter: C-only, so the chain without
-            # cpython-base; its build checks the kernel would admit it.
-            python-seal) ports="zlib bzip2 xz openssl libzmq sqlite libffi cpython-seal" ;;
+            python-set) ports="zlib bzip2 xz openssl libzmq sqlite libffi cpython-base pyzmq$blas numpy cpython cpython-seal" ;;
             perl) ports="zlib bzip2" ;;
             # rusqlite is not bundled on wasm32: pkg links the sqlite stage.
             pkg) ports="sqlite" ;;
@@ -438,33 +431,39 @@ jobs:
           YURT_GO_SOURCE: ${{ github.workspace }}/sources/yurt-go
           YURTOS_X86_SOURCE: ${{ github.workspace }}/sources/yurtos-x86
           HOST_PYTHON: ${{ steps.host-python.outputs.python-path }}
-          PORT: ${{ inputs.package }}
           # Node, Clang and Flang fetch pinned releases from private producer
           # repositories with gh. Only these builds
           # get the read token in their environment.
           GH_TOKEN: ${{ contains(fromJSON('["node", "clang", "flang"]'), inputs.package) && secrets.PACKAGE_READ_TOKEN || '' }}
-          # numpy and pyzmq were built by the dependency step (outside it,
-          # their build would not find cpython-base); pack those stages.
-          YURT_PACKAGE_SKIP_BUILD: ${{ (inputs.package == 'numpy' || inputs.package == 'pyzmq') && '1' || '0' }}
         run: |
           set -euxo pipefail
-          "yurt-ports/ports/${PORT}/scripts/package.sh"
+          for port in $PACKAGES; do
+            # numpy and pyzmq were built by the dependency step (outside it,
+            # their build would not find cpython-base); pack those stages.
+            case "$port" in
+              numpy | pyzmq) skip=1 ;;
+              *) skip=0 ;;
+            esac
+            YURT_PACKAGE_SKIP_BUILD=$skip "yurt-ports/ports/${port}/scripts/package.sh"
+          done
 
-      - name: Hash the archive
+      - name: Hash the archives
         id: archive
-        env:
-          PORT: ${{ inputs.package }}
         run: |
           set -euo pipefail
           shopt -s nullglob
-          archives=("yurt-ports/ports/${PORT}/build/dist/"*.yurtpkg)
-          [ "${#archives[@]}" -eq 1 ] ||
-            { echo "::error::expected one .yurtpkg in build/dist, found ${#archives[@]}"; exit 1; }
           mkdir -p "$RUNNER_TEMP/package"
-          cp -- "${archives[0]}" "$RUNNER_TEMP/package/"
-          echo "sha256=$(sha256sum "${archives[0]}" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          sha256s=()
+          for port in $PACKAGES; do
+            archives=("yurt-ports/ports/${port}/build/dist/"*.yurtpkg)
+            [ "${#archives[@]}" -eq 1 ] ||
+              { echo "::error::expected one .yurtpkg in ${port}'s build/dist, found ${#archives[@]}"; exit 1; }
+            cp -- "${archives[0]}" "$RUNNER_TEMP/package/"
+            sha256s+=("${port}=$(sha256sum "${archives[0]}" | cut -d' ' -f1)")
+          done
+          echo "sha256s=${sha256s[*]}" >> "$GITHUB_OUTPUT"
 
-      - name: Upload the archive
+      - name: Upload the archives
         id: upload
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -536,16 +535,17 @@ jobs:
 
       - name: Publish only a new version
         env:
-          PORT: ${{ inputs.package }}
           ALLOW_NEW_BUILD: ${{ inputs.allow_new_build }}
           ALLOW_DOWNGRADE: ${{ inputs.allow_downgrade }}
         run: |
           set -euo pipefail
-          python3 yurt-packages/tools/publish_policy.py check \
-            --repo-root yurt-packages \
-            --manifest "yurt-ports/ports/${PORT}/yurt-pack.toml" \
-            --allow-new-build "$ALLOW_NEW_BUILD" \
-            --allow-downgrade "$ALLOW_DOWNGRADE"
+          for port in $PACKAGES; do
+            python3 yurt-packages/tools/publish_policy.py check \
+              --repo-root yurt-packages \
+              --manifest "yurt-ports/ports/${port}/yurt-pack.toml" \
+              --allow-new-build "$ALLOW_NEW_BUILD" \
+              --allow-downgrade "$ALLOW_DOWNGRADE"
+          done
 
       - name: Check out yurt-pkg
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -589,74 +589,81 @@ jobs:
           artifact-ids: ${{ steps.ids.outputs.artifact_id }}
           path: ${{ runner.temp }}/package
 
-      # The archive is data from the build job: one file, named for the
-      # port's manifest, with the hash the build job recorded.
-      - name: Check the archive
+      # The archives are data from the build job: one file per package,
+      # named for the port's manifest, with the hash the build job recorded,
+      # and nothing else.
+      - name: Check the archives
         id: archive
         env:
-          PORT: ${{ inputs.package }}
-          SHA256: ${{ needs.build.outputs.sha256 }}
+          SHA256S: ${{ needs.build.outputs.sha256s }}
         run: |
           set -euo pipefail
           shopt -s nullglob dotglob
           files=("$RUNNER_TEMP/package/"*)
-          [ "${#files[@]}" -eq 1 ] && [ -f "${files[0]}" ] && [ ! -L "${files[0]}" ] ||
-            { echo "::error::the artifact must hold exactly one regular file"; exit 1; }
-          read -r name version build < <(python3 -c '
+          packages=($PACKAGES)
+          count=${#packages[@]}
+          [ "${#files[@]}" -eq "$count" ] ||
+            { echo "::error::the artifact must hold exactly $count files, one per package; it holds ${#files[@]}"; exit 1; }
+          archives=()
+          for port in $PACKAGES; do
+            read -r name version build < <(python3 -c '
           import sys, tomllib
           m = tomllib.load(open(sys.argv[1], "rb"))
           print(m["name"], m["version"], m["build"])
-          ' "yurt-ports/ports/${PORT}/yurt-pack.toml")
-          [ "$name" = "$PORT" ] ||
-            { echo "::error::the ${PORT} port's manifest names ${name}"; exit 1; }
-          expected="${name}-${version}-${build}.yurtpkg"
-          [ "$(basename "${files[0]}")" = "$expected" ] ||
-            { echo "::error::the artifact is $(basename "${files[0]}"), not ${expected}"; exit 1; }
-          [[ "$SHA256" =~ ^[0-9a-f]{64}$ ]] &&
-            [ "$(sha256sum "${files[0]}" | cut -d' ' -f1)" = "$SHA256" ] ||
-            { echo "::error::the archive's sha256 does not match the build job's"; exit 1; }
-          {
-            echo "path=${files[0]}"
-            echo "rel=artifacts/${name}/${version}/${expected}"
-          } >> "$GITHUB_OUTPUT"
+          ' "yurt-ports/ports/${port}/yurt-pack.toml")
+            [ "$name" = "$port" ] ||
+              { echo "::error::the ${port} port's manifest names ${name}"; exit 1; }
+            expected="${name}-${version}-${build}.yurtpkg"
+            file="$RUNNER_TEMP/package/${expected}"
+            [ -f "$file" ] && [ ! -L "$file" ] ||
+              { echo "::error::the artifact has no regular file ${expected}"; exit 1; }
+            sha256=$(tr ' ' '\n' <<<"$SHA256S" | sed -n "s/^${port}=//p")
+            [[ "$sha256" =~ ^[0-9a-f]{64}$ ]] &&
+              [ "$(sha256sum "$file" | cut -d' ' -f1)" = "$sha256" ] ||
+              { echo "::error::${expected}'s sha256 does not match the build job's"; exit 1; }
+            archives+=("artifacts/${name}/${version}/${expected}")
+          done
+          echo "archives=${archives[*]}" >> "$GITHUB_OUTPUT"
 
       - name: Reject duplicate package version
-        env:
-          PORT: ${{ inputs.package }}
         run: |
           set -euxo pipefail
-          cargo run --locked --manifest-path yurt-pkg/Cargo.toml -p yurt-repo-ci -- \
-            assert-not-published \
-            --repo-root yurt-packages \
-            --manifest "yurt-ports/ports/${PORT}/yurt-pack.toml"
+          for port in $PACKAGES; do
+            cargo run --locked --manifest-path yurt-pkg/Cargo.toml -p yurt-repo-ci -- \
+              assert-not-published \
+              --repo-root yurt-packages \
+              --manifest "yurt-ports/ports/${port}/yurt-pack.toml"
+          done
 
       - name: Publish package metadata
         env:
-          PORT: ${{ inputs.package }}
-          ARTIFACT: ${{ steps.archive.outputs.path }}
+          ARCHIVES: ${{ steps.archive.outputs.archives }}
         run: |
           set -euxo pipefail
           generated_at="$(date -u +'%Y-%m-%dT%H:%M:%SZ')"
-          cargo run --locked --manifest-path yurt-pkg/Cargo.toml -p yurt-repo-ci -- \
-            publish-local \
-            --repo-root yurt-packages \
-            --artifact "$ARTIFACT" \
-            --manifest "yurt-ports/ports/${PORT}/yurt-pack.toml" \
-            --generated-at "$generated_at" \
-            --reject-existing
+          for archive in $ARCHIVES; do
+            port="${archive#artifacts/}"
+            port="${port%%/*}"
+            cargo run --locked --manifest-path yurt-pkg/Cargo.toml -p yurt-repo-ci -- \
+              publish-local \
+              --repo-root yurt-packages \
+              --artifact "$RUNNER_TEMP/package/$(basename "$archive")" \
+              --manifest "yurt-ports/ports/${port}/yurt-pack.toml" \
+              --generated-at "$generated_at" \
+              --reject-existing
+          done
 
       # publish-local also rewrites index.json and writes placeholder
-      # bundles ("local test fixture bundle"). Only the archive and its
+      # bundles ("local test fixture bundle"). Only the archives and their
       # package metadata are committed here: the staged paths must be
-      # exactly packages/<name>.json and the archive. release.yml, which this
-      # run's completion triggers, regenerates and signs index.json and signs
-      # the new archive, so main never carries an unsigned index or a
-      # placeholder.
+      # exactly packages/<name>.json and the archive of each package.
+      # release.yml, which this run's completion triggers, regenerates and
+      # signs index.json and signs the new archives, so main never carries
+      # an unsigned index or a placeholder.
       - name: Commit repository update
         id: commit
         env:
-          PACKAGE: ${{ inputs.package }}
-          ARCHIVE: ${{ steps.archive.outputs.rel }}
+          ARCHIVES: ${{ steps.archive.outputs.archives }}
         working-directory: yurt-packages
         run: |
           set -euxo pipefail
@@ -672,13 +679,14 @@ jobs:
             exit 0
           fi
           staged="$(git diff --cached --name-only | sort)"
-          allowed="$(printf '%s\n' "$ARCHIVE" "packages/${PACKAGE}.json" | sort)"
+          allowed="$(for port in $PACKAGES; do echo "packages/${port}.json"; done; printf '%s\n' $ARCHIVES)"
+          allowed="$(sort <<<"$allowed")"
           if [ "$staged" != "$allowed" ]; then
-            echo "::error::the publish must change exactly ${ARCHIVE} and packages/${PACKAGE}.json; staged:"
+            echo "::error::the publish must change exactly each package's archive and packages/<name>.json; staged:"
             echo "$staged"
             exit 1
           fi
-          git commit -m "chore: publish ${PACKAGE} package"
+          git commit -m "chore: publish ${PACKAGES// /, }"
           echo "committed $(git rev-parse HEAD):"
           git show --stat --format='%s' HEAD
           # The hand-over to the push job: this one commit, on the checkout.
@@ -727,11 +735,9 @@ jobs:
         id: handover
         env:
           ARTIFACT_ID: ${{ needs.publish.outputs.commit_artifact_id }}
-          SHA256: ${{ needs.build.outputs.sha256 }}
         run: |
           set -euo pipefail
           [[ "$ARTIFACT_ID" =~ ^[0-9]+$ ]] || { echo "::error::the publish job's artifact id is not all digits"; exit 1; }
-          [[ "$SHA256" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::the build job's sha256 is not 64-hex"; exit 1; }
           echo "artifact_id=$ARTIFACT_ID" >> "$GITHUB_OUTPUT"
 
       # By id, so it is the bundle this run's publish job uploaded.
@@ -741,27 +747,37 @@ jobs:
           artifact-ids: ${{ steps.handover.outputs.artifact_id }}
           path: ${{ runner.temp }}/handover
 
-      # The commit must be one commit on this run's checkout that adds the
-      # package's archive at artifacts/<name>/<version>/<name>-<version>-
-      # <build>.yurtpkg (the manifest's version and build, which the build
-      # job recorded before building; a regular file with the sha256 the
-      # build job reported) and adds or changes packages/<name>.json (a
-      # regular file), and nothing else.
-      # packages/<name>.json is yurt-repo-ci's output and is taken as is.
+      # The commit must be one commit on this run's checkout that, for each
+      # package of the input (not of another job's outputs), adds its archive
+      # at artifacts/<name>/<version>/<name>-<version>-<build>.yurtpkg (the
+      # manifest's version and build, which the build job recorded before
+      # building; a regular file with the sha256 the build job reported) and
+      # adds or changes packages/<name>.json (a regular file), and nothing
+      # else. packages/<name>.json is yurt-repo-ci's output and is taken as is.
       - name: Verify the commit
         env:
-          PACKAGE: ${{ inputs.package }}
-          VERSION: ${{ needs.build.outputs.version }}
-          BUILD: ${{ needs.build.outputs.build }}
-          SHA256: ${{ needs.build.outputs.sha256 }}
+          RELEASES: ${{ needs.build.outputs.releases }}
+          SHA256S: ${{ needs.build.outputs.sha256s }}
         working-directory: yurt-packages
         run: |
           set -euo pipefail
-          [[ "$PACKAGE" =~ ^[a-z0-9][a-z0-9-]*$ ]] || { echo "::error::unexpected package name $PACKAGE"; exit 1; }
-          for value in "$VERSION" "$BUILD"; do
-            [[ "$value" =~ ^[A-Za-z0-9._+~-]+$ ]] || { echo "::error::unexpected version or build: $value"; exit 1; }
+          # Each package's archive (with its sha256) and the changes the
+          # commit may make: add the archive, add or change the metadata.
+          archives=() allowed=""
+          for package in $PACKAGES; do
+            [[ "$package" =~ ^[a-z0-9][a-z0-9-]*$ ]] || { echo "::error::unexpected package name $package"; exit 1; }
+            release=$(tr ' ' '\n' <<<"$RELEASES" | sed -n "s|^${package}/||p")
+            [[ "$release" =~ ^[A-Za-z0-9._+~-]+/[A-Za-z0-9._+~-]+$ ]] ||
+              { echo "::error::the build job recorded no single version and build for $package"; exit 1; }
+            version="${release%/*}" build="${release#*/}"
+            sha256=$(tr ' ' '\n' <<<"$SHA256S" | sed -n "s/^${package}=//p")
+            [[ "$sha256" =~ ^[0-9a-f]{64}$ ]] ||
+              { echo "::error::the build job reported no single sha256 for $package"; exit 1; }
+            archive="artifacts/${package}/${version}/${package}-${version}-${build}.yurtpkg"
+            metadata="packages/${package}.json"
+            archives+=("${archive}=${sha256}")
+            allowed+=$'A\t'"$archive"$'\n'$'A\t'"$metadata"$'\n'$'M\t'"$metadata"$'\n'
           done
-          expected="artifacts/${PACKAGE}/${VERSION}/${PACKAGE}-${VERSION}-${BUILD}.yurtpkg"
           bundle="$RUNNER_TEMP/handover/commit.bundle"
           [ -f "$bundle" ] && [ ! -L "$bundle" ] || { echo "::error::no commit bundle was handed over"; exit 1; }
           start="$(git rev-parse HEAD)"
@@ -772,48 +788,47 @@ jobs:
             echo "::error::the hand-over must be one commit on $start"
             exit 1
           fi
-          archive="" metadata=""
-          while IFS=$'\t' read -r status path; do
-            if [[ "$status" = A && "$path" = "$expected" ]]; then
-              archive="$path"
-              continue
-            fi
-            if [[ ( "$status" = A || "$status" = M ) && "$path" = "packages/${PACKAGE}.json" ]]; then
-              metadata="$path"
-              continue
-            fi
-            echo "::error::the commit may add ${PACKAGE}'s archive and packages/${PACKAGE}.json only; it changes: $status $path"
-            exit 1
-          done < <(git diff --no-renames --name-status "$start" "$commit")
-          [ -n "$archive" ] && [ -n "$metadata" ] ||
-            { echo "::error::the commit must add ${PACKAGE}'s archive and packages/${PACKAGE}.json"; exit 1; }
-          for path in "$archive" "$metadata"; do
-            mode="$(git ls-tree "$commit" -- "$path" | cut -d' ' -f1)"
-            [ "$mode" = 100644 ] || { echo "::error::${path} is not a regular file (mode $mode)"; exit 1; }
+          changes="$(git diff --no-renames --name-status "$start" "$commit")"
+          while IFS= read -r change; do
+            grep -qxF -- "$change" <<<"$allowed" ||
+              { echo "::error::the commit may add each package's archive and packages/<name>.json only; it changes: $change"; exit 1; }
+          done <<<"$changes"
+          # For the push step: the checkout commit, and the paths a moved
+          # main must not have touched: everything this commit adds, each
+          # package's metadata and artifacts directory, and the bundle of
+          # each archive it adds.
+          echo "$start" > "$RUNNER_TEMP/publish-start"
+          : > "$RUNNER_TEMP/publish-scope"
+          : > "$RUNNER_TEMP/publish-own-bundles"
+          for entry in "${archives[@]}"; do
+            archive="${entry%=*}" sha256="${entry##*=}"
+            package="${archive#artifacts/}" package="${package%%/*}"
+            metadata="packages/${package}.json"
+            for path in "$archive" "$metadata"; do
+              grep -qxF -e $'A\t'"$path" -e $'M\t'"$path" <<<"$changes" ||
+                { echo "::error::the commit must add ${package}'s archive and packages/${package}.json; it does not change ${path}"; exit 1; }
+              mode="$(git ls-tree "$commit" -- "$path" | cut -d' ' -f1)"
+              [ "$mode" = 100644 ] || { echo "::error::${path} is not a regular file (mode $mode)"; exit 1; }
+            done
+            actual="$(git cat-file blob "$commit:$archive" | sha256sum | cut -d' ' -f1)"
+            [ "$actual" = "$sha256" ] ||
+              { echo "::error::${archive}'s sha256 $actual is not the build's $sha256"; exit 1; }
+            printf '%s\n' "$archive" "$metadata" "artifacts/${package}" "${archive}.bundle" >> "$RUNNER_TEMP/publish-scope"
+            echo "${archive}.bundle" >> "$RUNNER_TEMP/publish-own-bundles"
           done
-          actual="$(git cat-file blob "$commit:$archive" | sha256sum | cut -d' ' -f1)"
-          [ "$actual" = "$SHA256" ] ||
-            { echo "::error::${archive}'s sha256 $actual is not the build's $SHA256"; exit 1; }
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git merge -q --ff-only "$commit"
-          # For the push step: the checkout commit, and the paths a moved
-          # main must not have touched: everything this commit adds, the
-          # package's metadata and artifacts directory, and the bundle of the
-          # archive it adds.
-          echo "$start" > "$RUNNER_TEMP/publish-start"
-          printf '%s\n' "$archive" "$metadata" "artifacts/${PACKAGE}" "${archive}.bundle" > "$RUNNER_TEMP/publish-scope"
-          echo "${archive}.bundle" > "$RUNNER_TEMP/publish-own-bundles"
           echo "verified $commit:"
           git show --stat --format='%s' "$commit"
 
       # Other writers push to main while the build runs (a merged pull
-      # request, a Release run). This commit touches only its own package's
+      # request, a Release run). This commit touches only its own packages'
       # files, so it is rebased onto a main that moved, and the push retried,
-      # unless main changed one of that package's files since the checkout:
-      # its packages/<name>.json, or anything under artifacts/<name>/ other
+      # unless main changed one of those packages' files since the checkout:
+      # a packages/<name>.json, or anything under artifacts/<name>/ other
       # than the signature bundles of releases already there. That is a real
-      # conflict (another publish of the package, or its removal), and the run
+      # conflict (another publish of a package, or its removal), and the run
       # fails without pushing, as release.yml does for its own paths.
       - name: Push to main
         if: ${{ !inputs.dry_run }}
@@ -843,7 +858,7 @@ jobs:
             # are not a conflict; a bundle for one of this commit's archives is.
             moved="$( { grep -v '\.bundle$' <<<"$changed" || true; grep -x -F -f "$own_bundles" <<<"$changed" || true; } | sed '/^$/d')"
             if [ -n "$moved" ]; then
-              echo "::error::main changed this package's files since $start; not pushing:"
+              echo "::error::main changed this run's packages' files since $start; not pushing:"
               echo "$moved"
               exit 1
             fi

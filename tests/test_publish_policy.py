@@ -312,7 +312,7 @@ class PolicyWorkflowTest(unittest.TestCase):
         # In the build job before anything builds, and again in the publish job (on a fresh
         # checkout, before publish-local and the commit).
         for job, later_steps in [
-            ("build", ["Set up Rust", "Build package artifact", "Upload the archive"]),
+            ("build", ["Set up Rust", "Build package artifact", "Upload the archives"]),
             ("publish", ["Publish package metadata", "Commit repository update"]),
         ]:
             names = [step.get("name") for step in self.wf["jobs"][job]["steps"]]
@@ -320,7 +320,6 @@ class PolicyWorkflowTest(unittest.TestCase):
             self.assertEqual(
                 step["env"],
                 {
-                    "PORT": "${{ inputs.package }}",
                     "ALLOW_NEW_BUILD": "${{ inputs.allow_new_build }}",
                     "ALLOW_DOWNGRADE": "${{ inputs.allow_downgrade }}",
                 },
@@ -328,7 +327,9 @@ class PolicyWorkflowTest(unittest.TestCase):
             )
             self.assertNotIn("${{", step["run"])
             self.assertIn('python3 yurt-packages/tools/publish_policy.py check', step["run"])
-            self.assertIn('--manifest "yurt-ports/ports/${PORT}/yurt-pack.toml"', step["run"])
+            # Every package of the run, the Python set's six included.
+            self.assertIn("for port in $PACKAGES; do", step["run"])
+            self.assertIn('--manifest "yurt-ports/ports/${port}/yurt-pack.toml"', step["run"])
             self.assertIn('--allow-new-build "$ALLOW_NEW_BUILD"', step["run"])
             self.assertIn('--allow-downgrade "$ALLOW_DOWNGRADE"', step["run"])
             position = names.index("Publish only a new version")
