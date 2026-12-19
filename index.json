@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "index_version": 127,
-  "generated_at": "2026-12-19T16:19:02Z",
-  "expires_at": "2026-12-26T16:19:02Z",
+  "index_version": 128,
+  "generated_at": "2026-12-19T16:28:28Z",
+  "expires_at": "2026-12-26T16:28:28Z",
   "packages": {
     "btop": {
       "sha256": "82112629279a4a7346205a807dfb355f4a0c0f4df73d2d0e182aa3ad07db5ec3",
@@ -25,8 +25,8 @@
       "url": "packages/clang.json"
     },
     "file": {
-      "sha256": "261815cbdd4d5cb3a0d14bb775de76a76e4a559fa9dfa0a832e0e14c5c40075e",
-      "size": 520,
+      "sha256": "f3c685805aead499f69f52d1292af42dfc5aa38f3ee009c3945365750b0ea0cb",
+      "size": 999,
       "url": "packages/file.json"
     },
     "flang": {
