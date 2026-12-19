@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "index_version": 112,
-  "generated_at": "2026-12-18T17:37:28Z",
-  "expires_at": "2026-12-25T17:37:28Z",
+  "index_version": 113,
+  "generated_at": "2026-12-19T00:15:26Z",
+  "expires_at": "2026-12-26T00:15:26Z",
   "packages": {
     "btop": {
       "sha256": "82112629279a4a7346205a807dfb355f4a0c0f4df73d2d0e182aa3ad07db5ec3",
@@ -20,8 +20,8 @@
       "url": "packages/ca-certificates.json"
     },
     "clang": {
-      "sha256": "0bff42350c4da68716311499813e536098d885fd1eaed61901b8dbd7a755006f",
-      "size": 1008,
+      "sha256": "9985fba382278636936365517bfec6cd3e3f0d6ce2fc6316a4f66aeb51a041da",
+      "size": 1491,
       "url": "packages/clang.json"
     },
     "file": {
