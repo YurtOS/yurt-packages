@@ -345,8 +345,9 @@ jobs:
       # The Python set links the reference-lapack release
       # pins/reference-lapack.json names instead of building it (#56):
       # tools/reference_lapack_pin.py checks it is published with the pinned
-      # sha256 and that ports/reference-lapack has not changed since the
-      # yurt-ports commit it was built from, then unpacks it where numpy's
+      # sha256 and that ports/reference-lapack, ports/clang and ports/flang
+      # have not changed since the yurt-ports commit it was built from, then
+      # unpacks it where numpy's
       # build reads it. A stale or mismatched pin fails the run.
       - name: Stage the pinned Reference LAPACK
         if: inputs.package == 'python-set'

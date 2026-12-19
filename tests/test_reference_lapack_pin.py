@@ -42,10 +42,10 @@ GIT_ENV = {
 }
 VERSION, BUILD = "3.12.0", "yurt_0"
 FILES = {
-    "lib/liblapack.a": b"lapack",
-    "lib/libblas.a": b"blas",
-    "include/cblas.h": b"/* cblas */",
-    "share/doc/reference-lapack/LAPACK-LICENSE": b"license",
+    "usr/lib/liblapack.a": b"lapack",
+    "usr/lib/libblas.a": b"blas",
+    "usr/include/cblas.h": b"/* cblas */",
+    "usr/share/doc/reference-lapack/LAPACK-LICENSE": b"license",
 }
 
 
@@ -70,10 +70,9 @@ class PinCase(unittest.TestCase):
         base = Path(tmp.name)
         # yurt-ports: the release is built from `built`; `later` changes another port only.
         self.ports = base / "yurt-ports"
-        (self.ports / "ports" / "reference-lapack").mkdir(parents=True)
-        (self.ports / "ports" / "numpy").mkdir(parents=True)
-        (self.ports / "ports" / "reference-lapack" / "port.toml").write_text('version = "3.12.0"\n')
-        (self.ports / "ports" / "numpy" / "port.toml").write_text('version = "2.5.0"\n')
+        for port in ("reference-lapack", "clang", "flang", "numpy"):
+            (self.ports / "ports" / port).mkdir(parents=True)
+            (self.ports / "ports" / port / "port.toml").write_text('version = "1"\n')
         git(self.ports, "init", "-q", "-b", "main")
         git(self.ports, "add", ".")
         git(self.ports, "commit", "-q", "-m", "built")
@@ -131,6 +130,15 @@ class StageTest(PinCase):
         (self.ports / "ports" / "reference-lapack" / "port.toml").write_text('version = "3.12.1"\n')
         git(self.ports, "commit", "-q", "-am", "lapack changed")
         self.assert_refused("ports/reference-lapack changed", self.built, "stale", "Publish reference-lapack")
+
+    def test_refuses_a_stale_pin_when_a_compiler_port_changed(self) -> None:
+        for port in ("clang", "flang"):
+            with self.subTest(port=port):
+                (self.ports / "ports" / port / "build.sh").write_text("# changed\n")
+                git(self.ports, "add", ".")
+                git(self.ports, "commit", "-q", "-m", f"{port} changed")
+                self.assert_refused(f"ports/{port} changed", self.built, "stale")
+                git(self.ports, "reset", "-q", "--hard", "HEAD~1")
 
     def test_refuses_an_archive_that_is_not_the_pinned_digest(self) -> None:
         # The metadata and the pin agree; the bytes in artifacts/ do not.

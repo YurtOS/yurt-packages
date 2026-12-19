@@ -11,9 +11,10 @@ run rather than build or skip anything:
   (packages/reference-lapack.json);
 - the archive in artifacts/ has the pinned sha256 (it is hashed, then unpacked from the same
   bytes);
-- ports/reference-lapack is the same tree at the pin's `ports_sha` (the yurt-ports commit the
-  release was built from) as at the commit being built. When the port changed, the pinned release
-  is stale: publish reference-lapack from the new commit, then pin it.
+- ports/reference-lapack and the compiler ports its build uses (ports/clang, ports/flang) are the
+  same trees at the pin's `ports_sha` (the yurt-ports commit the release was built from) as at the
+  commit being built. When one changed, the pinned release is stale: publish reference-lapack from
+  the new commit, then pin it.
 
 Standard library only, plus the `zstd` and `git` commands.
 """
@@ -32,6 +33,9 @@ from pathlib import Path
 
 PACKAGE = "reference-lapack"
 PORT = f"ports/{PACKAGE}"
+# The ports the release is built from: its own and the compilers its build stages (ports/clang,
+# ports/flang; yurt-ports scripts/lib/port-graph.sh's port_dependencies).
+BUILT_FROM = (PORT, "ports/clang", "ports/flang")
 PIN = Path("pins") / f"{PACKAGE}.json"
 PIN_KEYS = {"version", "build", "sha256", "ports_sha"}
 RELEASE_PART = re.compile(r"[A-Za-z0-9._+~-]+")
@@ -83,28 +87,29 @@ def check_published(repo_root: Path, pin: dict[str, str]) -> Path:
     return repo_root / expected
 
 
-def port_tree(ports: Path, commit: str) -> str:
+def port_tree(ports: Path, commit: str, port: str) -> str:
     done = subprocess.run(
-        ["git", "-C", str(ports), "rev-parse", "--verify", "--quiet", f"{commit}^{{commit}}:{PORT}"],
+        ["git", "-C", str(ports), "rev-parse", "--verify", "--quiet", f"{commit}^{{commit}}:{port}"],
         capture_output=True,
         text=True,
     )
     if done.returncode != 0:
-        raise PinError(f"yurt-ports {commit} has no {PORT} (or is not in this checkout)")
+        raise PinError(f"yurt-ports {commit} has no {port} (or is not in this checkout)")
     return done.stdout.strip()
 
 
 def check_port_unchanged(ports: Path, pin: dict[str, str]) -> str:
-    """ports/reference-lapack at the checkout's HEAD is the tree the pinned release was built from."""
+    """The checkout's HEAD has the port trees the pinned release was built from (BUILT_FROM)."""
     head = subprocess.run(
         ["git", "-C", str(ports), "rev-parse", "HEAD"], capture_output=True, text=True, check=True
     ).stdout.strip()
-    if port_tree(ports, pin["ports_sha"]) != port_tree(ports, head):
-        raise PinError(
-            f"{PORT} changed between yurt-ports {pin['ports_sha']}, which the pinned {PACKAGE} "
-            f"{pin['version']}-{pin['build']} was built from, and {head}, which this run builds: "
-            f"the pinned release is stale. Publish {PACKAGE} from {head} and pin it in {PIN}."
-        )
+    for port in BUILT_FROM:
+        if port_tree(ports, pin["ports_sha"], port) != port_tree(ports, head, port):
+            raise PinError(
+                f"{port} changed between yurt-ports {pin['ports_sha']}, which the pinned {PACKAGE} "
+                f"{pin['version']}-{pin['build']} was built from, and {head}, which this run builds: "
+                f"the pinned release is stale. Publish {PACKAGE} from {head} and pin it in {PIN}."
+            )
     return head
 
 
@@ -137,7 +142,7 @@ def stage(repo_root: Path, ports: Path, dest: Path) -> str:
     unpack(archive, pin["sha256"], dest)
     return (
         f"staged {PACKAGE} {pin['version']}-{pin['build']} (sha256 {pin['sha256']}, built from yurt-ports "
-        f"{pin['ports_sha']}; {PORT} is unchanged at {head}) in {dest}"
+        f"{pin['ports_sha']}; {', '.join(BUILT_FROM)} are unchanged at {head}) in {dest}"
     )
 
 
