@@ -245,7 +245,8 @@ class PublishPackagePortsTest(unittest.TestCase):
             run,
         )
         self.assertEqual(deps["env"]["YURT_PORT_CACHE"], "off")
-        # The package step only packs numpy's and pyzmq's stages.
+        # The package step only packs numpy's and pyzmq's stages (and reference-lapack's, which it
+        # builds first to record the yurt-ports commit in it).
         package = self.step("Build package artifact")["run"]
         self.assertIn("numpy | pyzmq) skip=1 ;;", package)
         self.assertIn('YURT_PACKAGE_SKIP_BUILD=$skip "yurt-ports/ports/${port}/scripts/package.sh"', package)
