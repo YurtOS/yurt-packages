@@ -100,10 +100,12 @@ jobs:
     # slowest of the first 39 runs took 19.9. clang packs a pinned
     # yurt-clang release and builds no LLVM.
     # The Python set links the pinned Reference LAPACK and compiles the rest
-    # of its chain: 29 of run 50417964774's 67.9 build minutes were not
-    # LAPACK. reference-lapack's Yurt build alone took 32 to 47 minutes
-    # (39.8 in dry run 50460311989).
-    timeout-minutes: ${{ inputs.package == 'python-set' && 60 || inputs.package == 'reference-lapack' && 90 || 45 }}
+    # of its chain: about 29 of run 50417964774's 67.9 build minutes were
+    # not LAPACK, but earlier runs took 87.5 and over 90 minutes. 90 until
+    # the first run that links the pinned release is measured; then lower it
+    # to about twice that run. reference-lapack's Yurt build alone took 32
+    # to 47 minutes (39.8 in dry run 50460311989).
+    timeout-minutes: ${{ inputs.package == 'python-set' && 90 || inputs.package == 'reference-lapack' && 90 || 45 }}
     outputs:
       ports_sha: ${{ steps.ports.outputs.sha }}
       pkg_sha: ${{ steps.pkg.outputs.sha }}
