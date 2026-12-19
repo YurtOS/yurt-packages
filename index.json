@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "index_version": 135,
-  "generated_at": "2026-12-19T17:36:40Z",
-  "expires_at": "2026-12-26T17:36:40Z",
+  "index_version": 136,
+  "generated_at": "2026-12-19T17:44:10Z",
+  "expires_at": "2026-12-26T17:44:10Z",
   "packages": {
     "btop": {
       "sha256": "e7a594cff396aba43b327d153658223cef82ce43e6a9e67de62aa5cd29702cb6",
@@ -30,8 +30,8 @@
       "url": "packages/file.json"
     },
     "flang": {
-      "sha256": "57e39d2b20ac848bed0110501b6ec90a7fbeab62cd1dfe8554c13a9a266997f5",
-      "size": 525,
+      "sha256": "f8bde3a8a29e6824d1929891cc3f9689cee170641e03462a170b1c3a298e40cd",
+      "size": 1008,
       "url": "packages/flang.json"
     },
     "gemini-cli": {
