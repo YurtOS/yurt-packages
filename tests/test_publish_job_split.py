@@ -400,7 +400,7 @@ class CheckArchiveTest(unittest.TestCase):
 class BuildPackageStepTest(unittest.TestCase):
     """The build job's "Build package artifact" step records reference-lapack's yurt-ports commit."""
 
-    def test_reference_lapack_records_the_commit_before_it_is_packed(self) -> None:
+    def run_step(self, stage_files: list[str]) -> tuple[subprocess.CompletedProcess, Path, str]:
         steps = load()["jobs"]["build"]["steps"]
         script = next(step for step in steps if step.get("name") == "Build package artifact")["run"]
         tmp = tempfile.TemporaryDirectory()
@@ -409,7 +409,10 @@ class BuildPackageStepTest(unittest.TestCase):
         scripts = work / "yurt-ports/ports/reference-lapack/scripts"
         scripts.mkdir(parents=True)
         port = "$(dirname \"$0\")/.."
-        (scripts / "build.sh").write_text(f'#!/bin/sh\nset -e\nmkdir -p "{port}/build/stage/usr/lib"\n')
+        build = "".join(
+            f'mkdir -p "$(dirname "{port}/build/stage/{name}")"; : > "{port}/build/stage/{name}"\n' for name in stage_files
+        )
+        (scripts / "build.sh").write_text(f"#!/bin/sh\nset -e\n{build}")
         # package.sh only packs (the step built the stage): it keeps what the archive would hold.
         (scripts / "package.sh").write_text(
             f'#!/bin/sh\nset -e\ntest "$YURT_PACKAGE_SKIP_BUILD" = 1\ncp -R "{port}/build/stage" "{port}/packed"\n'
@@ -428,9 +431,22 @@ class BuildPackageStepTest(unittest.TestCase):
             ["bash", "--noprofile", "--norc", "-eo", "pipefail", str(work / "step.sh")],
             cwd=work, env={**env, "PACKAGES": "reference-lapack"}, capture_output=True, text=True,
         )
+        packed = work / "yurt-ports/ports/reference-lapack/packed"
+        return result, packed, head
+
+    def test_reference_lapack_records_the_commit_before_it_is_packed(self) -> None:
+        result, packed, head = self.run_step(["usr/lib/liblapack.a", "usr/include/cblas.h"])
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        recorded = work / "yurt-ports/ports/reference-lapack/packed/usr/share/doc/reference-lapack/yurt-ports-commit"
+        recorded = packed / "usr/share/doc/reference-lapack/yurt-ports-commit"
         self.assertEqual(recorded.read_text(), head + "\n")
+
+    def test_reference_lapack_root_layout_stage_is_refused(self) -> None:
+        # A build from a yurt-ports commit before #405 leaves lib/ and include/ at the root.
+        result, packed, _ = self.run_step(["lib/liblapack.a", "include/cblas.h"])
+        output = result.stdout + result.stderr
+        self.assertNotEqual(result.returncode, 0, output)
+        self.assertIn("::error::reference-lapack's stage has no usr/lib/liblapack.a", output)
+        self.assertFalse(packed.exists(), "nothing was packed")
 
 
 if __name__ == "__main__":
