@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "index_version": 114,
-  "generated_at": "2026-12-19T00:24:01Z",
-  "expires_at": "2026-12-26T00:24:01Z",
+  "index_version": 115,
+  "generated_at": "2026-12-19T01:38:20Z",
+  "expires_at": "2026-12-26T01:38:20Z",
   "packages": {
     "btop": {
       "sha256": "82112629279a4a7346205a807dfb355f4a0c0f4df73d2d0e182aa3ad07db5ec3",
@@ -70,8 +70,8 @@
       "url": "packages/jq.json"
     },
     "jupyter-kernel": {
-      "sha256": "16efddbbb86325a160d59e9aa7d35efab56457f9721c2ecaf0d90ff26a2e4bc9",
-      "size": 3585,
+      "sha256": "5ecb3a615f66d8f65a73a795bc28e1f66f15fde0ba4edacada2a452db1ad1d1c",
+      "size": 4306,
       "url": "packages/jupyter-kernel.json"
     },
     "lazygit": {
@@ -110,8 +110,8 @@
       "url": "packages/node.json"
     },
     "numpy": {
-      "sha256": "5f12e85f900aef37140f6762697d69ec64c621960623426ee3efbbd32559e566",
-      "size": 2837,
+      "sha256": "74c1521ece7383a41834ce626e0849e716c954d8553347b092b0c9fdb74b2c5d",
+      "size": 3396,
       "url": "packages/numpy.json"
     },
     "openssl": {
@@ -140,23 +140,23 @@
       "url": "packages/pkgconf.json"
     },
     "python": {
-      "sha256": "b9faab575ae154bbdc080b178d9c8a084a29e0a1ee06147e3b22918e41499c59",
-      "size": 3222,
+      "sha256": "e621ebd05ff5e32980f0db0f08d2f3dec6d93b8208fcd12180ff01bd92652c27",
+      "size": 3872,
       "url": "packages/python.json"
     },
     "python-dev": {
-      "sha256": "4ecc8834f450220eb1f41f68dad567fb23707e4c8c7e6cd03dcffd888a4d7097",
-      "size": 2922,
+      "sha256": "2ae794320f2aba94f6ea30ba6458ab0b32a8a5691195cc6f0a4d0b81a684c728",
+      "size": 3643,
       "url": "packages/python-dev.json"
     },
     "python-seal": {
-      "sha256": "a7b447b62e24e12f6a79196a078712aa48da18b625b56bc84acacb19e60e59bd",
-      "size": 2523,
+      "sha256": "dfaf9bef9894befd1bcb219263017c2c394cbb348bb1209f83e3cddfc9a938cf",
+      "size": 3018,
       "url": "packages/python-seal.json"
     },
     "pyzmq": {
-      "sha256": "f122be692225fbaf5bb4983e62021164471954ae5f5572584b2303b2e3328518",
-      "size": 2842,
+      "sha256": "08a662c0f086205e758f5e30fa4a4cf7739fee300f79c1f6bc7dbd5e96ba2285",
+      "size": 3402,
       "url": "packages/pyzmq.json"
     },
     "rtk": {
