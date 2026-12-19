@@ -449,6 +449,16 @@ jobs:
             # their build would not find cpython-base); pack those stages.
             case "$port" in
               numpy | pyzmq) skip=1 ;;
+              # reference-lapack's package records the yurt-ports commit it
+              # is built from, so a pin of the release
+              # (tools/reference_lapack_pin.py) is checked against it.
+              reference-lapack)
+                "yurt-ports/ports/${port}/scripts/build.sh"
+                doc="yurt-ports/ports/${port}/build/stage/usr/share/doc/${port}"
+                mkdir -p "$doc"
+                git -C yurt-ports rev-parse HEAD > "$doc/yurt-ports-commit"
+                skip=1
+                ;;
               *) skip=0 ;;
             esac
             YURT_PACKAGE_SKIP_BUILD=$skip "yurt-ports/ports/${port}/scripts/package.sh"
@@ -603,6 +613,7 @@ jobs:
         id: archive
         env:
           SHA256S: ${{ needs.build.outputs.sha256s }}
+          PORTS_SHA: ${{ needs.build.outputs.ports_sha }}
         run: |
           set -euo pipefail
           shopt -s nullglob dotglob
@@ -628,6 +639,14 @@ jobs:
             [[ "$sha256" =~ ^[0-9a-f]{64}$ ]] &&
               [ "$(sha256sum "$file" | cut -d' ' -f1)" = "$sha256" ] ||
               { echo "::error::${expected}'s sha256 does not match the build job's"; exit 1; }
+            # The yurt-ports commit reference-lapack records is the one
+            # checked out here (a pin is checked against it).
+            if [ "$port" = reference-lapack ]; then
+              recorded=$(zstd -dcq "$file" | tar -xOf - "usr/share/doc/${port}/yurt-ports-commit") ||
+                { echo "::error::${expected} records no yurt-ports commit"; exit 1; }
+              [ "$recorded" = "$PORTS_SHA" ] ||
+                { echo "::error::${expected} records yurt-ports ${recorded}, not ${PORTS_SHA}"; exit 1; }
+            fi
             archives+=("artifacts/${name}/${version}/${expected}")
           done
           echo "archives=${archives[*]}" >> "$GITHUB_OUTPUT"
