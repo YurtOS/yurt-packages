@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "index_version": 124,
-  "generated_at": "2026-12-19T15:48:54Z",
-  "expires_at": "2026-12-26T15:48:54Z",
+  "index_version": 125,
+  "generated_at": "2026-12-19T15:58:00Z",
+  "expires_at": "2026-12-26T15:58:00Z",
   "packages": {
     "btop": {
       "sha256": "82112629279a4a7346205a807dfb355f4a0c0f4df73d2d0e182aa3ad07db5ec3",
@@ -10,8 +10,8 @@
       "url": "packages/btop.json"
     },
     "busybox": {
-      "sha256": "36e883bc8210d10fe6b15ecd5cc7e5528d34f44373341b04c37afcb68b5aaaf6",
-      "size": 1014,
+      "sha256": "5fd8b825a6c1c817ce12cb1e984ab811da8f8302c8d5bf396733b8ac6b732f4f",
+      "size": 1499,
       "url": "packages/busybox.json"
     },
     "ca-certificates": {
