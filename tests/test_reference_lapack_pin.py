@@ -1,9 +1,9 @@
 """tools/reference_lapack_pin.py, and where publish-package.yml runs it.
 
 The Python set links the reference-lapack release pins/reference-lapack.json names instead of
-building it. The pin must name a published release, the archive must have the pinned sha256, and
-ports/reference-lapack must not have changed since the commit the release was built from; any
-failure stops the run without unpacking anything.
+building it. The pin must name a published release, the archive must have the pinned sha256,
+record the pin's ports_sha and hold what numpy links, and the release's build inputs in yurt-ports
+must not have changed since that commit; any failure stops the run without unpacking anything.
 """
 
 from __future__ import annotations
@@ -43,10 +43,21 @@ GIT_ENV = {
 VERSION, BUILD = "3.12.0", "yurt_0"
 FILES = {
     "usr/lib/liblapack.a": b"lapack",
+    "usr/lib/libcblas.a": b"cblas",
     "usr/lib/libblas.a": b"blas",
+    "usr/lib/libflang_rt.runtime.a": b"flang_rt",
     "usr/include/cblas.h": b"/* cblas */",
+    "usr/include/cblas_mangling.h": b"/* mangling */",
     "usr/share/doc/reference-lapack/LAPACK-LICENSE": b"license",
 }
+PROVENANCE = "usr/share/doc/reference-lapack/yurt-ports-commit"
+CI_PINS = """KERNEL_REV=e7aee5a5496da63eb4136c7600c3999e5a55cae4
+IMAGE_RELEASE=playground-image-1
+IMAGE_SHA256=6c760452587f59833c4d4e3c0b5f3fac5d142a45924ae8b83afcc1b12008792e
+YURT_CLI_RELEASE=yurt-cli-1
+YURT_CLI_SHA256=326140766c4902e91b009c25a47d738898f14e85d29b98b53c8e9035222b1fec
+YURT_RUST_RELEASE=rust-v1.98.1-0.0.9
+"""
 
 
 def git(cwd: Path, *args: str) -> str:
@@ -73,6 +84,9 @@ class PinCase(unittest.TestCase):
         for port in ("reference-lapack", "clang", "flang", "numpy"):
             (self.ports / "ports" / port).mkdir(parents=True)
             (self.ports / "ports" / port / "port.toml").write_text('version = "1"\n')
+        (self.ports / ".github").mkdir()
+        self.ci_pins = self.ports / ".github" / "ci-pins.env"
+        self.ci_pins.write_text(CI_PINS)
         git(self.ports, "init", "-q", "-b", "main")
         git(self.ports, "add", ".")
         git(self.ports, "commit", "-q", "-m", "built")
@@ -81,18 +95,22 @@ class PinCase(unittest.TestCase):
         git(self.ports, "commit", "-q", "-am", "later")
         # yurt-packages: the published release and the pin.
         self.repo = base / "yurt-packages"
-        self.archive_bytes = yurtpkg(FILES)
-        self.sha256 = hashlib.sha256(self.archive_bytes).hexdigest()
         self.url = f"artifacts/reference-lapack/{VERSION}/reference-lapack-{VERSION}-{BUILD}.yurtpkg"
         (self.repo / self.url).parent.mkdir(parents=True)
-        (self.repo / self.url).write_bytes(self.archive_bytes)
         (self.repo / "packages").mkdir()
         (self.repo / "pins").mkdir()
+        self.publish({**FILES, PROVENANCE: f"{self.built}\n".encode()})
+        self.dest = self.ports / "ports" / "reference-lapack" / "build" / "stage"
+
+    def publish(self, files: dict[str, bytes]) -> None:
+        """Publish an archive of files and pin it, built from self.built."""
+        self.archive_bytes = yurtpkg(files)
+        self.sha256 = hashlib.sha256(self.archive_bytes).hexdigest()
+        (self.repo / self.url).write_bytes(self.archive_bytes)
         self.entry = {"version": VERSION, "build": BUILD, "url": self.url, "sha256": self.sha256, "yanked": False}
         self.write_metadata()
         self.pin = {"version": VERSION, "build": BUILD, "sha256": self.sha256, "ports_sha": self.built}
         self.write_pin()
-        self.dest = self.ports / "ports" / "reference-lapack" / "build" / "stage"
 
     def write_metadata(self) -> None:
         metadata = {"name": "reference-lapack", "versions": [self.entry]}
@@ -124,6 +142,7 @@ class StageTest(PinCase):
         self.assertIn(f"built from yurt-ports {self.built}", out)
         for name, data in FILES.items():
             self.assertEqual((self.dest / name).read_bytes(), data)
+        self.assertEqual((self.dest / PROVENANCE).read_text(), f"{self.built}\n")
         self.assertFalse((self.dest / "info").exists(), "the package metadata is not part of the stage")
 
     def test_refuses_a_stale_pin_when_the_port_changed(self) -> None:
@@ -139,6 +158,41 @@ class StageTest(PinCase):
                 git(self.ports, "commit", "-q", "-m", f"{port} changed")
                 self.assert_refused(f"ports/{port} changed", self.built, "stale")
                 git(self.ports, "reset", "-q", "--hard", "HEAD~1")
+
+    def test_refuses_a_stale_pin_when_the_yurt_cli_or_image_pin_changed(self) -> None:
+        for key in ("YURT_CLI_SHA256", "IMAGE_RELEASE"):
+            with self.subTest(key=key):
+                self.ci_pins.write_text(CI_PINS.replace(f"{key}=", f"{key}=changed-"))
+                git(self.ports, "commit", "-q", "-am", f"{key} changed")
+                self.assert_refused("the Yurt CLI and image pins in .github/ci-pins.env changed", self.built, "stale")
+                git(self.ports, "reset", "-q", "--hard", "HEAD~1")
+
+    def test_an_unrelated_ci_pin_change_keeps_the_pin(self) -> None:
+        self.ci_pins.write_text(CI_PINS.replace("YURT_RUST_RELEASE=", "YURT_RUST_RELEASE=changed-"))
+        git(self.ports, "commit", "-q", "-am", "rust pin changed")
+        code, out = self.stage()
+        self.assertEqual(code, 0, out)
+
+    def test_refuses_a_pin_whose_ports_sha_is_not_the_recorded_one(self) -> None:
+        # Built from `built`, pinned as built from the later commit (where nothing it reads
+        # changed): the pin must name the commit the release records.
+        later = git(self.ports, "rev-parse", "HEAD")
+        self.pin["ports_sha"] = later
+        self.write_pin()
+        self.assert_refused(f"was built from yurt-ports {self.built}, not the pinned ports_sha {later}")
+
+    def test_refuses_an_archive_that_records_no_commit(self) -> None:
+        self.publish(FILES)
+        self.assert_refused("records no yurt-ports commit", PROVENANCE)
+
+    def test_refuses_an_archive_without_what_numpy_links(self) -> None:
+        for name in ("usr/lib/libflang_rt.runtime.a", "usr/include/cblas_mangling.h"):
+            with self.subTest(name=name):
+                files = {k: v for k, v in FILES.items() if k != name}
+                self.publish({**files, PROVENANCE: f"{self.built}\n".encode()})
+                self.assert_refused("lacks what numpy links", name)
+        self.publish({**FILES, "usr/lib/libblas.a": b"", PROVENANCE: f"{self.built}\n".encode()})
+        self.assert_refused("lacks what numpy links: usr/lib/libblas.a")
 
     def test_refuses_an_archive_that_is_not_the_pinned_digest(self) -> None:
         # The metadata and the pin agree; the bytes in artifacts/ do not.

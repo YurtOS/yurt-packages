@@ -125,8 +125,9 @@ a sandbox picks up a new build with `pkg update` / `pkg upgrade`. Notes:
     `scripts/port-cache.sh`, cache off, in the order yurt-ports'
     `scripts/build-playground-image.sh` uses: zlib, bzip2, xz, OpenSSL,
     libzmq, SQLite, libffi (cpython's `_ctypes`), the interpreter the
-    extensions compile against (`cpython-base`), pyzmq, Reference LAPACK
-    (when the ports commit has it), numpy, the interpreter with them linked
+    extensions compile against (`cpython-base`), pyzmq, numpy (which links
+    the `reference-lapack` release `pins/reference-lapack.json` names; see
+    below), the interpreter with them linked
     in (`cpython`) and the C-only sealable interpreter (`cpython-seal`),
     whose build fails if the kernel's checkpoint admission would refuse it.
     libffi needs yurt-ports#386 on the commit being built.
@@ -155,9 +156,11 @@ a sandbox picks up a new build with `pkg update` / `pkg upgrade`. Notes:
   yurt-ports' `ports/reference-lapack` with the pinned Yurt CLI and image and
   the native Clang and Flang. Its build takes 32 to 47 minutes, so it is
   published on its own, from the yurt-ports commit whose `ports/reference-lapack`,
-  `ports/clang` and `ports/flang` the Python set builds against. The package
-  records that commit in `usr/share/doc/reference-lapack/yurt-ports-commit`;
-  the publish job refuses an archive that records another one.
+  `ports/clang`, `ports/flang` and Yurt CLI and image pins (`.github/ci-pins.env`)
+  the Python set builds against. The package records that commit in
+  `usr/share/doc/reference-lapack/yurt-ports-commit`; the publish job refuses
+  an archive that records another one, and the Python set refuses a pin whose
+  `ports_sha` is not the recorded commit or whose build inputs changed since.
 - `perl` cross-builds with perl-cross, which needs a Linux runner (it does).
 - `sudo` is not offered: the image's `sudo` is what `sudo pkg install` runs
   under, and replacing it from a package is not a supported upgrade.

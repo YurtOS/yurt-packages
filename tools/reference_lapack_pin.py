@@ -10,11 +10,12 @@ run rather than build or skip anything:
 - the pin names a published, not yanked reference-lapack release with the pinned sha256
   (packages/reference-lapack.json);
 - the archive in artifacts/ has the pinned sha256 (it is hashed, then unpacked from the same
-  bytes);
-- ports/reference-lapack and the compiler ports its build uses (ports/clang, ports/flang) are the
-  same trees at the pin's `ports_sha` (the yurt-ports commit the release was built from) as at the
-  commit being built. When one changed, the pinned release is stale: publish reference-lapack from
-  the new commit, then pin it.
+  bytes), records the pin's `ports_sha` as the yurt-ports commit it was built from (the publish
+  writes it to PROVENANCE), and holds the archives and CBLAS headers numpy links;
+- ports/reference-lapack, the compiler ports its build uses (ports/clang, ports/flang) and the
+  Yurt CLI and image pins it builds in (.github/ci-pins.env) are the same at the pin's
+  `ports_sha` as at the commit being built. When one changed, the pinned release is stale:
+  publish reference-lapack from the new commit, then pin it.
 
 Standard library only, plus the `zstd` and `git` commands.
 """
@@ -36,6 +37,17 @@ PORT = f"ports/{PACKAGE}"
 # The ports the release is built from: its own and the compilers its build stages (ports/clang,
 # ports/flang; yurt-ports scripts/lib/port-graph.sh's port_dependencies).
 BUILT_FROM = (PORT, "ports/clang", "ports/flang")
+# The Yurt CLI and image the build runs in: the lines of yurt-ports' ci-pins.env that
+# publish-package.yml's LAPACK build environment step reads (YURT_CLI_*, IMAGE_*).
+CI_PINS = ".github/ci-pins.env"
+CI_PIN_LINE = re.compile(r"(?:YURT_CLI|IMAGE)_[A-Z0-9_]*=.*")
+# Written by publish-package.yml's package step: the yurt-ports commit the release was built from.
+PROVENANCE = f"usr/share/doc/{PACKAGE}/yurt-ports-commit"
+# What ports/numpy's build.sh requires of the stage (non-empty).
+REQUIRED = tuple(
+    [f"usr/lib/{name}" for name in ("liblapack.a", "libcblas.a", "libblas.a", "libflang_rt.runtime.a")]
+    + ["usr/include/cblas.h", "usr/include/cblas_mangling.h"]
+)
 PIN = Path("pins") / f"{PACKAGE}.json"
 PIN_KEYS = {"version", "build", "sha256", "ports_sha"}
 RELEASE_PART = re.compile(r"[A-Za-z0-9._+~-]+")
@@ -98,23 +110,55 @@ def port_tree(ports: Path, commit: str, port: str) -> str:
     return done.stdout.strip()
 
 
+def ci_pins(ports: Path, commit: str) -> list[str]:
+    done = subprocess.run(
+        ["git", "-C", str(ports), "show", f"{commit}:{CI_PINS}"], capture_output=True, text=True
+    )
+    if done.returncode != 0:
+        raise PinError(f"yurt-ports {commit} has no {CI_PINS} (or is not in this checkout)")
+    lines = [line for line in done.stdout.splitlines() if CI_PIN_LINE.fullmatch(line)]
+    if not lines:
+        raise PinError(f"yurt-ports {commit}'s {CI_PINS} has no YURT_CLI_* or IMAGE_* pins")
+    return lines
+
+
+def build_inputs(ports: Path, commit: str) -> dict[str, object]:
+    """What the release's build reads from yurt-ports at commit: the BUILT_FROM trees and Yurt pins."""
+    inputs: dict[str, object] = {port: port_tree(ports, commit, port) for port in BUILT_FROM}
+    inputs[f"the Yurt CLI and image pins in {CI_PINS}"] = ci_pins(ports, commit)
+    return inputs
+
+
 def check_port_unchanged(ports: Path, pin: dict[str, str]) -> str:
-    """The checkout's HEAD has the port trees the pinned release was built from (BUILT_FROM)."""
+    """The checkout's HEAD has the port trees and Yurt pins the pinned release was built from."""
     head = subprocess.run(
         ["git", "-C", str(ports), "rev-parse", "HEAD"], capture_output=True, text=True, check=True
     ).stdout.strip()
-    for port in BUILT_FROM:
-        if port_tree(ports, pin["ports_sha"], port) != port_tree(ports, head, port):
+    built, now = build_inputs(ports, pin["ports_sha"]), build_inputs(ports, head)
+    for what in built:
+        if built[what] != now[what]:
             raise PinError(
-                f"{port} changed between yurt-ports {pin['ports_sha']}, which the pinned {PACKAGE} "
+                f"{what} changed between yurt-ports {pin['ports_sha']}, which the pinned {PACKAGE} "
                 f"{pin['version']}-{pin['build']} was built from, and {head}, which this run builds: "
                 f"the pinned release is stale. Publish {PACKAGE} from {head} and pin it in {PIN}."
             )
     return head
 
 
-def unpack(archive: Path, sha256: str, dest: Path) -> None:
+def recorded_commit(tar: tarfile.TarFile, name: str) -> str:
+    try:
+        member = tar.getmember(PROVENANCE)
+    except KeyError:
+        member = None
+    reader = tar.extractfile(member) if member is not None and member.isfile() else None
+    if reader is None:
+        raise PinError(f"{name} records no yurt-ports commit ({PROVENANCE})")
+    return reader.read().decode(errors="replace").strip()
+
+
+def unpack(archive: Path, pin: dict[str, str], dest: Path) -> None:
     """Unpack the archive's files (not its info/ metadata) into dest, from the hashed bytes."""
+    sha256 = pin["sha256"]
     try:
         data = archive.read_bytes()
     except OSError as error:
@@ -129,8 +173,15 @@ def unpack(archive: Path, sha256: str, dest: Path) -> None:
         raise PinError(f"{archive.name} does not decompress: {done.stderr.decode(errors='replace').strip()}")
     with tarfile.open(fileobj=io.BytesIO(done.stdout)) as tar:
         members = [m for m in tar.getmembers() if m.name.split("/", 1)[0] != "info"]
-        if not any(m.isfile() for m in members):
-            raise PinError(f"{archive.name} holds no files")
+        recorded = recorded_commit(tar, archive.name)
+        if recorded != pin["ports_sha"]:
+            raise PinError(
+                f"{archive.name} was built from yurt-ports {recorded}, not the pinned ports_sha {pin['ports_sha']}"
+            )
+        files = {m.name for m in members if m.isfile() and m.size > 0}
+        missing = [name for name in REQUIRED if name not in files]
+        if missing:
+            raise PinError(f"{archive.name} lacks what numpy links: {', '.join(missing)}")
         dest.mkdir(parents=True)
         tar.extractall(dest, members=members, filter="data")
 
@@ -139,10 +190,11 @@ def stage(repo_root: Path, ports: Path, dest: Path) -> str:
     pin = read_pin(repo_root)
     archive = check_published(repo_root, pin)
     head = check_port_unchanged(ports, pin)
-    unpack(archive, pin["sha256"], dest)
+    unpack(archive, pin, dest)
     return (
         f"staged {PACKAGE} {pin['version']}-{pin['build']} (sha256 {pin['sha256']}, built from yurt-ports "
-        f"{pin['ports_sha']}; {', '.join(BUILT_FROM)} are unchanged at {head}) in {dest}"
+        f"{pin['ports_sha']}; {', '.join(BUILT_FROM)} and the Yurt pins in {CI_PINS} are unchanged at {head}) "
+        f"in {dest}"
     )
 
 
