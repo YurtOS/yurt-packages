@@ -167,6 +167,12 @@ class StageTest(PinCase):
                 self.assert_refused("the Yurt CLI and image pins in .github/ci-pins.env changed", self.built, "stale")
                 git(self.ports, "reset", "-q", "--hard", "HEAD~1")
 
+    def test_refuses_when_ci_pins_has_no_yurt_cli_or_image_pins(self) -> None:
+        # A ci-pins.env with neither would compare equal to itself and hide a stale pin.
+        self.ci_pins.write_text("YURT_RUST_RELEASE=rust-v1.98.1-0.0.9\n")
+        git(self.ports, "commit", "-q", "-am", "ci-pins lost its Yurt pins")
+        self.assert_refused("has no YURT_CLI_* or IMAGE_* pins")
+
     def test_an_unrelated_ci_pin_change_keeps_the_pin(self) -> None:
         self.ci_pins.write_text(CI_PINS.replace("YURT_RUST_RELEASE=", "YURT_RUST_RELEASE=changed-"))
         git(self.ports, "commit", "-q", "-am", "rust pin changed")
