@@ -225,8 +225,14 @@ class PublishPackagePortsTest(unittest.TestCase):
         self.assertEqual(deps["if"], """contains(fromJSON('["curl", "git", "python-set", "perl", "pkg"]'), inputs.package)""")
         # The Python set builds the cpython chain, with the host Python it builds with, and
         # Reference LAPACK for numpy.
-        for name in ["Set up the host Python the cpython chain builds with", "Resolve Reference LAPACK support"]:
-            self.assertEqual(self.step(name)["if"], "inputs.package == 'python-set'", name)
+        self.assertEqual(
+            self.step("Set up the host Python the cpython chain builds with")["if"], "inputs.package == 'python-set'"
+        )
+        # reference-lapack, published on its own, builds in Yurt as the Python set's chain does.
+        self.assertEqual(
+            self.step("Resolve Reference LAPACK support")["if"],
+            """contains(fromJSON('["python-set", "reference-lapack"]'), inputs.package)""",
+        )
         run = deps["run"]
         # Once, in yurt-ports' scripts/build-playground-image.sh order: libffi before either
         # interpreter (without its stage cpython builds with _ctypes disabled and only
@@ -310,7 +316,7 @@ class PublishPackagePortsTest(unittest.TestCase):
         # PyYAML reads the `on:` key as True.
         trigger = self.wf.get("on", self.wf.get(True))
         options = trigger["workflow_dispatch"]["inputs"]["package"]["options"]
-        for package in ["python-set", "pip", "node", "gemini-cli", "perl", "make", "zstd", "pkgconf", "zlib", "btop", "file", "glow", "lazygit"]:
+        for package in ["python-set", "reference-lapack", "pip", "node", "gemini-cli", "perl", "make", "zstd", "pkgconf", "zlib", "btop", "file", "glow", "lazygit"]:
             self.assertIn(package, options)
         # The image's bootstrap: an install of sudo would replace the sudo it runs under.
         self.assertNotIn("sudo", options)

@@ -26,6 +26,7 @@ on:
           - gh
           - go
           - python-set
+          - reference-lapack
           - pip
           - node
           - gemini-cli
@@ -100,7 +101,8 @@ jobs:
     # yurt-clang release and builds no LLVM.
     # The Python set compiles LAPACK in Yurt. A successful AMD64 dry run of
     # one of its packages took 87m32s and a slower run exceeded 90m.
-    timeout-minutes: ${{ inputs.package == 'python-set' && 150 || 45 }}
+    # reference-lapack's Yurt build alone took 32 to 47 minutes.
+    timeout-minutes: ${{ inputs.package == 'python-set' && 150 || inputs.package == 'reference-lapack' && 90 || 45 }}
     outputs:
       ports_sha: ${{ steps.ports.outputs.sha }}
       pkg_sha: ${{ steps.pkg.outputs.sha }}
@@ -342,7 +344,7 @@ jobs:
 
       - name: Resolve Reference LAPACK support
         id: reference-lapack
-        if: inputs.package == 'python-set'
+        if: contains(fromJSON('["python-set", "reference-lapack"]'), inputs.package)
         run: |
           if test -x yurt-ports/ports/reference-lapack/scripts/build.sh; then
             echo "required=true" >> "$GITHUB_OUTPUT"

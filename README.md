@@ -150,6 +150,12 @@ a sandbox picks up a new build with `pkg update` / `pkg upgrade`. Notes:
   it from the Python set's `yurt_5` on (yurt-ports#391), so publish `libffi`
   before that set. Its first build is `1`, which pkg ranks as 0: give a
   rebuild of 3.8.0 the build `yurt_1` (with `allow_new_build`).
+- `reference-lapack` is the static Reference BLAS, CBLAS and LAPACK archives
+  (with the Flang runtime they link) that NumPy links, built in Yurt from
+  yurt-ports' `ports/reference-lapack` with the pinned Yurt CLI and image and
+  the native Clang and Flang. Its build takes 32 to 47 minutes, so it is
+  published on its own, from the yurt-ports commit whose `ports/reference-lapack`
+  the Python set builds against.
 - `perl` cross-builds with perl-cross, which needs a Linux runner (it does).
 - `sudo` is not offered: the image's `sudo` is what `sudo pkg install` runs
   under, and replacing it from a package is not a supported upgrade.
