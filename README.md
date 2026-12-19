@@ -145,6 +145,11 @@ a sandbox picks up a new build with `pkg update` / `pkg upgrade`. Notes:
 - `node` stages a release of the private YurtOS/yurt-node, which its port
   fetches with `gh` using `PACKAGE_READ_TOKEN`. The node binary is the one the
   yurt-node release built, with the guest SDK named in its notes.
+- `libffi` is `ffi.h`, `ffitarget.h`, a position-independent `libffi.a` and
+  `libffi.pc` under `/usr`, what cffi builds against; `python-dev` depends on
+  it from the Python set's `yurt_5` on (yurt-ports#391), so publish `libffi`
+  before that set. Its first build is `1`, which pkg ranks as 0: give a
+  rebuild of 3.8.0 the build `yurt_1` (with `allow_new_build`).
 - `perl` cross-builds with perl-cross, which needs a Linux runner (it does).
 - `sudo` is not offered: the image's `sudo` is what `sudo pkg install` runs
   under, and replacing it from a package is not a supported upgrade.
