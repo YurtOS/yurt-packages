@@ -36,6 +36,24 @@
         }
       ],
       "yanked": false
+    },
+    {
+      "version": "0.66.2",
+      "build": "yurt_2",
+      "url": "artifacts/lazygit/0.66.2/lazygit-0.66.2-yurt_2.yurtpkg",
+      "sha256": "48f85dd785cf4c3f9a9969c3f573fb3caabcbea41793b5e16d2edc6767271e94",
+      "size": 8131814,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [
+        {
+          "name": "git",
+          "req": "^2.55.0"
+        }
+      ],
+      "yanked": false
     }
   ]
 }
