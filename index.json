@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "index_version": 115,
-  "generated_at": "2026-12-19T01:38:20Z",
-  "expires_at": "2026-12-26T01:38:20Z",
+  "index_version": 116,
+  "generated_at": "2026-12-19T09:59:23Z",
+  "expires_at": "2026-12-26T09:59:23Z",
   "packages": {
     "btop": {
       "sha256": "82112629279a4a7346205a807dfb355f4a0c0f4df73d2d0e182aa3ad07db5ec3",
@@ -158,6 +158,11 @@
       "sha256": "08a662c0f086205e758f5e30fa4a4cf7739fee300f79c1f6bc7dbd5e96ba2285",
       "size": 3402,
       "url": "packages/pyzmq.json"
+    },
+    "reference-lapack": {
+      "sha256": "12c2357f91f6c743aeade4ac1c936386c8836efe74c0156e3dc1124edab783d1",
+      "size": 557,
+      "url": "packages/reference-lapack.json"
     },
     "rtk": {
       "sha256": "a8f9445a2731bcb51056a568f494c871f639ff17a6fb25f91896c15df5a30d8b",
