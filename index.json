@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "index_version": 117,
-  "generated_at": "2026-12-19T10:56:49Z",
-  "expires_at": "2026-12-26T10:56:49Z",
+  "index_version": 118,
+  "generated_at": "2026-12-19T11:13:36Z",
+  "expires_at": "2026-12-26T11:13:36Z",
   "packages": {
     "btop": {
       "sha256": "82112629279a4a7346205a807dfb355f4a0c0f4df73d2d0e182aa3ad07db5ec3",
@@ -45,8 +45,8 @@
       "url": "packages/gettext.json"
     },
     "gh": {
-      "sha256": "f45fd0e0f464439baec5f64582990be7d820945d937f34d6681a8f9ccd2139ba",
-      "size": 2617,
+      "sha256": "164fa039b041cabe461a5d0a2683d3b3cacc51f269256dc9da53762fb49b2db5",
+      "size": 3264,
       "url": "packages/gh.json"
     },
     "git": {
