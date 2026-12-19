@@ -212,11 +212,7 @@ class PublishPackagePortsTest(unittest.TestCase):
         self.assertIn("PACKAGE_READ_TOKEN", native["env"]["GH_TOKEN"])
         deps = self.step("Build dependency stages")
         self.assertNotIn("PACKAGE_READ_TOKEN", str(deps))
-        resolve = self.step("Resolve Reference LAPACK support")
-        self.assertIn("test -x yurt-ports/ports/reference-lapack/scripts/build.sh", resolve["run"])
-        self.assertIn("steps.reference-lapack.outputs.required", native["if"])
-        self.assertIn('blas=" reference-lapack"', deps["run"])
-        self.assertIn('blas=""', deps["run"])
+        self.assertEqual(native["if"], "inputs.package == 'reference-lapack'")
         names = [step.get("name") for step in self.steps]
         self.assertLess(names.index(native["name"]), names.index(deps["name"]))
 
@@ -228,11 +224,6 @@ class PublishPackagePortsTest(unittest.TestCase):
         self.assertEqual(
             self.step("Set up the host Python the cpython chain builds with")["if"], "inputs.package == 'python-set'"
         )
-        # reference-lapack, published on its own, builds in Yurt as the Python set's chain does.
-        self.assertEqual(
-            self.step("Resolve Reference LAPACK support")["if"],
-            """contains(fromJSON('["python-set", "reference-lapack"]'), inputs.package)""",
-        )
         run = deps["run"]
         # Once, in yurt-ports' scripts/build-playground-image.sh order: libffi before either
         # interpreter (without its stage cpython builds with _ctypes disabled and only
@@ -241,7 +232,7 @@ class PublishPackagePortsTest(unittest.TestCase):
         # their extensions in and whose stage python and python-dev pack; and the C-only
         # sealable interpreter python-seal packs, its admission check included.
         self.assertIn(
-            'python-set) ports="zlib bzip2 xz openssl libzmq sqlite libffi cpython-base pyzmq$blas numpy cpython cpython-seal" ;;',
+            'python-set) ports="zlib bzip2 xz openssl libzmq sqlite libffi cpython-base pyzmq numpy cpython cpython-seal" ;;',
             run,
         )
         self.assertEqual(deps["env"]["YURT_PORT_CACHE"], "off")

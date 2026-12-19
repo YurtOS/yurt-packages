@@ -342,16 +342,23 @@ jobs:
           scripts/install-yurt-sdk-release.sh
           scripts/publish-yurt-sdk-github-env.sh "$PWD/target/yurt-sdk"
 
-      - name: Resolve Reference LAPACK support
-        id: reference-lapack
-        if: contains(fromJSON('["python-set", "reference-lapack"]'), inputs.package)
+      # The Python set links the reference-lapack release
+      # pins/reference-lapack.json names instead of building it (#56):
+      # tools/reference_lapack_pin.py checks it is published with the pinned
+      # sha256 and that ports/reference-lapack has not changed since the
+      # yurt-ports commit it was built from, then unpacks it where numpy's
+      # build reads it. A stale or mismatched pin fails the run.
+      - name: Stage the pinned Reference LAPACK
+        if: inputs.package == 'python-set'
         run: |
-          if test -x yurt-ports/ports/reference-lapack/scripts/build.sh; then
-            echo "required=true" >> "$GITHUB_OUTPUT"
-          fi
+          set -euo pipefail
+          python3 yurt-packages/tools/reference_lapack_pin.py stage \
+            --repo-root yurt-packages \
+            --ports yurt-ports \
+            --dest yurt-ports/ports/reference-lapack/build/stage
 
       - name: Install the pinned Yurt build environment for Reference LAPACK
-        if: steps.reference-lapack.outputs.required == 'true'
+        if: inputs.package == 'reference-lapack'
         env:
           GH_TOKEN: ${{ secrets.PACKAGE_READ_TOKEN }}
         run: |
@@ -369,7 +376,7 @@ jobs:
           printf '%s\n' "YURT_CLI=yurt" "YURT_IMAGE=$RUNNER_TEMP/playground-image.yurtimg" >> "$GITHUB_ENV"
 
       - name: Stage the native compilers for Reference LAPACK
-        if: steps.reference-lapack.outputs.required == 'true'
+        if: inputs.package == 'reference-lapack'
         env:
           GH_TOKEN: ${{ secrets.PACKAGE_READ_TOKEN }}
         run: |
@@ -382,7 +389,6 @@ jobs:
         env:
           YURT_KERNEL_ROOT: ${{ github.workspace }}/yurtos-kernel
           PACKAGE: ${{ inputs.package }}
-          REFERENCE_LAPACK_REQUIRED: ${{ steps.reference-lapack.outputs.required }}
           HOST_PYTHON: ${{ steps.host-python.outputs.python-path }}
           # Every step builds from source here; nothing is read from or
           # stored in a port cache.
@@ -402,14 +408,10 @@ jobs:
           # checks the kernel would admit it. cpython's _ctypes links libffi,
           # and cpython builds without _ctypes when libffi's stage is missing
           # (yurt-ports#225). perl links zlib and bzip2.
-          blas=""
-          if [[ "$REFERENCE_LAPACK_REQUIRED" == true ]]; then
-            blas=" reference-lapack"
-          fi
           case "$PACKAGE" in
             curl) ports="zlib openssl" ;;
             git) ports="zlib gmp nettle libtasn1 gnutls" ;;
-            python-set) ports="zlib bzip2 xz openssl libzmq sqlite libffi cpython-base pyzmq$blas numpy cpython cpython-seal" ;;
+            python-set) ports="zlib bzip2 xz openssl libzmq sqlite libffi cpython-base pyzmq numpy cpython cpython-seal" ;;
             perl) ports="zlib bzip2" ;;
             # rusqlite is not bundled on wasm32: pkg links the sqlite stage.
             pkg) ports="sqlite" ;;
