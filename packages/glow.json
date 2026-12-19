@@ -26,6 +26,19 @@
       },
       "depends": [],
       "yanked": false
+    },
+    {
+      "version": "3.0.0",
+      "build": "yurt_2",
+      "url": "artifacts/glow/3.0.0/glow-3.0.0-yurt_2.yurtpkg",
+      "sha256": "820e4ed2396a9c7a521ad597a22415810bea088bcb0c0aa74eae9a1dbe2af4e7",
+      "size": 7351880,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false
     }
   ]
 }
