@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "index_version": 131,
-  "generated_at": "2026-12-19T17:03:21Z",
-  "expires_at": "2026-12-26T17:03:21Z",
+  "index_version": 132,
+  "generated_at": "2026-12-19T17:11:54Z",
+  "expires_at": "2026-12-26T17:11:54Z",
   "packages": {
     "btop": {
       "sha256": "e7a594cff396aba43b327d153658223cef82ce43e6a9e67de62aa5cd29702cb6",
@@ -195,8 +195,8 @@
       "url": "packages/zsh.json"
     },
     "zstd": {
-      "sha256": "4289c80757957e6791f0b86344c8bfaa79525721893a8fcd0ece3fab54820c1e",
-      "size": 507,
+      "sha256": "f8f7ef3a73d2ca5f25fcb1370cc7fdb4ab8761b29abdfc5a33e9411677f85df8",
+      "size": 983,
       "url": "packages/zstd.json"
     }
   }
