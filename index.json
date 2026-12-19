@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "index_version": 113,
-  "generated_at": "2026-12-19T00:15:26Z",
-  "expires_at": "2026-12-26T00:15:26Z",
+  "index_version": 114,
+  "generated_at": "2026-12-19T00:24:01Z",
+  "expires_at": "2026-12-26T00:24:01Z",
   "packages": {
     "btop": {
       "sha256": "82112629279a4a7346205a807dfb355f4a0c0f4df73d2d0e182aa3ad07db5ec3",
@@ -83,6 +83,11 @@
       "sha256": "212d42841aa3df1f33179bcb71abf68183e1f6f3c85e86acabee74685cd52282",
       "size": 517,
       "url": "packages/libcxx.json"
+    },
+    "libffi": {
+      "sha256": "336d8a057ce7f35de643fd02360e9fc2b645d52be5d9f2e59d093f1e26bd78c6",
+      "size": 512,
+      "url": "packages/libffi.json"
     },
     "make": {
       "sha256": "e0c7eed621f804fedfa84f72e13abcaceb55b57a78830f8e11d5c45f1f86c384",
