@@ -64,7 +64,8 @@ on:
         default: false
 
 # Each job sets its own. No job's GITHUB_TOKEN can write: the push to main
-# uses PACKAGE_PUBLISH_TOKEN, in the push job's last step only.
+# uses the writer app's token, minted from the main-writer environment's key
+# in the push job's last two steps only.
 permissions: {}
 
 # A real run commits a package to main. One at a time (rustup-dist's publish
@@ -741,7 +742,8 @@ jobs:
           retention-days: 1
 
   # Pushes the publish job's commit to main. Another fresh runner that runs
-  # nothing but git on a credential-less checkout of this run's commit: no
+  # nothing but git (and, for a real publish, the pinned action that mints
+  # the push token) on a credential-less checkout of this run's commit: no
   # cargo, no toolchain, no code from yurt-pkg, yurt-ports or a port. It
   # trusts only what it verifies in the hand-over bundle. A dry run verifies
   # and stops before the push.
@@ -749,6 +751,10 @@ jobs:
     needs: [build, publish]
     if: ${{ needs.publish.outputs.commit_artifact_id != '' }}
     runs-on: ubuntu-latest
+    # A real publish runs in the main-writer environment (deployment
+    # branches: main only), the only place the writer app's key is readable.
+    # A dry run uses no environment, so it still runs from any branch.
+    environment: ${{ !inputs.dry_run && 'main-writer' || '' }}
     permissions:
       contents: read
     timeout-minutes: 10
@@ -858,6 +864,20 @@ jobs:
           echo "verified $commit:"
           git show --stat --format='%s' "$commit"
 
+      # The push credential: an installation token of the yurt-packages-writer
+      # app, whose key only the main-only main-writer environment holds. The
+      # app is the only identity allowed to bypass main's ruleset. The action
+      # revokes the token when the job ends.
+      - name: Mint the push token
+        id: writer
+        if: ${{ !inputs.dry_run }}
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          app-id: ${{ secrets.WRITER_APP_ID }}
+          private-key: ${{ secrets.WRITER_APP_PRIVATE_KEY }}
+          repositories: yurt-packages
+          permission-contents: write
+
       # Other writers push to main while the build runs (a merged pull
       # request, a Release run). This commit touches only its own packages'
       # files, so it is rebased onto a main that moved, and the push retried,
@@ -870,8 +890,9 @@ jobs:
         if: ${{ !inputs.dry_run }}
         env:
           # The push credential, here only: the checkouts keep no token, no
-          # earlier step of any job has it, and this job runs nothing but git.
-          PUSH_TOKEN: ${{ secrets.PACKAGE_PUBLISH_TOKEN }}
+          # other step reads it, and this job runs nothing but git and the
+          # pinned token action.
+          PUSH_TOKEN: ${{ steps.writer.outputs.token }}
         working-directory: yurt-packages
         run: |
           set -euo pipefail

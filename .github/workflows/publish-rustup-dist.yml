@@ -30,7 +30,7 @@ on:
 # Five jobs on fresh VMs: plan -> emit -> publish -> check -> push. Code from tooling_ref (the
 # emitter and the URL checker) runs only in emit and check, which hold only the read-only
 # YURT_RUST_READ_TOKEN. publish (job-scoped GITHUB_TOKEN, contents: write) and push
-# (RUSTUP_DIST_PUBLISH_TOKEN from the rustup-publish environment) run only the scripts in
+# (the writer app's token, minted from the main-writer environment's key) run only the scripts in
 # trusted/ (this repository at github.sha) and treat the artifacts as data. Identity values come
 # only from plan; artifact ids come from emit (untrusted: checked all digits, current run only);
 # digests come from publish. Every needs/inputs value reaches a script through env:, never run:.
@@ -295,8 +295,9 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    # The only job that can read RUSTUP_DIST_PUBLISH_TOKEN (deployment branches: main only).
-    environment: rustup-publish
+    # The only job here that can read the writer app's key: the main-writer
+    # environment (deployment branches: main only).
+    environment: main-writer
     permissions:
       contents: read
     env:
@@ -340,11 +341,24 @@ jobs:
           artifact-ids: ${{ steps.ids.outputs.dist_artifact_id }}
           path: ${{ runner.temp }}/dist-artifact
 
+      # The push credential: an installation token of the yurt-packages-writer
+      # app, whose key only the main-only main-writer environment holds. The
+      # app is the only identity allowed to bypass main's ruleset. The action
+      # revokes the token when the job ends.
+      - name: Mint the push token
+        id: writer
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          app-id: ${{ secrets.WRITER_APP_ID }}
+          private-key: ${{ secrets.WRITER_APP_PRIVATE_KEY }}
+          repositories: yurt-packages
+          permission-contents: write
+
       - name: Commit and push the manifests
         env:
           DIST_DIR: ${{ runner.temp }}/dist-artifact
           DIGESTS: ${{ needs.publish.outputs.digests }}
           YURT_SITE_DIR: ${{ github.workspace }}/site
-          PUSH_TOKEN: ${{ secrets.RUSTUP_DIST_PUBLISH_TOKEN }}
+          PUSH_TOKEN: ${{ steps.writer.outputs.token }}
         run: |
           "$GITHUB_WORKSPACE/trusted/tools/publish_rustup_dist.sh" push

@@ -27,7 +27,8 @@ this repository. It runs three jobs, each on a fresh runner:
   the yurt-pkg commit the build used (which must be on yurt-pkg main), commits
   the archive and its `packages/<name>.json` (nothing else may be staged), and
   uploads only a git bundle of that commit.
-- `push` runs nothing but git on a checkout of the run's commit. It pushes the
+- `push` runs nothing but git (and, for a real publish, the pinned action that
+  mints the push token) on a checkout of the run's commit. It pushes the
   bundle's commit only if it is one commit on that checkout that adds the
   package's archive at the manifest's version and build (recorded by `build`
   before it builds; a regular file with the build's sha256) and adds or changes `packages/<name>.json` (a regular file),
@@ -78,10 +79,12 @@ a repository secret: a fine-grained token with Contents: read on yurt-ports,
 yurt-pkg, yurtos-kernel, yurt-toolchain and yurt-rust (the guest SDK
 installer fetches both releases), yurt-node, yurt-go, yurt-clang and
 yurt-sandbox (the pinned CLI for the Reference LAPACK build).
-`publish` reads yurt-ports and yurt-pkg with it. Only the last step of `push`
-gets `PACKAGE_PUBLISH_TOKEN`; `publish`, which builds and runs yurt-repo-ci
-and its crates' build scripts, never sees it. No job's `GITHUB_TOKEN` can
-write. Every checkout keeps no credential
+`publish` reads yurt-ports and yurt-pkg with it. The push to `main` uses an
+installation token of the writer app (see [Writing to main](#writing-to-main)):
+only `push` runs in the `main-writer` environment that holds the app's key,
+its next-to-last step mints the token, and only its last step gets it.
+`publish`, which builds and runs yurt-repo-ci and its crates' build scripts,
+never sees either. No job's `GITHUB_TOKEN` can write. Every checkout keeps no credential
 (`persist-credentials: false`).
 
 **Dry run.** `dry_run: true` builds, checks, commits and verifies the commit
@@ -275,12 +278,13 @@ v3.0.6 writes on public-good today. If Sigstore moves signing to Rekor v2,
 `Release` fails at its check: prove the new bundle against the `pkg` verifier
 before relaxing it.
 
-Setup: no secret. `Release` needs `contents: write` and `id-token: write` for
-its `GITHUB_TOKEN`, which the workflow requests itself; the repository or the
-organization must allow workflows to request them, and nothing (branch
-protection or a ruleset) may block `github-actions[bot]` pushing to `main`.
-A push made with `GITHUB_TOKEN` does not trigger other workflows, so CI does
-not run on `Release` commits; the strict check in `Release` stands in for it.
+Setup: `Release` requests `contents: read` and `id-token: write` for its
+`GITHUB_TOKEN`; the repository or the organization must allow workflows to
+request `id-token: write`. Its job runs in the `main-writer` environment and
+pushes with the writer app's token (see [Writing to main](#writing-to-main)),
+minted in the step before the push and given to the fetch and the push only.
+A push made with an app token triggers other workflows, so CI runs on
+`Release` commits too.
 
 ## Rustup dist
 
@@ -321,7 +325,7 @@ release manifest, packing, artifact validation, date rules) is in
 | `emit` | runs the yurt-rust emitter at the planned SHA and uploads two artifacts: `rustup-dist` (one `dist.tar` with the five manifest files) and `rustup-components` (the tarballs) | `YURT_RUST_READ_TOKEN` |
 | `publish` | validates both artifacts as data, rechecks eligibility on a fresh `main`, creates the release and uploads the components | the job's `GITHUB_TOKEN` (`contents: write`) |
 | `check` | extracts `dist.tar` through the validator (only the five expected files), then runs the yurt-rust URL checker: every manifest URL must resolve to its declared sha256 | `YURT_RUST_READ_TOKEN` |
-| `push` | verifies the digests from `publish`, then commits the five files onto a fresh `main` and pushes | `RUSTUP_DIST_PUBLISH_TOKEN` (environment `rustup-publish`) |
+| `push` | verifies the digests from `publish`, then commits the five files onto a fresh `main` and pushes | the writer app's token, minted from the key in the `main-writer` environment |
 
 Code from `tooling_ref` (the emitter and the checker) runs only in `emit` and
 `check`, which hold only the read-only token. `publish` and `push` run only this
@@ -356,13 +360,15 @@ Artifacts are kept for one day.
 
 ### Security model (what the isolation covers)
 
-The five-job split keeps code from `tooling_ref` away from
-`RUSTUP_DIST_PUBLISH_TOKEN`, and the isolation contract covers that token only.
-`push` is the only job that can read it. `push` restores no cache, and it
-accepts only the artifact whose digests `publish` computed.
+The five-job split keeps code from `tooling_ref` away from the writer app's
+key and the push token minted from it, and the isolation contract covers this
+workflow's use of them only. `push` is the only job of this workflow that runs
+in the `main-writer` environment. `push` restores no cache, and it accepts only
+the artifact whose digests `publish` computed.
 
-It does **not** cover `PACKAGE_PUBLISH_TOKEN`, which `publish-package.yml`
-guards on its own:
+It does **not** cover the other two jobs that run in `main-writer` and push
+with the same app: `Release`'s `sign` (see [Signing](#signing)), and
+`publish-package.yml`'s `push`, which that workflow guards on its own:
 - Tooling code in `emit` and `check` runs on the runner as the runner user.
   It can act with that job's Actions runtime token, and a dispatch on `main`
   writes cache entries scoped to `main`.
@@ -370,7 +376,8 @@ guards on its own:
   (`Swatinem/rust-cache`, key `publish-package-build`), with read-only
   credentials. Its `publish` job restores no cache and runs yurt-repo-ci from
   a yurt-pkg commit on main (built with `--locked`), with its crates. Only its
-  `push` job sees `PACKAGE_PUBLISH_TOKEN`: it runs nothing but git, and
+  `push` job runs in `main-writer`: it runs nothing but git and the pinned
+  token action, and
   pushes only a commit it has verified to add the built archive and change
   `packages/<name>.json`. That file's content is yurt-repo-ci's output and is
   taken as is.
@@ -384,32 +391,20 @@ the jobs it runs in.
   `YurtOS/yurt-rust` only, with Contents: read. It is used for the tooling
   checkout, `gh release download` and the SHA lookup, by `plan`, `emit` and
   `check` only.
-- `RUSTUP_DIST_PUBLISH_TOKEN`: a fine-grained PAT for `YurtOS/yurt-packages`
-  only, with Contents: read and write and no Workflows permission. Store it as a
-  secret of the `rustup-publish` environment, not as a repository secret. Only
-  `push` reads it. It is a PAT because its push to `main` is what triggers
+- The push uses the writer app and the `main-writer` environment, set up as in
+  [Writing to main](#writing-to-main). An app token's push to `main` triggers
   `pages.yml`; a push made with the default `GITHUB_TOKEN` would not.
-- Create the `rustup-publish` environment under Settings > Environments:
-  - set deployment branches to "Selected branches" with `main` only, and add no
-    tag rules;
-  - add `RUSTUP_DIST_PUBLISH_TOKEN` as an environment secret;
-  - delete any repository secret of the same name, which any workflow on any
-    branch could read.
 - Release creation and asset upload in `publish` use that job's `GITHUB_TOKEN`
   (`contents: write`), which expires with the job.
-- `PACKAGE_PUBLISH_TOKEN` is untouched: `Publish Package` still uses it, and this
-  workflow no longer does.
 - First-dispatch checklist (needs the maintainer's go; nothing here has run on a
   hosted runner yet):
-  - **First, before any dispatch:** under Settings > Environments, confirm that:
-    - `rustup-publish` exists, with deployment branches set to `main` only;
-    - it holds `RUSTUP_DIST_PUBLISH_TOKEN`;
-    - **no** repository secret named `RUSTUP_DIST_PUBLISH_TOKEN` remains.
-
-    This matters because a dispatch creates a missing environment automatically,
-    with no branch rule. `push` would then read the repository secret, which a
+  - **First, before any dispatch:** under Settings > Environments, confirm that
+    `main-writer` exists with deployment branches set to `main` only and holds
+    the app's secrets, and that no repository secret of the same names
+    remains. A dispatch creates a missing environment automatically, with no
+    branch rule, and `push` would then read a repository secret, which a
     workflow on any branch can also read.
-  - The organization may need to approve the two fine-grained PATs.
+  - The organization may need to approve the fine-grained PAT.
   - The repository's or the organization's Actions settings may limit what
     `GITHUB_TOKEN` can do. If `publish` fails with a 403 on `release create`,
     check those settings. Confirm this at the first dispatch.
@@ -443,14 +438,93 @@ the jobs it runs in.
   re-split release archives, about 1 GB, kept for one day). This holds after a
   failed or unintended run too. Only dispatch for a release that is meant to be
   published.
-- A missing `PUSH_TOKEN` (none in the environment and no repository secret of
-  the same name) is detected only in `push`. By then `publish` has already
-  created the release. The next dispatch recreates a release that has no
+- A missing or wrong writer app key is detected only in `push`, when it mints
+  the token. By then `publish` has already created the release. The next dispatch recreates a release that has no
   published manifest.
 
 Clients use `yurt-rustup-init.sh` from the `yurt-rust` repository. It reads its
 pins file `scripts/rustup-init.pins` relative to its own location, so run it
 from a `yurt-rust` checkout; do not `curl | bash` the script alone.
+
+## Writing to main
+
+Three jobs push to `main`: `Publish Package`'s `push`, `Release`'s `sign` and
+`Publish Rustup Dist`'s `push`. All three push as one identity, the GitHub App
+`yurt-packages-writer`, whose key only `main`'s own workflow runs can read.
+That identity is the only one allowed to bypass `main`'s ruleset, so a
+workflow on another branch cannot push to `main`, even one that requests
+`contents: write` for its own `GITHUB_TOKEN`.
+
+Each of those jobs runs in the `main-writer` environment, mints an
+installation token with `actions/create-github-app-token` (pinned by commit
+SHA) in its next-to-last step, and passes it as `PUSH_TOKEN` to its last step,
+the push, only. The action revokes the token when the job ends. Every
+checkout keeps no credential, and no job's `GITHUB_TOKEN` can write to the
+repository. A `Publish Package` dry run, which may run from any branch, uses
+no environment and mints no token.
+
+`tests/test_writer_app.py` checks this contract on all three workflows.
+
+### Setup
+
+1. The GitHub App `yurt-packages-writer`:
+   - permissions: Contents read and write, Metadata read, and no others;
+   - installed on `YurtOS/yurt-packages` only.
+2. The environment `main-writer`, under Settings > Environments:
+   - deployment branches: "Selected branches" with `main` only, and no tag
+     rules;
+   - no required reviewers, so publishing stays automatic;
+   - secrets `WRITER_APP_ID` (the app's ID) and `WRITER_APP_PRIVATE_KEY` (a
+     private key of the app). No repository secret may have either name.
+3. Once the workflows above have pushed with the app (one `Publish Package`
+   dry run, one real publish and one `Release`), the ruleset on `main`
+   (`POST /repos/YurtOS/yurt-packages/rulesets`), with the app (ID 6328030) as
+   its only bypass actor:
+
+   ```json
+   {
+     "name": "main: reviewed changes only",
+     "target": "branch",
+     "enforcement": "active",
+     "conditions": { "ref_name": { "include": ["~DEFAULT_BRANCH"], "exclude": [] } },
+     "bypass_actors": [
+       { "actor_id": 6328030, "actor_type": "Integration", "bypass_mode": "always" }
+     ],
+     "rules": [
+       { "type": "deletion" },
+       { "type": "non_fast_forward" },
+       {
+         "type": "pull_request",
+         "parameters": {
+           "required_approving_review_count": 1,
+           "dismiss_stale_reviews_on_push": true,
+           "require_code_owner_review": false,
+           "require_last_push_approval": true,
+           "required_review_thread_resolution": true,
+           "allowed_merge_methods": ["squash"]
+         }
+       },
+       {
+         "type": "required_status_checks",
+         "parameters": {
+           "strict_required_status_checks_policy": false,
+           "required_status_checks": [
+             { "context": "rustup-dist-publish" },
+             { "context": "bundles" }
+           ]
+         }
+       }
+     ]
+   }
+   ```
+
+   No role is a bypass actor, so the rules bind organization and repository
+   admins too. The two checks are the jobs of `ci.yml`, which runs on pull
+   requests. `require_last_push_approval` means whoever pushed last cannot
+   approve the change, so one account alone cannot land one.
+4. Then delete the repository secret `PACKAGE_PUBLISH_TOKEN`, the
+   `rustup-publish` environment and its `RUSTUP_DIST_PUBLISH_TOKEN`, which
+   these workflows no longer use.
 
 ## Licenses
 
