@@ -225,11 +225,18 @@ jobs:
             mode="$(git --literal-pathspecs ls-tree "$commit" -- "$path" | cut -d' ' -f1)"
             [ "$mode" = 100644 ] || { echo "::error::${path} is not a regular file (mode $mode)"; exit 1; }
           done <<<"$changes"
+          # Only the tree is taken from the hand-over: the message must be the
+          # sign job's own, and the commit is made again here (bot identity, no
+          # extra headers), so nothing else of it reaches main.
+          message="$(git log -1 --format=%B "$commit")"
+          [[ "$message" =~ ^chore:\ sign\ index\.json\ \(index_version\ [0-9]+\)$ ]] ||
+            { echo "::error::the hand-over's commit message is not the sign job's"; exit 1; }
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -q --detach "$commit"
-          echo "verified $commit:"
-          git show --stat --format='%s' "$commit"
+          verified="$(git commit-tree "$commit^{tree}" -p "$start" -m "$message")"
+          git checkout -q --detach "$verified"
+          echo "verified the hand-over ($commit) as $verified:"
+          git show --stat --format= "$verified"
 
       # The push credential: an installation token of the yurt-packages-writer
       # app, whose key only the main-only main-writer environment holds. The

@@ -250,7 +250,9 @@ Each run:
    `main`: if another writer has changed the index, a bundle, `packages/`,
    `artifacts/` or the legacy list since `sign`'s checkout, it fails (the next
    run signs the new state). Otherwise it rebases and pushes with the writer
-   app's token.
+   app's token. Only the hand-over's tree is used: its message must be
+   `chore: sign index.json (index_version N)`, and `push` makes the commit
+   again as the bot.
 
 It runs when a `Publish Package` run on `main` succeeds, by manual dispatch on
 `main`, and weekly (Mondays 05:17 UTC). The weekly run renews `expires_at`:

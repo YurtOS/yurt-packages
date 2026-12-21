@@ -169,7 +169,9 @@ class ReleasePushTest(unittest.TestCase):
             shutil.copy(self.bundle, temp / "handover" / "commit.bundle")
         outputs = temp / "github-output"
         outputs.write_text("")
-        base = {**self.env, "RUNNER_TEMP": str(temp), "GITHUB_OUTPUT": str(outputs)}
+        # A runner sets no GIT_AUTHOR_* or GIT_COMMITTER_*: the job's own git config names the bot.
+        runner = {key: value for key, value in self.env.items() if not key.startswith(("GIT_AUTHOR_", "GIT_COMMITTER_"))}
+        base = {**runner, "RUNNER_TEMP": str(temp), "GITHUB_OUTPUT": str(outputs)}
         steps = [
             ("Check the handover", {"ARTIFACT_ID": artifact_id, "START": self.start if start is None else start}),
             ("Verify the commit", {}),
@@ -203,7 +205,23 @@ class ReleasePushTest(unittest.TestCase):
         result = self.run_push_job()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.pushed()
-        self.assertEqual(self.git("rev-parse", "HEAD", cwd=self.sign), self.head())
+        # The same tree and message, made again by the push job as the bot.
+        for ref in ["HEAD^{tree}", "HEAD^"]:
+            self.assertEqual(self.git("rev-parse", ref, cwd=self.sign), self.git("--git-dir", str(self.origin), "rev-parse", ref.replace("HEAD", "main")))
+        log = ["log", "-1", "--format=%an <%ae>|%cn <%ce>|%B"]
+        self.assertEqual(
+            self.git("--git-dir", str(self.origin), *log, "main"),
+            "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>|"
+            "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>|"
+            "chore: sign index.json (index_version 40)",
+        )
+
+    def test_a_nested_archive_bundle_is_pushed(self) -> None:
+        self.files(self.sign, {"artifacts/a/b/c/x.yurtpkg.bundle": "signed x\n"}, add=False)
+        self.commit()
+        self.main_before = self.head()
+        result = self.run_push_job()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_a_main_that_moved_elsewhere_is_rebased_onto(self) -> None:
         self.commit()
@@ -252,6 +270,25 @@ class ReleasePushTest(unittest.TestCase):
         self.rebundle(self.start)
         self.main_before = self.head()
         self.assert_refused(self.run_push_job(), "is not a regular file")
+
+    def test_an_executable_bundle_is_refused(self) -> None:
+        self.commit()
+        (self.sign / NEW_BUNDLE).chmod(0o755)
+        self.git("add", NEW_BUNDLE, cwd=self.sign)
+        self.git("commit", "-q", "--amend", "--no-edit", cwd=self.sign)
+        self.rebundle(self.start)
+        self.main_before = self.head()
+        self.assert_refused(self.run_push_job(), "is not a regular file")
+
+    def test_another_commit_message_is_refused(self) -> None:
+        for message in ["chore: sign index.json (index_version 40) [skip ci]", "chore: sign index.json (index_version 40)\n\n[skip ci]", "::stop-commands::x"]:
+            with self.subTest(message=message):
+                self.setUp()
+                self.commit()
+                self.git("commit", "-q", "--amend", "-m", message, cwd=self.sign)
+                self.rebundle(self.start)
+                self.main_before = self.head()
+                self.assert_refused(self.run_push_job(), "commit message is not the sign job's")
 
     def test_a_second_commit_is_refused(self) -> None:
         self.commit()
