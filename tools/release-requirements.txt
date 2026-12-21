@@ -1,0 +1,15 @@
+# The Python packages release.yml's sign job installs (and CI's bundles job, so
+# every pull request proves this file installs on the runner). That job holds
+# id-token: write, so it installs with --require-hashes --only-binary ':all:':
+# pip refuses any file whose sha256 is not listed here and never builds from
+# source. The hashes are PyPI's, for the wheels pip picks on ubuntu-latest
+# (x86_64, glibc) with Python 3.13. To change a version, take the new hashes
+# from https://pypi.org/pypi/<name>/<version>/json.
+cryptography==46.0.3 \
+    --hash=sha256:10b01676fc208c3e6feeb25a8b83d81767e8059e1fe86e1dc62d10a3018fa926 \
+    --hash=sha256:a2c0cd47381a3229c403062f764160d57d4d175e022c1df84e168c6251a22eec \
+    --hash=sha256:01ca9ff2885f3acc98c29f1860552e37f6d7c7d013d7334ff2a9de43a449315d
+cffi==2.0.0 \
+    --hash=sha256:c8d3b5532fc71b7a77c09192b4a5a200ea992702734a2e9279a37f2478236f26
+pycparser==2.23 \
+    --hash=sha256:e5c6e8d3fbad53479cab09ac03729e0a9faf2bee3db8208a550daf5af81a5934

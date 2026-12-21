@@ -74,9 +74,16 @@ jobs:
         with:
           python-version: "3.13"
 
+      # Only the wheels whose sha256 tools/release-requirements.txt lists, and
+      # never a source build: this job can sign as release.yml.
       - name: Install the bundle checker's dependency
-        run: python3 -m pip install cryptography==46.0.3
+        run: python3 -m pip install --require-hashes --only-binary ':all:' -r tools/release-requirements.txt
 
+      # The action checks its bootstrap cosign against a sha256 pinned in the
+      # action itself (pinned here by commit), then has that binary verify the
+      # requested release's Sigstore bundle (keyless, Sigstore's release
+      # identity) and its KMS-key bundle (key checked against a pinned sha256)
+      # before installing it. No unverified cosign runs in this job.
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         with:
           cosign-release: v3.0.6
