@@ -20,7 +20,9 @@ The current index must not have a lower index_version than any of them.
 Every release (name, version, build) that any of them ever listed was signed;
 its record must not change, its url must not move to another release, and its
 bundle must stay valid. Only releases no signed index ever listed may be
-unsigned ("pending") and get signed. Before any index was signed (the first run),
+unsigned ("pending") and get signed, and only if a Publish Package run on main
+produced them: the one commit that added the archive is that workflow's own
+(see provenance_problem). Before any index was signed (the first run),
 the legacy list names the 12 archives committed with placeholder bundles,
 each pinned to its sha256; once an anchor exists the list must be empty.
 
@@ -70,6 +72,15 @@ EXPIRY = dt.timedelta(days=7)
 # the raw string).
 OID_ISSUER_V2 = "1.3.6.1.4.1.57264.1.8"
 OID_ISSUER_V1 = "1.3.6.1.4.1.57264.1.1"
+
+
+# Publish Package's commit (publish-package.yml, "Commit repository update"):
+# this committer, this message, one parent. Only that workflow's push reaches
+# main with such a commit: main's ruleset lets only the writer app push
+# without a pull request, and a pull request lands as a squash commit whose
+# committer is GitHub.
+PUBLISHER = "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+PUBLISH_MESSAGE = re.compile(r"chore: publish (\S+(?:, \S+)*)\n?")
 
 
 class SigningError(Exception):
@@ -464,6 +475,59 @@ def committed_bundles(root: Path) -> list[str]:
     return sorted(found)
 
 
+def provenance_problem(root: Path, archive: Archive, mainline: set[str]) -> str | None:
+    """Why a pending archive is not one a Publish Package run on main produced, or None.
+
+    Exactly one commit in HEAD's history may touch the archive: a Publish
+    Package commit (PUBLISHER, PUBLISH_MESSAGE naming the package, one parent)
+    on main's first-parent line, whose packages/<name>.json holds the release
+    record as it is now. So an archive a pull request adds or changes, one
+    brought in by a merge, or one relabelled since it was published is never
+    signed. Only the archive's identity (version, build, sha256, size) must
+    match its publish: other fields of the record (depends, yanked) may change
+    by a reviewed pull request, and the signed index covers them by hash.
+    A path any other commit ever touched (a reverted publish, say) stays
+    refused: publish a new build instead.
+    """
+    # Literal pathspec, and no user log config (log.follow, showSignature)
+    # that would change what git prints.
+    no_config = ("-c", "log.follow=false", "-c", "log.showSignature=false")
+    commits = (
+        git(root, *no_config, "log", "--full-history", "--format=%H", "HEAD", "--", f":(literal){archive.path}") or b""
+    ).split()
+    where = f"{archive.path}: not a Publish Package archive"
+    if len(commits) != 1:
+        hint = " (publish a new build)" if len(commits) > 1 else ""
+        return f"{where}: {len(commits)} commits touch it, only the publish may{hint}"
+    commit = commits[0].decode()
+    meta = git(root, *no_config, "show", "-s", "--format=%P%x00%cn <%ce>%x00%B", commit)
+    if meta is None:
+        return f"{where}: cannot read commit {commit[:12]}"
+    parents, committer, message = meta.decode("utf-8", "surrogateescape").split("\0", 2)
+    # Defence in depth: a merge that brings the archive in touches it too,
+    # so the count above already refuses a commit off the first-parent line.
+    if commit not in mainline:
+        return f"{where}: commit {commit[:12]} is not on main's first-parent line"
+    if len(parents.split()) != 1:
+        return f"{where}: commit {commit[:12]} has {len(parents.split())} parents, a publish has one"
+    if committer != PUBLISHER:
+        return f"{where}: commit {commit[:12]} was committed by {committer}"
+    match = PUBLISH_MESSAGE.fullmatch(message.rstrip("\n") + "\n")
+    if match is None or archive.package not in match.group(1).split(", "):
+        return f"{where}: commit {commit[:12]} is not 'chore: publish' of {archive.package}"
+    blob_id = tree_blobs(root, commit, (f"packages/{archive.package}.json",)).get(f"packages/{archive.package}.json")
+    data = git(root, "cat-file", "blob", blob_id) if blob_id else None
+    try:
+        records = json.loads(data)["versions"] if data is not None else []
+        published = [r for r in records if r.get("url") == archive.path]
+    except (ValueError, KeyError, TypeError, AttributeError):
+        published = []
+    record = (archive.version, archive.build, archive.sha256, archive.size)
+    if [(r.get("version"), r.get("build"), r.get("sha256"), r.get("size")) for r in published] != [record]:
+        return f"{where}: its record differs from the one commit {commit[:12]} published"
+    return None
+
+
 def read_legacy(path: Path | None) -> dict[str, str]:
     """Legacy entries: bundle path -> sha256 of the archive it may sign."""
     if path is None or not path.exists():
@@ -532,6 +596,7 @@ def check(root: Path, legacy: dict[str, str], cosign: "str | Cosign | None" = No
 
     # archives
     signed_urls = anchor.urls if anchor else {}
+    mainline: set[str] | None = None  # main's first-parent commits, read once if needed
     for archive in archives:
         bundle_rel = f"{archive.path}.bundle"
         bundle = root / bundle_rel
@@ -558,8 +623,14 @@ def check(root: Path, legacy: dict[str, str], cosign: "str | Cosign | None" = No
             if previously_signed:
                 problems.append(f"{bundle_rel}: deleted after {archive.key} was signed")
             else:
-                result.pending += 1
-                result.to_sign.append(archive.path)
+                if mainline is None:
+                    mainline = set((git(root, "rev-list", "--first-parent", "HEAD") or b"").decode().split())
+                problem = provenance_problem(root, archive, mainline)
+                if problem:
+                    problems.append(problem)
+                else:
+                    result.pending += 1
+                    result.to_sign.append(archive.path)
             continue
         problem = verify(data, (root / archive.path).read_bytes(), cosign)
         if problem:
