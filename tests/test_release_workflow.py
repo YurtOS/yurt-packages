@@ -186,6 +186,36 @@ class ReleaseWorkflowTest(unittest.TestCase):
         for value in uses:
             self.assertRegex(value, PINNED)
 
+    def test_every_workflow_pins_its_actions_by_sha(self) -> None:
+        # A tag can be moved; a commit id cannot. Every workflow, not only this one.
+        for path in sorted(WORKFLOWS.glob("*.yml")):
+            for name, job in load(path)["jobs"].items():
+                for step in job.get("steps", []):
+                    if "uses" in step:
+                        with self.subTest(workflow=path.name, job=name, uses=step["uses"]):
+                            self.assertRegex(step["uses"], PINNED)
+
+    def test_the_sign_job_installs_python_packages_only_by_hash(self) -> None:
+        # The job holds id-token: write, so a swapped package could sign as this
+        # workflow. pip must check every file against a listed sha256 and never
+        # build from source; and the bundles CI job installs the same file, so
+        # every pull request proves it still installs on the runner.
+        expected = "python3 -m pip install --require-hashes --only-binary :all: -r tools/release-requirements.txt"
+        bundles = load(WORKFLOWS / "ci.yml")["jobs"]["bundles"]["steps"]
+        for job, steps in (("sign", self.steps), ("bundles", bundles)):
+            installs = [step["run"].strip() for step in steps if "pip install" in step.get("run", "")]
+            with self.subTest(job=job):
+                self.assertEqual(installs, [expected])
+        lines = (ROOT / "tools" / "release-requirements.txt").read_text().splitlines()
+        requirements = [line for line in lines if line and not line.startswith(("#", " "))]
+        self.assertEqual(
+            [line.split(" ")[0] for line in requirements],
+            ["cryptography==46.0.3", "cffi==2.0.0", "pycparser==2.23"],
+        )
+        for line in lines:
+            if line.strip().startswith("--hash="):
+                self.assertRegex(line.strip(), r"^--hash=sha256:[0-9a-f]{64}( \\)?$")
+
     def test_cosign_version_is_pinned(self) -> None:
         installer = next(step for step in self.steps if step.get("uses", "").startswith("sigstore/cosign-installer@"))
         self.assertRegex(installer["with"]["cosign-release"], r"^v\d+\.\d+\.\d+$")
