@@ -221,6 +221,23 @@ def git(root: Path, *args: str) -> str:
     ).stdout
 
 
+# Who commits to main: Publish Package's push (the writer app) commits as the
+# Actions bot; a merged pull request lands as a squash commit GitHub commits.
+BOT = ("github-actions[bot]", "41898282+github-actions[bot]@users.noreply.github.com")
+SQUASH = ("GitHub", "noreply@github.com")
+
+
+def commit_as(root: Path, committer: tuple[str, str], message: str) -> None:
+    env = dict(os.environ, GIT_COMMITTER_NAME=committer[0], GIT_COMMITTER_EMAIL=committer[1])
+    subprocess.run(["git", "-C", str(root), "add", "-A"], check=True, capture_output=True)
+    subprocess.run(
+        ["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", message],
+        check=True,
+        capture_output=True,
+        env=env,
+    )
+
+
 FAKE_COSIGN = None  # set in RepoTest.setUpClass
 
 
@@ -299,12 +316,15 @@ class RepoTest(unittest.TestCase):
         rs.prune_legacy(self.root, self.legacy_path)
         self.commit("release")
 
-    def publish(self, build: str, data: bytes) -> str:
-        """What Publish Package commits: the archive and its metadata, no bundle, no index."""
+    def publish(
+        self, build: str, data: bytes, committer: tuple[str, str] = BOT, message: str = "chore: publish busybox"
+    ) -> str:
+        """What Publish Package commits: the archive and its metadata, no bundle, no index.
+        Another committer or message makes it what a merged pull request would land."""
         package = json.loads((self.root / "packages" / "busybox.json").read_bytes())
         versions = [(v["version"], v["build"], (self.root / v["url"]).read_bytes()) for v in package["versions"]]
         write_package(self.root, "busybox", versions + [("1.37.0", build, data)])
-        self.commit(f"publish busybox {build}")
+        commit_as(self.root, committer, message)
         return f"artifacts/busybox/1.37.0/busybox-1.37.0-{build}.yurtpkg"
 
     def problems(self, legacy: dict[str, str] | None = None) -> list[str]:
@@ -329,10 +349,16 @@ class RepoTest(unittest.TestCase):
             rs.plan(self.root, self.legacy(), self.cosign)
 
     def test_placeholder_needs_a_legacy_entry(self) -> None:
+        # Without its legacy entry C is pending, and the seed commit that added
+        # it is no Publish Package commit.
+        problems = self.problems({})
         self.assertEqual(
-            self.problems({}),
+            problems[:2],
             [f"{self.A}.bundle: not a JSON Sigstore bundle", f"{self.B}.bundle: not a JSON Sigstore bundle"],
         )
+        self.assertEqual(len(problems), 3, problems)
+        self.assertIn(f"{self.C}: not a Publish Package archive", problems[2])
+        self.assertIn("has 0 parents, a publish has one", problems[2])
 
     # the first release
 
@@ -391,6 +417,77 @@ class RepoTest(unittest.TestCase):
         # Signed now, so a deleted bundle is refused.
         (self.root / f"{new}.bundle").unlink()
         self.assertIn("deleted after", self.problems({})[0])
+
+    # Only an archive a Publish Package run on main produced is signed
+
+    def assert_refused(self, rel: str, reason: str) -> None:
+        problems = self.problems({})
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn(f"{rel}: not a Publish Package archive", problems[0])
+        self.assertIn(reason, problems[0])
+        with self.assertRaisesRegex(rs.SigningError, "refusing to sign"):
+            rs.plan(self.root, {}, self.cosign)
+
+    def test_a_publish_naming_several_packages_is_pending(self) -> None:
+        self.release()
+        new = self.publish("yurt_2", b"busybox 2", message="chore: publish zsh, busybox")
+        self.assertEqual(rs.plan(self.root, {}, self.cosign), [new])
+
+    def test_an_archive_a_pull_request_adds_is_refused(self) -> None:
+        self.release()
+        new = self.publish("yurt_2", b"busybox 2", committer=SQUASH, message="Add busybox yurt_2")
+        self.assert_refused(new, "committed by GitHub <noreply@github.com>")
+
+    def test_a_pull_request_with_the_publish_message_is_refused(self) -> None:
+        self.release()
+        new = self.publish("yurt_2", b"busybox 2", committer=SQUASH, message="chore: publish busybox")
+        self.assert_refused(new, "committed by GitHub")
+
+    def test_a_publish_commit_of_another_package_is_refused(self) -> None:
+        self.release()
+        new = self.publish("yurt_2", b"busybox 2", message="chore: publish zsh")
+        self.assert_refused(new, "is not 'chore: publish' of busybox")
+
+    def test_a_publish_message_with_a_body_is_refused(self) -> None:
+        self.release()
+        new = self.publish("yurt_2", b"busybox 2", message="chore: publish busybox\n\nmore")
+        self.assert_refused(new, "is not 'chore: publish' of busybox")
+
+    def test_a_publish_commit_merged_from_a_branch_is_refused(self) -> None:
+        # A merge commit brings in the branch's commits as they are: their
+        # committer and message prove nothing about who pushed them. The merge
+        # itself touches the archive too.
+        self.release()
+        git(self.root, "checkout", "-q", "-b", "side")
+        new = self.publish("yurt_2", b"busybox 2")
+        git(self.root, "checkout", "-q", "main")
+        git(self.root, "merge", "-q", "--no-ff", "-m", "Merge branch side", "side")
+        self.assert_refused(new, "2 commits touch it")
+
+    def test_an_archive_changed_after_its_publish_is_refused(self) -> None:
+        self.release()
+        new = self.publish("yurt_2", b"busybox 2")
+        package = json.loads((self.root / "packages" / "busybox.json").read_bytes())
+        (self.root / new).write_bytes(b"swapped")
+        package["versions"][-1].update(sha256=hashlib.sha256(b"swapped").hexdigest(), size=len(b"swapped"))
+        (self.root / "packages" / "busybox.json").write_bytes(rs.dump_json(package))
+        commit_as(self.root, SQUASH, "chore: publish busybox")
+        self.assert_refused(new, "2 commits touch it")
+
+    def test_a_record_relabelled_after_its_publish_is_refused(self) -> None:
+        self.release()
+        new = self.publish("yurt_2", b"busybox 2")
+        package = json.loads((self.root / "packages" / "busybox.json").read_bytes())
+        package["versions"][-1]["version"] = "9.9.9"
+        (self.root / "packages" / "busybox.json").write_bytes(rs.dump_json(package))
+        commit_as(self.root, SQUASH, "Relabel busybox")
+        self.assert_refused(new, "record differs from the one commit")
+
+    def test_an_unsigned_archive_before_the_first_release_needs_its_publish_too(self) -> None:
+        new = self.publish("yurt_2", b"busybox 2", committer=SQUASH, message="Add busybox")
+        problems = self.problems()
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn(f"{new}: not a Publish Package archive", problems[0])
 
     def test_a_pending_placeholder_is_refused(self) -> None:
         self.release()
