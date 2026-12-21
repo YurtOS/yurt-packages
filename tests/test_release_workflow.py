@@ -27,17 +27,35 @@ def load(path: Path) -> dict:
     return yaml.safe_load(path.read_text())
 
 
+# The push job runs only these, in this order: plain git and shell, and three pinned actions.
+PUSH_STEPS = [
+    ("Check out main", "actions/checkout"),
+    ("Check the handover", None),
+    ("Download the commit", "actions/download-artifact"),
+    ("Verify the commit", None),
+    ("Mint the push token", "actions/create-github-app-token"),
+    ("Push to main", None),
+]
+SIGNED_PATHS = "index.json '*.bundle' packages artifacts tools/legacy_placeholder_bundles.txt"
+
+
 class ReleaseWorkflowTest(unittest.TestCase):
     def setUp(self) -> None:
         self.wf = load(RELEASE)
         self.job = self.wf["jobs"]["sign"]
         self.steps = self.job["steps"]
+        self.push = self.wf["jobs"]["push"]
+        self.push_steps = self.push["steps"]
 
     def run_text(self) -> str:
         return "\n".join(step.get("run", "") for step in self.steps)
 
-    def test_only_job_is_sign(self) -> None:
-        self.assertEqual(list(self.wf["jobs"]), ["sign"])
+    def step(self, steps: list, name: str) -> dict:
+        return next(step for step in steps if step.get("name") == name)
+
+    def test_jobs_are_sign_then_push(self) -> None:
+        self.assertEqual(list(self.wf["jobs"]), ["sign", "push"])
+        self.assertEqual(self.push["needs"], "sign")
 
     def test_triggers(self) -> None:
         on = self.wf[True]  # PyYAML reads `on:` as True
@@ -66,18 +84,105 @@ class ReleaseWorkflowTest(unittest.TestCase):
             self.assertIn(clause, condition)
         checkout = self.steps[0]
         self.assertTrue(checkout["uses"].startswith("actions/checkout@"))
-        self.assertEqual(checkout["with"], {"ref": "main", "fetch-depth": 0})
+        self.assertEqual(checkout["with"], {"ref": "main", "fetch-depth": 0, "persist-credentials": False})
 
     def test_minimum_permissions(self) -> None:
         self.assertEqual(self.wf["permissions"], {})
-        self.assertEqual(self.job["permissions"], {"contents": "write", "id-token": "write"})
+        # Neither job token can write: the push uses the writer app's token.
+        self.assertEqual(self.job["permissions"], {"contents": "read", "id-token": "write"})
+        self.assertEqual(self.push["permissions"], {"contents": "read"})
 
-    def test_no_secrets(self) -> None:
-        self.assertNotIn("secrets.", RELEASE.read_text())
+    def test_the_sign_job_holds_no_write_credential(self) -> None:
+        # It runs pip, setup-python and cosign: none of it may see the writer key or token.
+        self.assertNotIn("environment", self.job)
+        dumped = yaml.safe_dump(self.job)
+        for word in ["secrets", "WRITER_APP", "main-writer", "create-github-app-token", "steps.writer", "push origin"]:
+            self.assertNotIn(word, dumped)
+
+    def test_the_sign_job_hands_over_one_commit(self) -> None:
+        names = [step.get("name") for step in self.steps]
+        self.assertEqual(names[-2:], ["Commit the signed index", "Upload the commit"])
+        commit = self.steps[-2]["run"]
+        self.assertIn('git bundle create "$RUNNER_TEMP/handover/commit.bundle" HEAD^..HEAD', commit)
+        upload = self.steps[-1]
+        self.assertTrue(upload["uses"].startswith("actions/upload-artifact@"))
+        self.assertEqual(upload["id"], "upload-commit")
+        self.assertEqual(upload["with"]["path"], "${{ runner.temp }}/handover/commit.bundle")
+        self.assertEqual(upload["with"]["if-no-files-found"], "error")
+        self.assertEqual(
+            self.job["outputs"],
+            {
+                "start": "${{ steps.plan.outputs.start }}",
+                "commit_artifact_id": "${{ steps.upload-commit.outputs.artifact-id }}",
+            },
+        )
+        plan = self.step(self.steps, "Plan the archives to sign")
+        self.assertEqual(plan["id"], "plan")
+        self.assertIn('echo "start=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"', plan["run"])
+
+    def test_the_push_job_runs_only_git_and_the_pinned_actions(self) -> None:
+        self.assertEqual([(s.get("name"), s.get("uses", "").split("@")[0] or None) for s in self.push_steps], PUSH_STEPS)
+        dumped = yaml.safe_dump(self.push).lower()
+        for word in [r"python", r"\bpip3?\b", r"cosign", r"setup-", r"repo_signing", r"\.py\b", r"\.sh\b", r"cache"]:
+            self.assertNotRegex(dumped, word)
+        checkout = self.push_steps[0]
+        self.assertEqual(checkout["with"], {"ref": "main", "fetch-depth": 0, "persist-credentials": False})
+        download = self.step(self.push_steps, "Download the commit")
+        self.assertEqual(download["with"]["artifact-ids"], "${{ steps.handover.outputs.artifact_id }}")
+        handover = self.step(self.push_steps, "Check the handover")
+        self.assertEqual(
+            handover["env"],
+            {
+                "ARTIFACT_ID": "${{ needs.sign.outputs.commit_artifact_id }}",
+                "START": "${{ needs.sign.outputs.start }}",
+            },
+        )
+
+    def test_the_writer_key_is_read_only_by_the_mint_step(self) -> None:
+        # main-writer (deployment branches: main only) holds the key; the push job runs on main only.
+        self.assertEqual(self.push["environment"], "main-writer")
+        text = RELEASE.read_text()
+        secrets = re.findall(r"(?i)secrets\b\s*(?:\.\s*([A-Za-z0-9_]+))?", text)
+        self.assertEqual(sorted(secrets), ["WRITER_APP_CLIENT_ID", "WRITER_APP_PRIVATE_KEY"])
+        holders = [step for step in self.push_steps if "secrets" in yaml.safe_dump(step).lower()]
+        self.assertEqual(len(holders), 1)
+        mint = holders[0]
+        self.assertIs(mint, self.push_steps[-2])
+        self.assertTrue(mint["uses"].startswith("actions/create-github-app-token@"))
+        self.assertEqual(mint["id"], "writer")
+        self.assertNotIn("if", mint)
+        self.assertEqual(
+            mint["with"],
+            {
+                "client-id": "${{ secrets.WRITER_APP_CLIENT_ID }}",
+                "private-key": "${{ secrets.WRITER_APP_PRIVATE_KEY }}",
+                "repositories": "yurt-packages",
+                "permission-contents": "write",
+            },
+        )
+        for retired in ["PACKAGE_PUBLISH_TOKEN", "RUSTUP_DIST_PUBLISH_TOKEN", "GITHUB_TOKEN", "github.token", "app-id"]:
+            self.assertNotIn(retired, text)
+
+    def test_the_token_reaches_only_the_fetch_and_push(self) -> None:
+        text = RELEASE.read_text()
+        self.assertEqual(text.count("steps.writer"), 1)
+        push = self.push_steps[-1]
+        self.assertEqual(push["name"], "Push to main")
+        self.assertEqual(push["env"], {"PUSH_TOKEN": "${{ steps.writer.outputs.token }}"})
+        run = push["run"]
+        self.assertNotIn("set -x", run)
+        self.assertIn('echo "::add-mask::$auth"', run)
+        header = '"http.https://github.com/.extraheader=AUTHORIZATION: basic $auth"'
+        # Given per command, never written into .git/config.
+        self.assertNotIn("git config --local", run)
+        self.assertNotIn("extraheader\" \"", run)
+        self.assertEqual(run.count("$auth"), 3)  # masked, the fetch, the push
+        self.assertIn(f"git -c {header} fetch origin main", run)
+        self.assertIn(f"git -c {header} push origin HEAD:main", run)
 
     def test_actions_are_pinned_by_sha(self) -> None:
-        uses = [step["uses"] for step in self.steps if "uses" in step]
-        self.assertGreaterEqual(len(uses), 3)
+        uses = [step["uses"] for step in self.steps + self.push_steps if "uses" in step]
+        self.assertGreaterEqual(len(uses), 7)
         for value in uses:
             self.assertRegex(value, PINNED)
 
@@ -90,19 +195,16 @@ class ReleaseWorkflowTest(unittest.TestCase):
         self.assertEqual(self.wf["concurrency"], {"group": "release", "cancel-in-progress": False})
 
     def test_push_refuses_a_main_that_moved_under_signed_paths(self) -> None:
-        text = self.run_text()
+        run = self.push_steps[-1]["run"]
         order = [
-            'echo "START=$(git rev-parse HEAD)"',
-            "git commit",
-            "git fetch origin main",
-            'git diff --name-only "$START" origin/main -- index.json \'*.bundle\' packages artifacts',
+            'start="$(cat "$RUNNER_TEMP/release-start")"',
+            "fetch origin main",
+            f'git diff --name-only "$start" origin/main -- {SIGNED_PATHS}',
             "exit 1",
             "git rebase origin/main",
-            "git push origin HEAD:main",
+            "push origin HEAD:main",
         ]
-        tail = text[text.index("git commit") - 1 :]
-        self.assertIn(order[0], text)
-        positions = [tail.index(item) for item in order[1:]]
+        positions = [run.index(item) for item in order]
         self.assertEqual(positions, sorted(positions))
 
     def test_step_order(self) -> None:
@@ -114,7 +216,8 @@ class ReleaseWorkflowTest(unittest.TestCase):
             "cosign sign-blob --yes --bundle index.json.bundle index.json",
             "repo_signing.py check --strict --cosign cosign",
             "repo_signing.py prune-legacy",
-            "git push origin HEAD:main",
+            "git commit",
+            "git bundle create",
         ]
         positions = [text.index(item) for item in order]
         self.assertEqual(positions, sorted(positions))
@@ -130,7 +233,7 @@ class ReleaseWorkflowTest(unittest.TestCase):
         self.assertIn("--strict", check["run"])
 
     def test_no_expression_reaches_a_shell(self) -> None:
-        for step in self.steps:
+        for step in self.steps + self.push_steps:
             self.assertNotIn("${{", step.get("run", ""), step.get("name"))
 
 
@@ -289,7 +392,7 @@ class PublishPackagePortsTest(unittest.TestCase):
             if step.get("uses", "").startswith("actions/checkout@"):
                 self.assertIs(step.get("with", {}).get("persist-credentials"), False, step.get("name"))
         push = self.step("Push to main")
-        self.assertEqual(push["env"]["PUSH_TOKEN"], "${{ secrets.PACKAGE_PUBLISH_TOKEN }}")
+        self.assertEqual(push["env"]["PUSH_TOKEN"], "${{ steps.writer.outputs.token }}")
         # The header is built with no trace on, masked, and given to the fetch and push only.
         run = push["run"]
         self.assertNotIn("set -x", run)
