@@ -1,6 +1,6 @@
 """The writer-app contract that every workflow pushing to main must keep.
 
-Three jobs push to main: publish-package.yml `push`, release.yml `sign` and
+Three jobs push to main: publish-package.yml `push`, release.yml `push` and
 publish-rustup-dist.yml `push`. Each mints an installation token of the
 yurt-packages-writer GitHub App, whose key is a secret of the `main-writer` environment
 (deployment branches: main only), and the app is the only identity that may bypass main's
@@ -10,7 +10,7 @@ ruleset. `writer_violations` lists every way a workflow text breaks that contrac
 - the minted token reaches one step only, the job's last step, as its PUSH_TOKEN, and the
   mint step comes right before it;
 - the environment is set on the pushing job only;
-- the retired push tokens and their environment are not referenced at all.
+- the retired push tokens, their environment and the app-ID input are not referenced at all.
 
 Not a test module (no test_ prefix): the workflow tests import it.
 """
@@ -24,15 +24,16 @@ import yaml
 MINT_ACTION = "actions/create-github-app-token"
 MINT_ID = "writer"
 MINT_WITH = {
-    "app-id": "${{ secrets.WRITER_APP_ID }}",
+    "client-id": "${{ secrets.WRITER_APP_CLIENT_ID }}",
     "private-key": "${{ secrets.WRITER_APP_PRIVATE_KEY }}",
     "repositories": "yurt-packages",
     "permission-contents": "write",
 }
-WRITER_SECRETS = ("WRITER_APP_ID", "WRITER_APP_PRIVATE_KEY")
+WRITER_SECRETS = ("WRITER_APP_CLIENT_ID", "WRITER_APP_PRIVATE_KEY")
 TOKEN = "${{ steps.writer.outputs.token }}"
 ENVIRONMENT = "main-writer"
-RETIRED = ("PACKAGE_PUBLISH_TOKEN", "RUSTUP_DIST_PUBLISH_TOKEN", "rustup-publish")
+# WRITER_APP_ID: the action's app-id input is deprecated; the mint step takes the client ID.
+RETIRED = ("PACKAGE_PUBLISH_TOKEN", "RUSTUP_DIST_PUBLISH_TOKEN", "rustup-publish", "WRITER_APP_ID", "app-id:")
 PINNED = re.compile(r"^actions/create-github-app-token@[0-9a-f]{40}$")
 
 EXPRESSION = re.compile(r"\$\{\{(.*?)\}\}", re.S)

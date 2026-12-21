@@ -61,7 +61,7 @@ class JobSplitTest(unittest.TestCase):
         text = PUBLISH.read_text()
         self.assertNotIn("PACKAGE_PUBLISH_TOKEN", text)
         # The writer key: read once, by the mint step, the push job's next-to-last step.
-        self.assertEqual(text.count("secrets.WRITER_APP_ID"), 1)
+        self.assertEqual(text.count("secrets.WRITER_APP_CLIENT_ID"), 1)
         self.assertEqual(text.count("secrets.WRITER_APP_PRIVATE_KEY"), 1)
         mint = self.push["steps"][-2]
         self.assertEqual(mint["name"], "Mint the push token")
@@ -71,7 +71,7 @@ class JobSplitTest(unittest.TestCase):
         self.assertEqual(
             mint["with"],
             {
-                "app-id": "${{ secrets.WRITER_APP_ID }}",
+                "client-id": "${{ secrets.WRITER_APP_CLIENT_ID }}",
                 "private-key": "${{ secrets.WRITER_APP_PRIVATE_KEY }}",
                 "repositories": "yurt-packages",
                 "permission-contents": "write",

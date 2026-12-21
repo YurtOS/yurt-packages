@@ -25,19 +25,19 @@ WORKFLOWS = Path(__file__).resolve().parent.parent / ".github" / "workflows"
 PUSHERS = {
     # A dry run, allowed from any branch, uses no environment: the main-only rule would refuse it.
     "publish-package.yml": ("push", "Push to main", "${{ !inputs.dry_run && 'main-writer' || '' }}"),
-    "release.yml": ("sign", "Commit and push", "main-writer"),
+    "release.yml": ("push", "Push to main", "main-writer"),
     "publish-rustup-dist.yml": ("push", "Commit and push the manifests", "main-writer"),
 }
 
 MINT_HEAD = "        id: writer\n"
-APP_ID = "          app-id: ${{ secrets.WRITER_APP_ID }}\n"
+CLIENT_ID = "          client-id: ${{ secrets.WRITER_APP_CLIENT_ID }}\n"
 KEY = "          private-key: ${{ secrets.WRITER_APP_PRIVATE_KEY }}\n"
 CONTENTS = "          permission-contents: write\n"
 TOKEN = "PUSH_TOKEN: ${{ steps.writer.outputs.token }}\n"
 # The first line of each push step's script, and a line before it that hands the token on.
 RUN_HEAD = {
     "publish-package.yml": "          set -euo pipefail\n          start=",
-    "release.yml": "          set -euo pipefail\n          # The token goes",
+    "release.yml": "          set -euo pipefail\n          start=",
     "publish-rustup-dist.yml": "          \"$GITHUB_WORKSPACE/trusted/tools/publish_rustup_dist.sh\" push\n",
 }
 LEAK = '          echo "T=$PUSH_TOKEN" >> "$GITHUB_ENV"\n'
@@ -63,6 +63,8 @@ def mutations(name: str) -> dict[str, list[tuple[str, str]]]:
         "no environment": [(f"    environment: {environment}\n", "")],
         "the retired package token": [(TOKEN, "PUSH_TOKEN: ${{ secrets.PACKAGE_PUBLISH_TOKEN }}\n")],
         "the retired rustup token": [(TOKEN, "PUSH_TOKEN: ${{ secrets.RUSTUP_DIST_PUBLISH_TOKEN }}\n")],
+        "the deprecated app-id input": [(CLIENT_ID, "          app-id: ${{ secrets.WRITER_APP_ID }}\n")],
+        "the client id under another name": [(CLIENT_ID, "          client-id: ${{ secrets.OTHER_ID }}\n")],
         "the job token can write": [(f"    environment: {environment}\n    permissions:\n      contents: read\n", f"    environment: {environment}\n    permissions:\n      contents: write\n")],
     }
     if name == "publish-package.yml":
@@ -70,11 +72,16 @@ def mutations(name: str) -> dict[str, list[tuple[str, str]]]:
         found["an environment on the build job"] = [("\n  build:\n", "\n  build:\n    environment: main-writer\n")]
         found["main-writer on dry runs too"] = [(f"    environment: {environment}\n", "    environment: main-writer\n")]
         # The read-token step: its own secret.
-        found["the app id read by the build job"] = [
-            ("secrets.PACKAGE_READ_TOKEN", "secrets.WRITER_APP_ID"),
+        found["the client id read by the build job"] = [
+            ("secrets.PACKAGE_READ_TOKEN", "secrets.WRITER_APP_CLIENT_ID"),
         ]
     if name == "release.yml":
-        # The signing steps run main's own tools: none of them may see the token.
+        # The sign job runs third-party code (pip, setup-python, cosign): it must never hold
+        # the key or the token, nor run in the environment.
+        found["an environment on the sign job"] = [("\n  sign:\n", "\n  sign:\n    environment: main-writer\n")]
+        found["the key read by the sign job"] = [
+            ("      - name: Sign index.json\n", "      - name: Sign index.json\n        env:\n          K: ${{ secrets.WRITER_APP_PRIVATE_KEY }}\n"),
+        ]
         found["the token read by a signing step"] = [
             ("      - name: Sign index.json\n", "      - name: Sign index.json\n        env:\n          T: ${{ steps.writer.outputs.token }}\n"),
         ]

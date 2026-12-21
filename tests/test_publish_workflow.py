@@ -52,7 +52,7 @@ SECRETS = {
     "publish": {"GITHUB_TOKEN"},
     "check": {"YURT_RUST_READ_TOKEN"},
     # The writer app's id and key, read by the step that mints the push token (main-writer environment).
-    "push": {"WRITER_APP_ID", "WRITER_APP_PRIVATE_KEY"},
+    "push": {"WRITER_APP_CLIENT_ID", "WRITER_APP_PRIVATE_KEY"},
 }
 WRITER_TOKEN = "${{ steps.writer.outputs.token }}"
 MINT = "actions/create-github-app-token"
@@ -289,7 +289,7 @@ class WorkflowStructureTest(unittest.TestCase):
         self.assertEqual(
             step.get("with"),
             {
-                "app-id": "${{ secrets.WRITER_APP_ID }}",
+                "client-id": "${{ secrets.WRITER_APP_CLIENT_ID }}",
                 "private-key": "${{ secrets.WRITER_APP_PRIVATE_KEY }}",
                 "repositories": "yurt-packages",
                 "permission-contents": "write",
