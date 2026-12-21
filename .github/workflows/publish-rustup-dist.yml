@@ -349,7 +349,7 @@ jobs:
         id: writer
         uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
-          app-id: ${{ secrets.WRITER_APP_ID }}
+          client-id: ${{ secrets.WRITER_APP_CLIENT_ID }}
           private-key: ${{ secrets.WRITER_APP_PRIVATE_KEY }}
           repositories: yurt-packages
           permission-contents: write

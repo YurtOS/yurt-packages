@@ -239,11 +239,18 @@ Each run:
    failure can only fail the health check. These abort the run: a failed health
    check, no fetched `trusted_root.json`, a wrong version, a crash, a timeout or
    a missing binary;
-5. drops the signed entries from `tools/legacy_placeholder_bundles.txt` and
-   commits. It then fetches `main`: if another writer has changed the index, a
-   bundle, `packages/` or `artifacts/` since the checkout, it fails (the next run
-   signs the new state). Otherwise it rebases and pushes with the job's
-   `GITHUB_TOKEN`.
+5. drops the signed entries from `tools/legacy_placeholder_bundles.txt`,
+   commits, and hands that one commit to the `push` job as a git bundle
+   artifact. `sign` holds no write credential;
+6. `push`, a second job, checks out `main` and verifies the hand-over: one
+   commit on the commit `sign` started from (which must be in `main`'s
+   history) that changes only `index.json`, `index.json.bundle`,
+   `tools/legacy_placeholder_bundles.txt` and `artifacts/*.yurtpkg.bundle`
+   (regular files; bundles added or changed, never deleted). It then fetches
+   `main`: if another writer has changed the index, a bundle, `packages/`,
+   `artifacts/` or the legacy list since `sign`'s checkout, it fails (the next
+   run signs the new state). Otherwise it rebases and pushes with the writer
+   app's token.
 
 It runs when a `Publish Package` run on `main` succeeds, by manual dispatch on
 `main`, and weekly (Mondays 05:17 UTC). The weekly run renews `expires_at`:
@@ -280,9 +287,13 @@ before relaxing it.
 
 Setup: `Release` requests `contents: read` and `id-token: write` for its
 `GITHUB_TOKEN`; the repository or the organization must allow workflows to
-request `id-token: write`. Its job runs in the `main-writer` environment and
-pushes with the writer app's token (see [Writing to main](#writing-to-main)),
-minted in the step before the push and given to the fetch and the push only.
+request `id-token: write`. `sign` runs third-party code (pip, setup-python,
+cosign) and so has no environment and no write credential. Only `push` runs
+in the `main-writer` environment and pushes with the writer app's token (see
+[Writing to main](#writing-to-main)), minted in the step before the push and
+given to the fetch and the push only. `push` runs nothing but git, shell and
+three pinned actions (checkout, download-artifact, the token action): no
+Python, no pip, no cosign and no code from this repository.
 A push made with an app token triggers other workflows, so CI runs on
 `Release` commits too.
 
@@ -367,7 +378,7 @@ in the `main-writer` environment. `push` restores no cache, and it accepts only
 the artifact whose digests `publish` computed.
 
 It does **not** cover the other two jobs that run in `main-writer` and push
-with the same app: `Release`'s `sign` (see [Signing](#signing)), and
+with the same app: `Release`'s `push` (see [Signing](#signing)), and
 `publish-package.yml`'s `push`, which that workflow guards on its own:
 - Tooling code in `emit` and `check` runs on the runner as the runner user.
   It can act with that job's Actions runtime token, and a dispatch on `main`
@@ -448,7 +459,7 @@ from a `yurt-rust` checkout; do not `curl | bash` the script alone.
 
 ## Writing to main
 
-Three jobs push to `main`: `Publish Package`'s `push`, `Release`'s `sign` and
+Three jobs push to `main`: `Publish Package`'s `push`, `Release`'s `push` and
 `Publish Rustup Dist`'s `push`. All three push as one identity, the GitHub App
 `yurt-packages-writer`, whose key only `main`'s own workflow runs can read.
 That identity is the only one allowed to bypass `main`'s ruleset, so a
@@ -474,8 +485,11 @@ no environment and mints no token.
    - deployment branches: "Selected branches" with `main` only, and no tag
      rules;
    - no required reviewers, so publishing stays automatic;
-   - secrets `WRITER_APP_ID` (the app's ID) and `WRITER_APP_PRIVATE_KEY` (a
-     private key of the app). No repository secret may have either name.
+   - secrets `WRITER_APP_CLIENT_ID` (the app's client ID, which is public)
+     and `WRITER_APP_PRIVATE_KEY` (a private key of the app). No repository
+     secret may have either name. The mint steps pass the client ID as
+     `client-id`; the action's `app-id` input is deprecated, so no workflow
+     reads a `WRITER_APP_ID` secret.
 3. Once the workflows above have pushed with the app (one `Publish Package`
    dry run, one real publish and one `Release`), the ruleset on `main`
    (`POST /repos/YurtOS/yurt-packages/rulesets`), with the app (ID 6328030) as

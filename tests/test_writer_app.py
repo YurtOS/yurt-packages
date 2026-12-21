@@ -37,7 +37,7 @@ TOKEN = "PUSH_TOKEN: ${{ steps.writer.outputs.token }}\n"
 # The first line of each push step's script, and a line before it that hands the token on.
 RUN_HEAD = {
     "publish-package.yml": "          set -euo pipefail\n          start=",
-    "release.yml": "          set -euo pipefail\n          start=",
+    "release.yml": "          start=\"$(cat \"$RUNNER_TEMP/release-start\")\"\n          # The token goes",
     "publish-rustup-dist.yml": "          \"$GITHUB_WORKSPACE/trusted/tools/publish_rustup_dist.sh\" push\n",
 }
 LEAK = '          echo "T=$PUSH_TOKEN" >> "$GITHUB_ENV"\n'

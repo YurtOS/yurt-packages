@@ -207,7 +207,7 @@ class ReleasePushTest(unittest.TestCase):
 
     def test_a_main_that_moved_elsewhere_is_rebased_onto(self) -> None:
         self.commit()
-        self.main_before = self.move_main({"README.md": "readme 3\n", "packages/other.json": "{}\n"})
+        self.main_before = self.move_main({"README.md": "readme 3\n", "docs/notes.md": "notes\n"})
         result = self.run_push_job()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.pushed()
