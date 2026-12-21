@@ -497,7 +497,8 @@ def provenance_problem(root: Path, archive: Archive, mainline: set[str]) -> str 
     ).split()
     where = f"{archive.path}: not a Publish Package archive"
     if len(commits) != 1:
-        return f"{where}: {len(commits)} commits touch it, only the publish may (publish a new build)"
+        hint = " (publish a new build)" if len(commits) > 1 else ""
+        return f"{where}: {len(commits)} commits touch it, only the publish may{hint}"
     commit = commits[0].decode()
     meta = git(root, *no_config, "show", "-s", "--format=%P%x00%cn <%ce>%x00%B", commit)
     if meta is None:
