@@ -51,8 +51,12 @@ SECRETS = {
     "emit": {"YURT_RUST_READ_TOKEN"},
     "publish": {"GITHUB_TOKEN"},
     "check": {"YURT_RUST_READ_TOKEN"},
-    "push": {"RUSTUP_DIST_PUBLISH_TOKEN"},
+    # The writer app's id and key, read by the step that mints the push token (main-writer environment).
+    "push": {"WRITER_APP_ID", "WRITER_APP_PRIVATE_KEY"},
 }
+WRITER_TOKEN = "${{ steps.writer.outputs.token }}"
+MINT = "actions/create-github-app-token"
+RETIRED = ("PACKAGE_PUBLISH_TOKEN", "RUSTUP_DIST_PUBLISH_TOKEN", "rustup-publish")
 PLAN_OUTPUTS = {"release_tag", "version", "revision", "date", "producer_host", "tooling_sha", "tag"}
 EMIT_OUTPUTS = {"dist_artifact_id", "components_artifact_id"}
 # Which downloads each job makes: emit output -> artifact.
@@ -198,8 +202,9 @@ def secret_violations(text: str) -> list[str]:
     ]
     if len(holders) != 1:
         bad.append("secrets.GITHUB_TOKEN is not the publish script step's GH_TOKEN")
-    if "PACKAGE_PUBLISH_TOKEN" in text:
-        bad.append("PACKAGE_PUBLISH_TOKEN is referenced")
+    for retired in RETIRED:
+        if retired in text:
+            bad.append(f"{retired} is referenced")
     return bad
 
 
@@ -265,7 +270,8 @@ class WorkflowStructureTest(unittest.TestCase):
         outside = {key: value for key, value in self.wf.items() if key != "jobs"}
         self.assertEqual(secrets_in(outside), set())
         text = WORKFLOW.read_text(encoding="utf-8")
-        self.assertNotIn("PACKAGE_PUBLISH_TOKEN", text)
+        for retired in RETIRED:
+            self.assertNotIn(retired, text)
         self.assertEqual(secret_violations(text), [])
 
     def test_secrets_are_step_scoped_never_job_env(self) -> None:
@@ -273,26 +279,48 @@ class WorkflowStructureTest(unittest.TestCase):
             with self.subTest(job=name):
                 self.assertEqual(secrets_in(self.job(name).get("env") or {}), set())
 
-    def test_push_token_reaches_only_the_push_script_step(self) -> None:
-        holders = [
-            (name, step) for name, step in self.all_steps() if "RUSTUP_DIST_PUBLISH_TOKEN" in secrets_in(step)
-        ]
+    def test_writer_key_reaches_only_the_mint_step(self) -> None:
+        holders = [(name, step) for name, step in self.all_steps() if secrets_in(step) & SECRETS["push"]]
         self.assertEqual(len(holders), 1)
         name, step = holders[0]
         self.assertEqual(name, "push")
-        self.assertEqual(step.get("env", {}).get("PUSH_TOKEN"), "${{ secrets.RUSTUP_DIST_PUBLISH_TOKEN }}")
-        self.assertEqual(secrets_in({k: v for k, v in step.items() if k != "env"}), set())
+        self.assertEqual(uses_name(step), MINT)
+        self.assertEqual(step.get("id"), "writer")
+        self.assertEqual(
+            step.get("with"),
+            {
+                "app-id": "${{ secrets.WRITER_APP_ID }}",
+                "private-key": "${{ secrets.WRITER_APP_PRIVATE_KEY }}",
+                "repositories": "yurt-packages",
+                "permission-contents": "write",
+            },
+        )
+        self.assertEqual(set(step), {"name", "id", "uses", "with"})
+
+    def test_push_token_reaches_only_the_push_script_step(self) -> None:
+        text = strip_comments(WORKFLOW.read_text(encoding="utf-8"))
+        self.assertEqual(text.count("steps.writer"), 1)
+        self.assertNotRegex(text, r"(?i)(toJSON|join)\(\s*steps|steps\s*\[")
+        holders = [(name, step) for name, step in self.all_steps() if "steps.writer" in json.dumps(step)]
+        self.assertEqual(len(holders), 1)
+        name, step = holders[0]
+        self.assertEqual(name, "push")
+        self.assertIs(step, self.steps("push")[-1])
+        self.assertEqual(uses_name(self.steps("push")[-2]), MINT)
+        self.assertEqual(step.get("env", {}).get("PUSH_TOKEN"), WRITER_TOKEN)
+        self.assertEqual(secrets_in(step), set())
         self.assertEqual(step["run"].split(), [SCRIPT, "push"])
 
-    def test_push_alone_uses_the_rustup_publish_environment(self) -> None:
+    def test_push_alone_uses_the_main_writer_environment(self) -> None:
         for name in JOBS:
             with self.subTest(job=name):
                 environment = self.job(name).get("environment")
                 if isinstance(environment, dict):
                     environment = environment.get("name")
-                self.assertEqual(environment, "rustup-publish" if name == "push" else None)
+                self.assertEqual(environment, "main-writer" if name == "push" else None)
                 if name != "push":
-                    self.assertNotIn("rustup-publish", json.dumps(self.job(name)))
+                    self.assertNotIn("main-writer", json.dumps(self.job(name)))
+                    self.assertNotIn(MINT, json.dumps(self.job(name)))
 
     def test_every_action_is_pinned_by_sha_with_the_tag_in_a_comment(self) -> None:
         steps = list(self.all_steps())
@@ -596,7 +624,7 @@ class WorkflowStructureTest(unittest.TestCase):
 
 
 EMIT_ENV = "          WORK_DIR: ${{ runner.temp }}/rustup-work\n"
-PUSH_ENV = "          PUSH_TOKEN: ${{ secrets.RUSTUP_DIST_PUBLISH_TOKEN }}\n"
+PUSH_ENV = "          PUSH_TOKEN: ${{ steps.writer.outputs.token }}\n"
 EMIT_RUN = '        run: |\n          "$GITHUB_WORKSPACE/trusted/tools/publish_rustup_dist.sh" emit\n'
 PLAN_CHECKOUT = "          path: trusted\n          persist-credentials: false\n"
 # No pinned SHA or version comment in any anchor, so a Dependabot bump cannot break the mutation
@@ -613,10 +641,10 @@ def add(anchor: str, lines: str) -> tuple[str, str]:
 SECRET_MUTATIONS = {
     "toJSON(secrets) in emit": [add(EMIT_ENV, "          ALL: ${{ toJSON(secrets) }}\n")],
     "secrets['X'] in emit": [add(EMIT_ENV, "          ALL: ${{ secrets['YURT_RUST_READ_TOKEN'] }}\n")],
-    'secrets["X"] in emit': [add(EMIT_ENV, "          ALL: '${{ secrets[\"RUSTUP_DIST_PUBLISH_TOKEN\"] }}'\n")],
+    'secrets["X"] in emit': [add(EMIT_ENV, "          ALL: '${{ secrets[\"WRITER_APP_PRIVATE_KEY\"] }}'\n")],
     "join(secrets) in emit": [add(EMIT_ENV, "          ALL: ${{ join(secrets, ',') }}\n")],
     "secrets.* in emit": [add(EMIT_ENV, "          ALL: ${{ toJSON(secrets.*) }}\n")],
-    "mixed-case Secrets.X in emit": [add(EMIT_ENV, "          ALL: ${{ Secrets.RUSTUP_DIST_PUBLISH_TOKEN }}\n")],
+    "mixed-case Secrets.X in emit": [add(EMIT_ENV, "          ALL: ${{ Secrets.WRITER_APP_PRIVATE_KEY }}\n")],
     "multi-line expression in emit": [
         add(EMIT_ENV, "          ALL: >-\n            ${{ toJSON(\n            secrets) }}\n")
     ],

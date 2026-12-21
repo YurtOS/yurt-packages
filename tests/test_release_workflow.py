@@ -66,14 +66,54 @@ class ReleaseWorkflowTest(unittest.TestCase):
             self.assertIn(clause, condition)
         checkout = self.steps[0]
         self.assertTrue(checkout["uses"].startswith("actions/checkout@"))
-        self.assertEqual(checkout["with"], {"ref": "main", "fetch-depth": 0})
+        self.assertEqual(checkout["with"], {"ref": "main", "fetch-depth": 0, "persist-credentials": False})
 
     def test_minimum_permissions(self) -> None:
         self.assertEqual(self.wf["permissions"], {})
-        self.assertEqual(self.job["permissions"], {"contents": "write", "id-token": "write"})
+        # The job token cannot write: the push uses the writer app's token.
+        self.assertEqual(self.job["permissions"], {"contents": "read", "id-token": "write"})
 
-    def test_no_secrets(self) -> None:
-        self.assertNotIn("secrets.", RELEASE.read_text())
+    def test_the_writer_key_is_read_only_by_the_mint_step(self) -> None:
+        # main-writer (deployment branches: main only) holds the key; the job runs on main only.
+        self.assertEqual(self.job["environment"], "main-writer")
+        text = RELEASE.read_text()
+        secrets = re.findall(r"(?i)secrets\b\s*(?:\.\s*([A-Za-z0-9_]+))?", text)
+        self.assertEqual(sorted(secrets), ["WRITER_APP_ID", "WRITER_APP_PRIVATE_KEY"])
+        holders = [step for step in self.steps if "secrets" in yaml.safe_dump(step).lower()]
+        self.assertEqual(len(holders), 1)
+        mint = holders[0]
+        self.assertIs(mint, self.steps[-2])
+        self.assertTrue(mint["uses"].startswith("actions/create-github-app-token@"))
+        self.assertEqual(mint["id"], "writer")
+        self.assertNotIn("if", mint)
+        self.assertEqual(
+            mint["with"],
+            {
+                "app-id": "${{ secrets.WRITER_APP_ID }}",
+                "private-key": "${{ secrets.WRITER_APP_PRIVATE_KEY }}",
+                "repositories": "yurt-packages",
+                "permission-contents": "write",
+            },
+        )
+        for retired in ["PACKAGE_PUBLISH_TOKEN", "RUSTUP_DIST_PUBLISH_TOKEN", "GITHUB_TOKEN", "github.token"]:
+            self.assertNotIn(retired, text)
+
+    def test_the_token_reaches_only_the_fetch_and_push(self) -> None:
+        text = RELEASE.read_text()
+        self.assertEqual(text.count("steps.writer"), 1)
+        push = self.steps[-1]
+        self.assertEqual(push["name"], "Commit and push")
+        self.assertEqual(push["env"], {"PUSH_TOKEN": "${{ steps.writer.outputs.token }}"})
+        run = push["run"]
+        self.assertNotIn("set -x", run)
+        self.assertIn('echo "::add-mask::$auth"', run)
+        header = '"http.https://github.com/.extraheader=AUTHORIZATION: basic $auth"'
+        # Given per command, never written into .git/config.
+        self.assertNotIn("git config --local", run)
+        self.assertNotIn("extraheader\" \"", run)
+        self.assertEqual(run.count("$auth"), 3)  # masked, the fetch, the push
+        self.assertIn(f"git -c {header} fetch origin main", run)
+        self.assertIn(f"git -c {header} push origin HEAD:main", run)
 
     def test_actions_are_pinned_by_sha(self) -> None:
         uses = [step["uses"] for step in self.steps if "uses" in step]
@@ -94,11 +134,11 @@ class ReleaseWorkflowTest(unittest.TestCase):
         order = [
             'echo "START=$(git rev-parse HEAD)"',
             "git commit",
-            "git fetch origin main",
+            "fetch origin main",
             'git diff --name-only "$START" origin/main -- index.json \'*.bundle\' packages artifacts',
             "exit 1",
             "git rebase origin/main",
-            "git push origin HEAD:main",
+            "push origin HEAD:main",
         ]
         tail = text[text.index("git commit") - 1 :]
         self.assertIn(order[0], text)
@@ -114,7 +154,7 @@ class ReleaseWorkflowTest(unittest.TestCase):
             "cosign sign-blob --yes --bundle index.json.bundle index.json",
             "repo_signing.py check --strict --cosign cosign",
             "repo_signing.py prune-legacy",
-            "git push origin HEAD:main",
+            "push origin HEAD:main",
         ]
         positions = [text.index(item) for item in order]
         self.assertEqual(positions, sorted(positions))
@@ -289,7 +329,7 @@ class PublishPackagePortsTest(unittest.TestCase):
             if step.get("uses", "").startswith("actions/checkout@"):
                 self.assertIs(step.get("with", {}).get("persist-credentials"), False, step.get("name"))
         push = self.step("Push to main")
-        self.assertEqual(push["env"]["PUSH_TOKEN"], "${{ secrets.PACKAGE_PUBLISH_TOKEN }}")
+        self.assertEqual(push["env"]["PUSH_TOKEN"], "${{ steps.writer.outputs.token }}")
         # The header is built with no trace on, masked, and given to the fetch and push only.
         run = push["run"]
         self.assertNotIn("set -x", run)

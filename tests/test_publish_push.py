@@ -549,11 +549,16 @@ class PublishPushStaticTest(unittest.TestCase):
             step("Verify the commit", "push")["env"],
             {"RELEASES": "${{ needs.build.outputs.releases }}", "SHA256S": "${{ needs.build.outputs.sha256s }}"},
         )
-        self.assertEqual(step("Push to main", "push")["env"], {"PUSH_TOKEN": "${{ secrets.PACKAGE_PUBLISH_TOKEN }}"})
+        self.assertEqual(step("Push to main", "push")["env"], {"PUSH_TOKEN": "${{ steps.writer.outputs.token }}"})
+        # The token's source: the writer app's key, in the mint step only, and only for a real push.
+        mint = step("Mint the push token", "push")
+        self.assertEqual(mint["if"], "${{ !inputs.dry_run }}")
+        self.assertEqual(mint["with"]["private-key"], "${{ secrets.WRITER_APP_PRIVATE_KEY }}")
 
     def test_a_dry_run_stops_before_the_push(self) -> None:
         # The push job still verifies the commit on a dry run; only the push is skipped.
         self.assertEqual(step("Push to main", "push")["if"], "${{ !inputs.dry_run }}")
+        self.assertEqual(step("Mint the push token", "push")["if"], "${{ !inputs.dry_run }}")
         self.assertNotIn("if", step("Verify the commit", "push"))
 
 

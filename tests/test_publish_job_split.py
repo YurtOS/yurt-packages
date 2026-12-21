@@ -4,7 +4,8 @@
 hands over only the archive. `publish` runs on a fresh runner, runs no port or build code, checks
 the archive as data, commits only that package's files, and hands over only a bundle of that
 commit. `push`, on another fresh runner, runs nothing but git: it verifies the commit and holds
-the push token in its last step only. This file pins those properties, and runs the publish job's archive check against
+the push token in its last step only, minted by the step right before it from the writer app's
+key in the main-writer environment. This file pins those properties, and runs the publish job's archive check against
 local fixtures.
 """
 
@@ -58,18 +59,47 @@ class JobSplitTest(unittest.TestCase):
 
     def test_the_push_token_is_in_the_last_push_step_only(self) -> None:
         text = PUBLISH.read_text()
-        self.assertEqual(text.count("secrets.PACKAGE_PUBLISH_TOKEN"), 1)
+        self.assertNotIn("PACKAGE_PUBLISH_TOKEN", text)
+        # The writer key: read once, by the mint step, the push job's next-to-last step.
+        self.assertEqual(text.count("secrets.WRITER_APP_ID"), 1)
+        self.assertEqual(text.count("secrets.WRITER_APP_PRIVATE_KEY"), 1)
+        mint = self.push["steps"][-2]
+        self.assertEqual(mint["name"], "Mint the push token")
+        self.assertEqual(mint["id"], "writer")
+        self.assertEqual(mint["if"], "${{ !inputs.dry_run }}")
+        self.assertTrue(mint["uses"].startswith("actions/create-github-app-token@"))
+        self.assertEqual(
+            mint["with"],
+            {
+                "app-id": "${{ secrets.WRITER_APP_ID }}",
+                "private-key": "${{ secrets.WRITER_APP_PRIVATE_KEY }}",
+                "repositories": "yurt-packages",
+                "permission-contents": "write",
+            },
+        )
+        # The token it mints: read once, by the last step.
+        self.assertEqual(text.count("steps.writer"), 1)
         last = self.push["steps"][-1]
         self.assertEqual(last["name"], "Push to main")
-        self.assertEqual(last["env"], {"PUSH_TOKEN": "${{ secrets.PACKAGE_PUBLISH_TOKEN }}"})
-        self.assertNotIn("PACKAGE_PUBLISH_TOKEN", yaml.safe_dump(self.build))
-        self.assertNotIn("PACKAGE_PUBLISH_TOKEN", yaml.safe_dump(self.publish))
+        self.assertEqual(last["if"], mint["if"])
+        self.assertEqual(last["env"], {"PUSH_TOKEN": "${{ steps.writer.outputs.token }}"})
+        for job in (self.build, self.publish):
+            self.assertNotIn("WRITER_APP", yaml.safe_dump(job))
+            self.assertNotIn("steps.writer", yaml.safe_dump(job))
+
+    def test_only_the_push_job_has_an_environment(self) -> None:
+        # main-writer allows main only; a dry run (any branch) gets no environment, a real
+        # publish (main only, checked by the push job's first step) gets main-writer.
+        self.assertEqual(self.push["environment"], "${{ !inputs.dry_run && 'main-writer' || '' }}")
+        self.assertNotIn("environment", self.build)
+        self.assertNotIn("environment", self.publish)
+        self.assertNotIn("main-writer", yaml.safe_dump(self.build) + yaml.safe_dump(self.publish))
 
     def test_the_push_job_runs_nothing_but_git(self) -> None:
         # No cargo, no toolchain, no code from any checkout: the job that holds the token runs
         # only the workflow's own shell and git on a credential-less checkout of this run's commit.
         uses = sorted({step["uses"].split("@")[0] for step in self.push["steps"] if "uses" in step})
-        self.assertEqual(uses, ["actions/checkout", "actions/download-artifact"])
+        self.assertEqual(uses, ["actions/checkout", "actions/create-github-app-token", "actions/download-artifact"])
         dumped = yaml.safe_dump(self.push)
         for foreign in ["cargo", "python", "yurt-pkg", "yurt-ports", "rust-toolchain", "setup-", "GITHUB_PATH", "GITHUB_ENV"]:
             self.assertNotIn(foreign, dumped, foreign)

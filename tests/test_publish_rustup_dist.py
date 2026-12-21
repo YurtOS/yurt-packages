@@ -484,7 +484,7 @@ class PushPhaseTests(Harness):
         self.assertTrue((self.probe() / PUBLISHED).exists())
 
     def test_push_never_runs_hooks_of_the_site_checkout(self):
-        """The push carries the PAT in its environment: no hook of the checkout may run around it."""
+        """The push carries the push token in its environment: no hook of the checkout may run around it."""
         marker = self.root / "hooked"
         site = self.fresh_site()
         for name in ("pre-push", "pre-commit", "commit-msg", "post-commit", "post-checkout", "reference-transaction"):
