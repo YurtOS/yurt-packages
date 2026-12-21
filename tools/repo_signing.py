@@ -483,17 +483,28 @@ def provenance_problem(root: Path, archive: Archive, mainline: set[str]) -> str 
     on main's first-parent line, whose packages/<name>.json holds the release
     record as it is now. So an archive a pull request adds or changes, one
     brought in by a merge, or one relabelled since it was published is never
-    signed.
+    signed. Only the archive's identity (version, build, sha256, size) must
+    match its publish: other fields of the record (depends, yanked) may change
+    by a reviewed pull request, and the signed index covers them by hash.
+    A path any other commit ever touched (a reverted publish, say) stays
+    refused: publish a new build instead.
     """
-    commits = (git(root, "log", "--full-history", "--format=%H", "HEAD", "--", archive.path) or b"").split()
+    # Literal pathspec, and no user log config (log.follow, showSignature)
+    # that would change what git prints.
+    no_config = ("-c", "log.follow=false", "-c", "log.showSignature=false")
+    commits = (
+        git(root, *no_config, "log", "--full-history", "--format=%H", "HEAD", "--", f":(literal){archive.path}") or b""
+    ).split()
     where = f"{archive.path}: not a Publish Package archive"
     if len(commits) != 1:
-        return f"{where}: {len(commits)} commits touch it, only the publish may"
+        return f"{where}: {len(commits)} commits touch it, only the publish may (publish a new build)"
     commit = commits[0].decode()
-    meta = git(root, "show", "-s", "--format=%P%x00%cn <%ce>%x00%B", commit)
+    meta = git(root, *no_config, "show", "-s", "--format=%P%x00%cn <%ce>%x00%B", commit)
     if meta is None:
         return f"{where}: cannot read commit {commit[:12]}"
     parents, committer, message = meta.decode("utf-8", "surrogateescape").split("\0", 2)
+    # Defence in depth: a merge that brings the archive in touches it too,
+    # so the count above already refuses a commit off the first-parent line.
     if commit not in mainline:
         return f"{where}: commit {commit[:12]} is not on main's first-parent line"
     if len(parents.split()) != 1:
