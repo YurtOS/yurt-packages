@@ -200,7 +200,7 @@ class ReleaseWorkflowTest(unittest.TestCase):
         # workflow. pip must check every file against a listed sha256 and never
         # build from source; and the bundles CI job installs the same file, so
         # every pull request proves it still installs on the runner.
-        expected = "python3 -m pip install --require-hashes --only-binary :all: -r tools/release-requirements.txt"
+        expected = "python3 -m pip install --require-hashes --only-binary ':all:' -r tools/release-requirements.txt"
         bundles = load(WORKFLOWS / "ci.yml")["jobs"]["bundles"]["steps"]
         for job, steps in (("sign", self.steps), ("bundles", bundles)):
             installs = [step["run"].strip() for step in steps if "pip install" in step.get("run", "")]
