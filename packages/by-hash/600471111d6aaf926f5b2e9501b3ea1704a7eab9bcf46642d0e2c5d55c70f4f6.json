@@ -1,0 +1,31 @@
+{
+  "name": "reference-lapack",
+  "versions": [
+    {
+      "version": "3.12.0",
+      "build": "yurt_0",
+      "url": "artifacts/reference-lapack/3.12.0/reference-lapack-3.12.0-yurt_0.yurtpkg",
+      "sha256": "b0bb78bfaaab0dd6193d30e20932f0aaa2aaa05cbbe370d12b63bf036d3cb340",
+      "size": 3544075,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false
+    },
+    {
+      "version": "3.12.0",
+      "build": "yurt_1",
+      "url": "artifacts/reference-lapack/3.12.0/reference-lapack-3.12.0-yurt_1.yurtpkg",
+      "sha256": "d651c3246367276185639203908a3f8513c51a3905da056f56f36b45714e4862",
+      "size": 3546586,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false
+    }
+  ]
+}
