@@ -66,6 +66,7 @@ PLACEHOLDER = b"local test fixture bundle\n"
 # proven against yurt-pkg's verifier.
 TLOG_KIND = ("hashedrekord", "0.0.1")
 INDEX = "index.json"
+COPIES = "packages/by-hash"
 VALID_NAME = re.compile(r"[a-z0-9][a-z0-9._+-]*")
 EXPIRY = dt.timedelta(days=7)
 # Fulcio certificate extensions: the OIDC issuer (v2 is a DER UTF8String, v1
@@ -148,6 +149,20 @@ def published_archives(root: Path) -> list[Archive]:
     return archives
 
 
+def metadata_url(sha256: str) -> str:
+    """Where the index points for a package's metadata: a copy named by its
+    hash. A publish or a yank changes packages/<name>.json, never a copy, so
+    an index stays usable until clients have the next one."""
+    return f"{COPIES}/{sha256}.json"
+
+
+def unresolved(root: Path, index: dict) -> list[str]:
+    """The packages whose index entry does not point at its copy (`check` has
+    checked that every copy holds the bytes it is named for)."""
+    entries = index["packages"].items()
+    return [name for name, e in entries if e["url"] != metadata_url(e["sha256"]) or not (root / e["url"]).is_file()]
+
+
 def regenerate_index(root: Path, now: dt.datetime, legacy: dict[str, str] | None = None, cosign: str | None = None) -> dict:
     """Rebuild index.json; refuses unless the tree checks clean and the
     current index.json is the signed one (or, before any index was signed,
@@ -171,11 +186,11 @@ def regenerate_index(root: Path, now: dt.datetime, legacy: dict[str, str] | None
     packages = {}
     for package_path in sorted((root / "packages").glob("*.json")):
         data = package_path.read_bytes()
-        packages[package_path.stem] = {
-            "sha256": hashlib.sha256(data).hexdigest(),
-            "size": len(data),
-            "url": f"packages/{package_path.stem}.json",
-        }
+        sha256 = hashlib.sha256(data).hexdigest()
+        url = metadata_url(sha256)
+        (root / COPIES).mkdir(exist_ok=True)
+        (root / url).write_bytes(data)
+        packages[package_path.stem] = {"sha256": sha256, "size": len(data), "url": url}
     index = {
         "schema": 1,
         "index_version": floor + 1,
@@ -387,6 +402,7 @@ class Anchor:
     index: bytes  # the signed index.json with that version
     releases: dict[tuple[str, str, str], set[tuple[str, str, int]]]  # key -> signed (url, sha256, size)
     urls: dict[str, tuple[str, str, str]]  # signed archive url -> key
+    copies: set[str]  # every metadata copy a signed index named
 
 
 def find_anchor(root: Path, cosign: "str | Cosign | None" = None) -> Anchor | None:
@@ -426,10 +442,12 @@ def find_anchor(root: Path, cosign: "str | Cosign | None" = None) -> Anchor | No
         except (ValueError, KeyError, TypeError):
             continue
         if anchor is None:
-            anchor = Anchor(version, index, {}, {})
+            anchor = Anchor(version, index, {}, {}, set())
         elif version > anchor.index_version:
             anchor.index_version, anchor.index = version, index
         for name, entry in pinned.items():
+            if str(entry.get("url")).startswith(f"{COPIES}/"):
+                anchor.copies.add(entry["url"])
             blob_id = blobs.get(f"packages/{name}.json")
             data = blob(blob_id) if blob_id else None
             if data is None or hashlib.sha256(data).hexdigest() != entry.get("sha256") or len(data) != entry.get("size"):
@@ -594,6 +612,17 @@ def check(root: Path, legacy: dict[str, str], cosign: "str | Cosign | None" = No
                     f"{INDEX}: index_version {version} rolls back the signed index_version {anchor.index_version}"
                 )
 
+    # metadata copies: named by their own hash, and kept, as committed files,
+    # once a signed index named them
+    if (root / COPIES).is_symlink():
+        problems.append(f"{COPIES}: is a symlink")
+    for copy in sorted((root / COPIES).glob("*")):
+        rel = copy.relative_to(root).as_posix()
+        if copy.is_symlink() or not copy.is_file() or rel != metadata_url(hashlib.sha256(copy.read_bytes()).hexdigest()):
+            problems.append(f"{rel}: not a metadata file named by its sha256")
+    for url in sorted(anchor.copies - tree_blobs(root, "HEAD", (f"{COPIES}/",)).keys() if anchor else ()):
+        problems.append(f"{url}: deleted, but a signed index names it; restore it")
+
     # archives
     signed_urls = anchor.urls if anchor else {}
     mainline: set[str] | None = None  # main's first-parent commits, read once if needed
@@ -698,6 +727,10 @@ def main(argv: list[str] | None = None) -> int:
                 return 1
             if args.strict and (result.legacy or result.pending):
                 print(f"error: {result.legacy} legacy and {result.pending} pending bundles are unsigned", file=sys.stderr)
+                return 1
+            missing = unresolved(root, json.loads((root / INDEX).read_bytes())) if args.strict else []
+            if missing:
+                print(f"error: {INDEX} names no metadata copy for {', '.join(missing)}", file=sys.stderr)
                 return 1
             if result.valid + result.legacy + result.pending == 0:
                 print("error: no bundle checked", file=sys.stderr)

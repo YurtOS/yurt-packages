@@ -9,6 +9,7 @@ Generated files must match the `yurt-pkg` client contract:
 index.json
 index.json.bundle
 packages/<name>.json
+packages/by-hash/<sha256>.json
 artifacts/<name>/<version>/<name>-<version>-<build>.yurtpkg
 artifacts/<name>/<version>/<name>-<version>-<build>.yurtpkg.bundle
 ```
@@ -17,6 +18,11 @@ Ports live in [`YurtOS/yurt-ports`](https://github.com/YurtOS/yurt-ports).
 That repository owns build recipes, patches, and port scripts. CI for this
 repository builds those ports, publishes package artifacts, regenerates
 `packages/*.json` and `index.json`, and signs `index.json`.
+
+`packages/<name>.json` is a package's current metadata: a publish or a yank
+changes it. The signed index points at a copy of it, named by its sha256, that
+never changes. So an index stays usable while a newer publish waits for
+`Release`.
 
 Publishing is owned by the manual `Publish Package` GitHub Actions workflow in
 this repository. It runs three jobs, each on a fresh runner:
@@ -226,7 +232,9 @@ Each run:
    signed index may that bundle be the placeholder. The new index gets
    `index_version` above the anchor's, `generated_at` now, and `expires_at` 7
    days later. Clients accept an index until 30 days past `expires_at`, and
-   never one whose `index_version` is not higher than the one they cached;
+   never one whose `index_version` is not higher than the one they cached. It
+   also writes each package's copy under `packages/by-hash/`, and the index
+   names the copies;
 3. signs the planned archives and `index.json`;
 4. runs `tools/repo_signing.py check --strict --cosign cosign`, which runs
    `cosign verify-blob` with the pinned identity on every bundle. Only a
@@ -246,7 +254,8 @@ Each run:
    commit on the commit `sign` started from (which must be in `main`'s
    history) that changes only `index.json`, `index.json.bundle`,
    `tools/legacy_placeholder_bundles.txt` and `artifacts/*.yurtpkg.bundle`
-   (regular files; bundles added or changed, never deleted). It then fetches
+   (regular files; bundles added or changed, never deleted), and adds only
+   copies of `packages/<name>.json` under `packages/by-hash/`. It then fetches
    `main`: if another writer has changed the index, a bundle, `packages/`,
    `artifacts/` or the legacy list since `sign`'s checkout, it fails (the next
    run signs the new state). Otherwise it rebases and pushes with the writer
@@ -278,9 +287,15 @@ unsigned archives allowed are:
   existed, and each is pinned to its sha256. Once a signed index exists, the
   list must be empty. Never add an entry.
 
-Until `Release` re-signs, `pkg update` can fail for a package whose
-`packages/<name>.json` a publish just changed: its hash no longer matches the
-signed index, and clients fail closed.
+The check also requires every copy that a signed index named to stay unchanged: a
+client may still hold that index. Never delete one, not even when its package
+leaves the repository (delete `packages/<name>.json` for that).
+
+A publish or a yank reaches clients only with the next `Release`. Nothing
+starts one after a pull request, so dispatch `Release` once a yank has merged.
+For a few minutes after a `Release`, caches can serve the new index with the
+old signature, or the reverse; `pkg update` then fails, and a later retry works
+([yurt-pkg#117](https://github.com/YurtOS/yurt-pkg/issues/117)).
 
 The checker requires the Rekor v1 log entry (`hashedrekord` 0.0.1) that cosign
 v3.0.6 writes on public-good today. If Sigstore moves signing to Rekor v2,

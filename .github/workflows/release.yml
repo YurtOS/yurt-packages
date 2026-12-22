@@ -131,10 +131,10 @@ jobs:
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A -- index.json index.json.bundle tools/legacy_placeholder_bundles.txt 'artifacts/*.yurtpkg.bundle'
+          git add -A -- index.json index.json.bundle tools/legacy_placeholder_bundles.txt 'artifacts/*.yurtpkg.bundle' packages/by-hash
           # Only the index, bundles and the legacy list may change. A deleted
           # bundle shows as "D " and is unexpected, as is any unstaged change.
-          unexpected="$(git status --porcelain | grep -v -E '^M  index\.json(\.bundle)?$|^[AM]  artifacts/.*\.yurtpkg\.bundle$|^M  tools/legacy_placeholder_bundles\.txt$' || true)"
+          unexpected="$(git status --porcelain | grep -v -E '^M  index\.json(\.bundle)?$|^[AM]  artifacts/.*\.yurtpkg\.bundle$|^M  tools/legacy_placeholder_bundles\.txt$|^A  packages/by-hash/[0-9a-f]{64}\.json$' || true)"
           if [ -n "$unexpected" ]; then
             echo "unexpected changes:" >&2
             echo "$unexpected" >&2
@@ -224,6 +224,16 @@ jobs:
             case "$status $path" in
               "M index.json" | "M index.json.bundle" | "M tools/legacy_placeholder_bundles.txt") ;;
               "A artifacts/"*".yurtpkg.bundle" | "M artifacts/"*".yurtpkg.bundle") ;;
+              "A packages/by-hash/"*)
+                # A copy of a package's metadata as main has it, named by its hash.
+                blob="$(git rev-parse "$commit:$path")"
+                sha256="$(git cat-file blob "$blob" | sha256sum | cut -d' ' -f1)"
+                if [ "$path" != "packages/by-hash/$sha256.json" ] ||
+                  ! grep -qE "^100644 blob $blob"$'\t''packages/[a-z0-9][a-z0-9._+-]*\.json$' <<<"$(git ls-tree "$start" packages/)"; then
+                  echo "::error::${path} is not a copy of a packages/<name>.json named by its hash"
+                  exit 1
+                fi
+                ;;
               *)
                 echo "::error::the commit may change only index.json, its bundle, the legacy list and archive bundles; it changes: $status $path"
                 exit 1
