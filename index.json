@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "index_version": 141,
-  "generated_at": "2026-12-22T06:51:20Z",
-  "expires_at": "2026-12-29T06:51:20Z",
+  "index_version": 142,
+  "generated_at": "2026-12-22T07:05:48Z",
+  "expires_at": "2026-12-29T07:05:48Z",
   "packages": {
     "btop": {
       "sha256": "e7a594cff396aba43b327d153658223cef82ce43e6a9e67de62aa5cd29702cb6",
@@ -120,8 +120,8 @@
       "url": "packages/openssl.json"
     },
     "perl": {
-      "sha256": "d843f057f1850eb05febe78486d1ce3054366a452773268e2fda2e63c2cc0684",
-      "size": 1003,
+      "sha256": "007524026b5a8c729391cf1673e4668244f3aca2a317e35a4c12ebddb64155e8",
+      "size": 1484,
       "url": "packages/perl.json"
     },
     "pip": {
