@@ -42,13 +42,14 @@ class ReleasePushTest(unittest.TestCase):
         self.assertIsNotNone(REAL_GIT)
         self.tmp = Path(tempfile.mkdtemp(prefix="release-push-"))
         self.addCleanup(shutil.rmtree, self.tmp)
-        empty = self.tmp / "gitconfig"
-        empty.write_text("")
+        config = self.tmp / "gitconfig"
+        # Auto-maintenance detaches (git 2.47+) and can still write to .git/objects during the rmtree.
+        config.write_text("[maintenance]\n\tauto = false\n")
         self.env = {
             "PATH": os.environ["PATH"],
             "HOME": str(self.tmp),
             "GIT_CONFIG_NOSYSTEM": "1",
-            "GIT_CONFIG_GLOBAL": str(empty),
+            "GIT_CONFIG_GLOBAL": str(config),
             "GIT_AUTHOR_NAME": "t",
             "GIT_AUTHOR_EMAIL": "t@example.invalid",
             "GIT_COMMITTER_NAME": "t",
