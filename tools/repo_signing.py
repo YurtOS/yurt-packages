@@ -183,12 +183,14 @@ def regenerate_index(root: Path, now: dt.datetime, legacy: dict[str, str] | None
     floor = max(previous["index_version"], result.anchor.index_version if result.anchor else 0)
     if now <= parse_time(previous["generated_at"]):
         raise SigningError(f"--now {format_time(now)} is not after generated_at {previous['generated_at']}")
+    if (root / COPIES).is_symlink():
+        raise SigningError(f"{COPIES} is a symlink")
+    (root / COPIES).mkdir(exist_ok=True)
     packages = {}
     for package_path in sorted((root / "packages").glob("*.json")):
         data = package_path.read_bytes()
         sha256 = hashlib.sha256(data).hexdigest()
         url = metadata_url(sha256)
-        (root / COPIES).mkdir(exist_ok=True)
         (root / url).write_bytes(data)
         packages[package_path.stem] = {"sha256": sha256, "size": len(data), "url": url}
     index = {
@@ -387,6 +389,13 @@ def verify(bundle: bytes, payload: bytes, cosign: Cosign | None) -> str | None:
 def git(root: Path, *args: str) -> bytes | None:
     result = subprocess.run(["git", "-C", str(root), *args], capture_output=True)
     return result.stdout if result.returncode == 0 else None
+
+
+def read_git(root: Path, *args: str) -> bytes:
+    data = git(root, *args)
+    if data is None:
+        raise SigningError(f"git {args[0]} failed")
+    return data
 
 
 @dataclass
@@ -616,12 +625,13 @@ def check(root: Path, legacy: dict[str, str], cosign: "str | Cosign | None" = No
     # regular files, as Release's push job demands. A copy is named by its own
     # hash, and is kept once a signed index named it.
     committed = set()
-    for entry in (git(root, "ls-tree", "-r", "-z", "HEAD", "packages/") or b"").split(b"\0")[:-1]:
+    born = git(root, "rev-parse", "--verify", "HEAD") is not None  # there is a commit
+    for entry in read_git(root, "ls-tree", "-r", "-z", "HEAD", "packages/").split(b"\0")[:-1] if born else ():
         mode, _, blob_id, path = entry.decode("utf-8", "surrogateescape").replace("\t", " ", 1).split(" ", 3)
         committed.add(path)
         if mode != "100644":
             problems.append(f"{path}: not a regular file (mode {mode})")
-        elif path.startswith(f"{COPIES}/") and path != metadata_url(hashlib.sha256(git(root, "cat-file", "blob", blob_id) or b"").hexdigest()):
+        elif path.startswith(f"{COPIES}/") and path != metadata_url(hashlib.sha256(read_git(root, "cat-file", "blob", blob_id)).hexdigest()):
             problems.append(f"{path}: not a metadata file named by its sha256")
     for url in sorted(anchor.copies - committed if anchor else ()):
         problems.append(f"{url}: deleted, but a signed index names it; restore it")

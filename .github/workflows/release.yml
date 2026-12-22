@@ -200,9 +200,7 @@ jobs:
           path: ${{ runner.temp }}/handover
 
       # The commit must be one commit on the sign job's start, a commit of
-      # main, that changes index.json, index.json.bundle and the legacy list,
-      # adds or changes archive bundles and adds metadata copies (all regular
-      # files), and nothing else: the paths the sign job may commit.
+      # main, that changes only what the sign job may commit.
       - name: Verify the commit
         run: |
           set -euo pipefail
