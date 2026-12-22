@@ -79,6 +79,17 @@ anything is built, the workflow's "Publish only a new version" step
   rebuild of that version needs both inputs; moving it to `yurt_N` avoids that.
 - A new `version`, or a package not published yet, goes ahead.
 
+**One package format.** `pkg` reads one format version. The publish job has
+yurt-pkg validate each new archive, then refuses to commit (`publish_policy.py
+readable`) unless every unyanked release has the newest published `pkg`'s format.
+So a format change is refused whichever goes first, `pkg` or the packages, and no
+input overrides that: it needs a pull request that says how the index moves over.
+One way leaves the check alone: let running publishes finish, yank every release,
+publish `pkg` in the new format, then republish the rest. Start no other publish
+until the new `pkg` is published. From the first `Release` after the yank, a
+package cannot be installed until it is republished, and an installed `pkg` can
+read none of the new releases, its own upgrade included.
+
 **Tokens.** `build` reads the private repositories with `PACKAGE_READ_TOKEN`,
 a repository secret: a fine-grained token with Contents: read on yurt-ports,
 yurt-pkg, yurtos-kernel, yurt-toolchain and yurt-rust (the guest SDK
