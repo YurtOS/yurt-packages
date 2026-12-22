@@ -416,29 +416,27 @@ def find_anchor(root: Path, cosign: "str | Cosign | None" = None) -> Anchor | No
         raise SigningError("not a git checkout: the signed history is needed")
     if git(root, "rev-parse", "--is-shallow-repository") != b"false\n":
         raise SigningError("shallow clone: the signed history is needed (fetch-depth: 0)")
+    if git(root, "rev-parse", "--verify", "HEAD") is None:
+        raise SigningError("HEAD names no commit: the signed history is needed")
     cosign = open_cosign(cosign)  # the health check, once per command
-    log = git(root, "log", "--full-history", "--format=%H", "HEAD", "--", INDEX, f"{INDEX}.bundle")
-    if log is None:
-        return None  # no commit yet
+    # Not `git log`: a user's log.showSignature would add text to its output.
+    commits = read_git(root, "rev-list", "--full-history", "HEAD", "--", INDEX, f"{INDEX}.bundle")
     anchor = None
     verified: dict[tuple[str, str], bool] = {}  # (index blob, bundle blob) -> valid
-    blob_cache: dict[str, bytes | None] = {}
-    def blob(blob_id: str) -> bytes | None:
+    blob_cache: dict[str, bytes] = {}
+    def blob(blob_id: str) -> bytes:
         if blob_id not in blob_cache:
-            blob_cache[blob_id] = git(root, "cat-file", "blob", blob_id)
+            blob_cache[blob_id] = read_git(root, "cat-file", "blob", blob_id)
         return blob_cache[blob_id]
 
-    for commit in log.decode().split():
+    for commit in commits.decode().split():
         blobs = tree_blobs(root, commit)
         if INDEX not in blobs or f"{INDEX}.bundle" not in blobs:
             continue
         pair = (blobs[INDEX], blobs[f"{INDEX}.bundle"])
         index = blob(pair[0])
-        if index is None:
-            continue
         if pair not in verified:
-            bundle = blob(pair[1])
-            verified[pair] = bundle is not None and verify(bundle, index, cosign) is None
+            verified[pair] = verify(blob(pair[1]), index, cosign) is None
         if not verified[pair]:
             continue
         try:
@@ -475,7 +473,7 @@ def find_anchor(root: Path, cosign: "str | Cosign | None" = None) -> Anchor | No
 def tree_blobs(root: Path, commit: str, paths: tuple[str, ...] = (INDEX, f"{INDEX}.bundle", "packages/")) -> dict[str, str]:
     """path -> blob id at `commit` for index.json, its bundle and packages/*,
     from one NUL-separated ls-tree (no path quoting)."""
-    listing = git(root, "ls-tree", "-z", commit, "--", *paths) or b""
+    listing = read_git(root, "ls-tree", "-z", commit, "--", *paths)
     blobs = {}
     for entry in listing.split(b"\0"):
         meta, _, path = entry.partition(b"\t")
@@ -622,8 +620,7 @@ def check(root: Path, legacy: dict[str, str], cosign: "str | Cosign | None" = No
     # regular files, as Release's push job demands. A copy is named by its own
     # hash, and is kept once a signed index named it.
     committed = set()
-    born = git(root, "rev-parse", "--verify", "HEAD") is not None  # there is a commit
-    for entry in read_git(root, "ls-tree", "-r", "-z", "HEAD", "packages/").split(b"\0")[:-1] if born else ():
+    for entry in read_git(root, "ls-tree", "-r", "-z", "HEAD", "packages/").split(b"\0")[:-1]:
         mode, _, blob_id, path = entry.decode("utf-8", "surrogateescape").replace("\t", " ", 1).split(" ", 3)
         committed.add(path)
         if mode != "100644":

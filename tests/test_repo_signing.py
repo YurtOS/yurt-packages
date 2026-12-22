@@ -785,6 +785,41 @@ class RepoTest(unittest.TestCase):
             with self.subTest(lost), self.assertRaisesRegex(rs.SigningError, f"git {failed} failed"):
                 self.problems({})
 
+    def test_a_signed_commit_that_git_cannot_read_is_an_error(self) -> None:
+        for rel in [self.A, self.B, self.C, "index.json"]:  # an index of the old form: HEAD keeps no copy of its metadata
+            self.sign(rel)
+        rs.prune_legacy(self.root, self.legacy_path)
+        self.commit("release of the old form")
+        signed = rs.git(self.root, "rev-parse", "HEAD").decode().strip()
+        self.publish("yurt_2", b"busybox 2")
+        self.release("2026-10-27T00:00:00Z")
+        check = lambda: self.problems({})
+        plan = lambda: rs.plan(self.root, {}, self.cosign)
+        regenerate = lambda: rs.regenerate_index(self.root, rs.parse_time("2026-10-28T00:00:00Z"), {}, self.cosign)
+        lost = {"": "rev-list", "^{tree}": "rev-list", ":packages": "ls-tree"}
+        lost |= dict.fromkeys([":packages/busybox.json", ":index.json", ":index.json.bundle"], "cat-file")
+        for name, failed in lost.items():
+            blob = rs.git(self.root, "rev-parse", f"{signed}{name}").decode().strip()
+            path = self.root / ".git" / "objects" / blob[:2] / blob[2:]
+            path.rename(self.root / "lost")
+            for run in (check, plan, regenerate) if name == ":index.json.bundle" else (check,):
+                with self.subTest(name), self.assertRaisesRegex(rs.SigningError, f"git {failed} failed"):
+                    run()
+            (self.root / "lost").rename(path)
+        self.assertEqual(check(), [])
+        git(self.root, "update-ref", "-d", "HEAD")
+        self.assertRaisesRegex(rs.SigningError, "HEAD names no commit", check)
+
+    def test_signatures_that_git_log_shows_are_not_read_as_commits(self) -> None:
+        gpg = self.root / ".git" / "gpg"  # signs anything; git log shows its stderr
+        gpg.write_text("#!/bin/sh\ncat >/dev/null\nprintf '\\n[GNUPG:] SIG_CREATED \\n' >&2\necho '-----BEGIN PGP SIGNATURE-----'\n")
+        gpg.chmod(0o755)
+        for setting in [f"gpg.program={gpg}", "gpg.format=openpgp", "commit.gpgSign=true", "log.showSignature=true"]:
+            git(self.root, "config", *setting.split("="))
+        self.release()
+        self.assertIn(b"SIG_CREATED", rs.git(self.root, "log", "--format=%H"))
+        self.assertEqual(self.problems({}), [])
+
     def test_the_committed_metadata_is_checked_not_the_checkout(self) -> None:
         crlf = rs.metadata_url(hashlib.sha256(b"{}\r\n").hexdigest())
         (self.root / rs.COPIES).mkdir()
