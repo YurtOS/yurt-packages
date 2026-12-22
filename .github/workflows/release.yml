@@ -132,8 +132,8 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A -- index.json index.json.bundle tools/legacy_placeholder_bundles.txt 'artifacts/*.yurtpkg.bundle' packages/by-hash
-          # Only the index, bundles and the legacy list may change. A deleted
-          # bundle shows as "D " and is unexpected, as is any unstaged change.
+          # Only the index, bundles, the legacy list and new metadata copies. A
+          # deleted bundle shows as "D " and is unexpected, as is any unstaged change.
           unexpected="$(git status --porcelain | grep -v -E '^M  index\.json(\.bundle)?$|^[AM]  artifacts/.*\.yurtpkg\.bundle$|^M  tools/legacy_placeholder_bundles\.txt$|^A  packages/by-hash/[0-9a-f]{64}\.json$' || true)"
           if [ -n "$unexpected" ]; then
             echo "unexpected changes:" >&2
@@ -160,7 +160,7 @@ jobs:
   # mint the push token) on a credential-less checkout of main: no Python, no
   # pip, no cosign, no code from this repository. It trusts only what it
   # verifies in the hand-over bundle: one commit on the sign job's start that
-  # changes only the index, the bundles and the legacy list.
+  # changes only the index, the bundles, the legacy list and metadata copies.
   push:
     needs: sign
     runs-on: ubuntu-latest
@@ -200,9 +200,9 @@ jobs:
           path: ${{ runner.temp }}/handover
 
       # The commit must be one commit on the sign job's start, a commit of
-      # main, that changes index.json, index.json.bundle and the legacy list
-      # and adds or changes archive bundles (regular files), and nothing else:
-      # the paths the sign job may commit.
+      # main, that changes index.json, index.json.bundle and the legacy list,
+      # adds or changes archive bundles and adds metadata copies (all regular
+      # files), and nothing else: the paths the sign job may commit.
       - name: Verify the commit
         run: |
           set -euo pipefail
@@ -235,7 +235,7 @@ jobs:
                 fi
                 ;;
               *)
-                echo "::error::the commit may change only index.json, its bundle, the legacy list and archive bundles; it changes: $status $path"
+                echo "::error::the commit may change only index.json, its bundle, the legacy list, archive bundles and metadata copies; it changes: $status $path"
                 exit 1
                 ;;
             esac

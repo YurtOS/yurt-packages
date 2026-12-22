@@ -288,8 +288,10 @@ unsigned archives allowed are:
   list must be empty. Never add an entry.
 
 The check also requires every copy that a signed index named to stay unchanged: a
-client may still hold that index. Never delete one, not even when its package
-leaves the repository (delete `packages/<name>.json` for that).
+client may still hold that index. Never delete one, not even to remove a package:
+for that, delete `packages/<name>.json` and the package's archives and bundles.
+Until the next `Release` the old index still offers it, and its archive then
+gives a 404.
 
 A publish or a yank reaches clients only with the next `Release`. Nothing
 starts one after a pull request, so dispatch `Release` once a yank has merged.

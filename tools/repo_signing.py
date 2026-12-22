@@ -157,8 +157,8 @@ def metadata_url(sha256: str) -> str:
 
 
 def unresolved(root: Path, index: dict) -> list[str]:
-    """The packages whose index entry does not point at its copy (`check` has
-    checked that every copy holds the bytes it is named for)."""
+    """The packages whose index entry does not point at its copy (`check` holds
+    every committed copy to the bytes it is named for)."""
     entries = index["packages"].items()
     return [name for name, e in entries if e["url"] != metadata_url(e["sha256"]) or not (root / e["url"]).is_file()]
 
@@ -612,15 +612,18 @@ def check(root: Path, legacy: dict[str, str], cosign: "str | Cosign | None" = No
                     f"{INDEX}: index_version {version} rolls back the signed index_version {anchor.index_version}"
                 )
 
-    # metadata copies: named by their own hash, and kept, as committed files,
-    # once a signed index named them
-    if (root / COPIES).is_symlink():
-        problems.append(f"{COPIES}: is a symlink")
-    for copy in sorted((root / COPIES).glob("*")):
-        rel = copy.relative_to(root).as_posix()
-        if copy.is_symlink() or not copy.is_file() or rel != metadata_url(hashlib.sha256(copy.read_bytes()).hexdigest()):
-            problems.append(f"{rel}: not a metadata file named by its sha256")
-    for url in sorted(anchor.copies - tree_blobs(root, "HEAD", (f"{COPIES}/",)).keys() if anchor else ()):
+    # packages/ as committed (.gitattributes can make the checkout differ): only
+    # regular files, as Release's push job demands. A copy is named by its own
+    # hash, and is kept once a signed index named it.
+    committed = set()
+    for entry in (git(root, "ls-tree", "-r", "-z", "HEAD", "packages/") or b"").split(b"\0")[:-1]:
+        mode, _, blob_id, path = entry.decode("utf-8", "surrogateescape").replace("\t", " ", 1).split(" ", 3)
+        committed.add(path)
+        if mode != "100644":
+            problems.append(f"{path}: not a regular file (mode {mode})")
+        elif path.startswith(f"{COPIES}/") and path != metadata_url(hashlib.sha256(git(root, "cat-file", "blob", blob_id) or b"").hexdigest()):
+            problems.append(f"{path}: not a metadata file named by its sha256")
+    for url in sorted(anchor.copies - committed if anchor else ()):
         problems.append(f"{url}: deleted, but a signed index names it; restore it")
 
     # archives
