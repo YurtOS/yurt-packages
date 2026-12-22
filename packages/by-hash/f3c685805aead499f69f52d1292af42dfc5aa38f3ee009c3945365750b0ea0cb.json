@@ -1,0 +1,31 @@
+{
+  "name": "file",
+  "versions": [
+    {
+      "version": "5.48.0",
+      "build": "yurt_0",
+      "url": "artifacts/file/5.48.0/file-5.48.0-yurt_0.yurtpkg",
+      "sha256": "15b6128c5a522fa9332ffae60effac38861e50212023994ba465bc54748eadc3",
+      "size": 684146,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false
+    },
+    {
+      "version": "5.48.0",
+      "build": "yurt_1",
+      "url": "artifacts/file/5.48.0/file-5.48.0-yurt_1.yurtpkg",
+      "sha256": "5a7d6a9c73aa019e350484a50857c49e935d4c5df99746005ce9f20744460c9b",
+      "size": 683383,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false
+    }
+  ]
+}

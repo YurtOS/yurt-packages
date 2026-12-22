@@ -1,0 +1,31 @@
+{
+  "name": "jq",
+  "versions": [
+    {
+      "version": "1.8.2",
+      "build": "1",
+      "url": "artifacts/jq/1.8.2/jq-1.8.2-1.yurtpkg",
+      "sha256": "df2c38adbbffeb6604a909a4b152abb6c5cf67088493bdba96b3ae0ecdc9f897",
+      "size": 482476,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false
+    },
+    {
+      "version": "1.8.2",
+      "build": "yurt_1",
+      "url": "artifacts/jq/1.8.2/jq-1.8.2-yurt_1.yurtpkg",
+      "sha256": "98ca092d4d429c37462caafd1804cf31a09dc34cc6ae3d10a4d617d72bf243b2",
+      "size": 482437,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "name": "btop",
+  "versions": [
+    {
+      "version": "1.4.8",
+      "build": "yurt_0",
+      "url": "artifacts/btop/1.4.8/btop-1.4.8-yurt_0.yurtpkg",
+      "sha256": "91b955038c3c0534de38a51b8ad8b2fb400d86862a007a61063121717cc52a86",
+      "size": 993824,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false
+    },
+    {
+      "version": "1.4.8",
+      "build": "yurt_1",
+      "url": "artifacts/btop/1.4.8/btop-1.4.8-yurt_1.yurtpkg",
+      "sha256": "36f5c7672831872be9fa2bb4afe21dde1e4619c2c98d8e660582ee787633b7da",
+      "size": 1078946,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false
+    },
+    {
+      "version": "1.4.8",
+      "build": "yurt_2",
+      "url": "artifacts/btop/1.4.8/btop-1.4.8-yurt_2.yurtpkg",
+      "sha256": "e687f86645c101917c111af573c6d8f7bae8a710ff462ef444f1a1ff04193a80",
+      "size": 1071641,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false
+    }
+  ]
+}

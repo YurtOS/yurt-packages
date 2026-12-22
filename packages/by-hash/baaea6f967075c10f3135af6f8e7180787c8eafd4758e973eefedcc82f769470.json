@@ -1,0 +1,44 @@
+{
+  "name": "gettext",
+  "versions": [
+    {
+      "version": "1.0.0",
+      "build": "yurt_0",
+      "url": "artifacts/gettext/1.0.0/gettext-1.0.0-yurt_0.yurtpkg",
+      "sha256": "274453a940c34e0c0843bf57d68c8c5dffa195c1457df8bb07806b839f0042fc",
+      "size": 7280678,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false
+    },
+    {
+      "version": "1.0.0",
+      "build": "yurt_1",
+      "url": "artifacts/gettext/1.0.0/gettext-1.0.0-yurt_1.yurtpkg",
+      "sha256": "84d86b95acf9fd2c64864e325ddf9baa5fa473712743665b1d5d88799cf027b8",
+      "size": 7159270,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false
+    },
+    {
+      "version": "1.0.0",
+      "build": "yurt_2",
+      "url": "artifacts/gettext/1.0.0/gettext-1.0.0-yurt_2.yurtpkg",
+      "sha256": "a602df04d49e85725a78b701bdd4520070d696ff4e7d38fe2b9775a243fb5ae6",
+      "size": 7202074,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false
+    }
+  ]
+}

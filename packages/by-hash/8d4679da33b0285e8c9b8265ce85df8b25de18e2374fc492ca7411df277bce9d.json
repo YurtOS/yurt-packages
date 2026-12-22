@@ -1,0 +1,57 @@
+{
+  "name": "mkpdf",
+  "versions": [
+    {
+      "version": "0.1.0",
+      "build": "yurt_0",
+      "url": "artifacts/mkpdf/0.1.0/mkpdf-0.1.0-yurt_0.yurtpkg",
+      "sha256": "bcb9b948b4604d78db868f9d1e803fd3e363444783a39b3caa27bcb5f9a13ed2",
+      "size": 2765,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false
+    },
+    {
+      "version": "0.2.0",
+      "build": "yurt_0",
+      "url": "artifacts/mkpdf/0.2.0/mkpdf-0.2.0-yurt_0.yurtpkg",
+      "sha256": "232fd0d740a3985643df7923e66e7b55ce9f9731829c3bbf6ebaa2db3717d002",
+      "size": 4728,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false
+    },
+    {
+      "version": "0.3.0",
+      "build": "yurt_0",
+      "url": "artifacts/mkpdf/0.3.0/mkpdf-0.3.0-yurt_0.yurtpkg",
+      "sha256": "1d364a56dc8740054b32f2f59cbabe0f80838d45a2cb7dcb42bb13dd549d42c5",
+      "size": 67241,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false
+    },
+    {
+      "version": "0.3.0",
+      "build": "yurt_1",
+      "url": "artifacts/mkpdf/0.3.0/mkpdf-0.3.0-yurt_1.yurtpkg",
+      "sha256": "7061825d9d109927309f50833f3ddf83679d08163d8a20dbef8bfe691a532ca3",
+      "size": 67457,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false
+    }
+  ]
+}
