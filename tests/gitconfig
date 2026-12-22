@@ -1,0 +1,6 @@
+# The global git config of the tests that build repositories in a temporary directory.
+# Git's detached maintenance would still write while a test's cleanup deletes the directory.
+[maintenance]
+	auto = false
+[receive]
+	autogc = false

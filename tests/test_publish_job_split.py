@@ -449,7 +449,7 @@ class BuildPackageStepTest(unittest.TestCase):
         )
         for name in ("build.sh", "package.sh"):
             (scripts / name).chmod(0o755)
-        env = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+        env = {**os.environ, "GIT_CONFIG_GLOBAL": str(ROOT / "tests" / "gitconfig"), "GIT_CONFIG_NOSYSTEM": "1"}
         identity = ["-c", "user.name=t", "-c", "user.email=t@example.com"]
         subprocess.run(["git", "init", "-q", "yurt-ports"], cwd=work, env=env, check=True)
         subprocess.run(["git", *identity, "commit", "-q", "--allow-empty", "-m", "x"], cwd=work / "yurt-ports", env=env, check=True)

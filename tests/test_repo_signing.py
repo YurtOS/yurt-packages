@@ -215,7 +215,7 @@ def write_package(root: Path, name: str, versions: list[tuple[str, str, bytes]])
 
 def git(root: Path, *args: str) -> str:
     return subprocess.run(
-        ["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@example.com", *args],
+        ["git", "-C", str(root), "-c", "maintenance.auto=false", "-c", "user.name=t", "-c", "user.email=t@example.com", *args],
         check=True,
         capture_output=True,
         text=True,
@@ -232,7 +232,7 @@ def commit_as(root: Path, committer: tuple[str, str], message: str) -> None:
     env = dict(os.environ, GIT_COMMITTER_NAME=committer[0], GIT_COMMITTER_EMAIL=committer[1])
     subprocess.run(["git", "-C", str(root), "add", "-A"], check=True, capture_output=True)
     subprocess.run(
-        ["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", message],
+        ["git", "-C", str(root), "-c", "maintenance.auto=false", "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", message],
         check=True,
         capture_output=True,
         env=env,
