@@ -748,21 +748,17 @@ class RepoTest(unittest.TestCase):
     def assert_index_resolves(self) -> None:
         for name, entry in json.loads((self.root / "index.json").read_bytes())["packages"].items():
             self.assertEqual(hashlib.sha256((self.root / entry["url"]).read_bytes()).hexdigest(), entry["sha256"], name)
+            self.assertEqual(entry["url"], rs.metadata_url(entry["sha256"]))
 
-    def test_the_signed_index_resolves_until_the_next_release(self) -> None:
+    def test_the_signed_index_resolves_and_its_copies_stay(self) -> None:
         self.release()
         self.assert_index_resolves()
+        old = json.loads((self.root / "index.json").read_bytes())["packages"]["busybox"]["url"]
         self.publish("yurt_2", b"busybox 2")
         self.assert_index_resolves()
         self.assertEqual(self.problems({}), [])
         self.release("2026-10-27T00:00:00Z")
         self.assert_index_resolves()
-
-    def test_a_superseded_copy_may_not_be_deleted_or_changed(self) -> None:
-        self.release()
-        old = json.loads((self.root / "index.json").read_bytes())["packages"]["busybox"]["url"]
-        self.publish("yurt_2", b"busybox 2")
-        self.release("2026-10-27T00:00:00Z")
         good = (self.root / old).read_bytes()
         (self.root / old).unlink()
         self.commit("delete a superseded copy")
@@ -775,13 +771,19 @@ class RepoTest(unittest.TestCase):
         self.assertEqual(self.problems({}), [])
 
     def test_a_symlink_in_place_of_the_copies_is_refused(self) -> None:
-        self.release()
-        (self.root / rs.COPIES).rename(self.root / "elsewhere")
+        (self.root / "elsewhere").mkdir()
         (self.root / rs.COPIES).symlink_to("../elsewhere")
-        self.commit("move the copies")
-        problems = self.problems({})
-        self.assertIn(f"{rs.COPIES}: not a regular file (mode 120000)", problems)
-        self.assertEqual(sum("deleted, but a signed index names it" in p for p in problems), 2)
+        with self.assertRaisesRegex(rs.SigningError, "packages/by-hash is a symlink"):
+            rs.regenerate_index(self.root, rs.parse_time("2026-10-26T00:00:00Z"), self.legacy(), self.cosign)
+
+    def test_metadata_that_git_cannot_read_is_an_error(self) -> None:
+        self.release()
+        copy = json.loads((self.root / "index.json").read_bytes())["packages"]["zsh"]["url"]
+        for lost, failed in [(copy, "cat-file"), ("packages", "ls-tree")]:
+            blob = rs.git(self.root, "rev-parse", f"HEAD:{lost}").decode().strip()
+            (self.root / ".git" / "objects" / blob[:2] / blob[2:]).unlink()
+            with self.subTest(lost), self.assertRaisesRegex(rs.SigningError, f"git {failed} failed"):
+                self.problems({})
 
     def test_the_committed_metadata_is_checked_not_the_checkout(self) -> None:
         crlf = rs.metadata_url(hashlib.sha256(b"{}\r\n").hexdigest())
@@ -809,8 +811,6 @@ class RepoTest(unittest.TestCase):
         self.assertEqual(rs.plan(self.root, {}, self.cosign), [new])
         self.release()
         self.assert_index_resolves()
-        urls = [entry["url"] for entry in json.loads((self.root / "index.json").read_bytes())["packages"].values()]
-        self.assertTrue(all(url.startswith(rs.COPIES) for url in urls), urls)
 
     def test_a_copy_with_a_wrong_name_is_refused_and_can_be_removed(self) -> None:
         self.release()
