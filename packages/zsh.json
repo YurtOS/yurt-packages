@@ -17,7 +17,7 @@
           "req": "^6.5"
         }
       ],
-      "yanked": false
+      "yanked": true
     },
     {
       "version": "5.9.0",
@@ -35,7 +35,7 @@
           "req": "^6.5"
         }
       ],
-      "yanked": false
+      "yanked": true
     },
     {
       "version": "5.9.0",
