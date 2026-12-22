@@ -1,0 +1,44 @@
+{
+  "name": "flang",
+  "versions": [
+    {
+      "version": "23.1.3",
+      "build": "yurt_1",
+      "url": "artifacts/flang/23.1.3/flang-23.1.3-yurt_1.yurtpkg",
+      "sha256": "8304af2d3c70c34c4336c650e7fe31d334327d3220ecea1cdb6a202172d8a375",
+      "size": 51482276,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false
+    },
+    {
+      "version": "23.1.3",
+      "build": "yurt_2",
+      "url": "artifacts/flang/23.1.3/flang-23.1.3-yurt_2.yurtpkg",
+      "sha256": "383edf441f64dbb55ac442e9393f5df33b32bcf980ada7c521f2288b6ed636a5",
+      "size": 54708937,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false
+    },
+    {
+      "version": "23.1.3",
+      "build": "yurt_3",
+      "url": "artifacts/flang/23.1.3/flang-23.1.3-yurt_3.yurtpkg",
+      "sha256": "0f320448f2dc97413b66a5777e4955a1fc199bdbdafd518ade4cd9e1366ae2ae",
+      "size": 55764603,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false
+    }
+  ]
+}
