@@ -28,6 +28,8 @@ on:
           - python-set
           - reference-lapack
           - pip
+          - setuptools
+          - datasette
           - node
           - gemini-cli
           - perl
@@ -329,10 +331,11 @@ jobs:
 
       # The cpython chain cross-builds with a host python of the target's
       # minor version (cython, meson), as yurt-ports'
-      # release-playground-image.yml does.
+      # release-playground-image.yml does. datasette stages its pure-Python
+      # closure with the same host Python (pip, compileall).
       - name: Set up the host Python the cpython chain builds with
         id: host-python
-        if: inputs.package == 'python-set'
+        if: contains(fromJSON('["python-set", "datasette"]'), inputs.package)
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.14"
