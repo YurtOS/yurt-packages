@@ -16,6 +16,9 @@ build, `check` compares the port's yurt-pack.toml with the package's packages/<n
   and skips yanked releases; release_key() is that order;
 - a new version, or a package not published yet: allowed.
 
+After the build, `readable` refuses a repository with a release in a format version the published
+pkg does not read (yurt-packages#66).
+
 Standard library only: the workflow runs it with the runner's python3.
 """
 
@@ -24,7 +27,9 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import subprocess
 import sys
+import tarfile
 import tomllib
 from pathlib import Path
 
@@ -146,6 +151,38 @@ def check(repo_root: Path, manifest_path: Path, allow_new_build: bool, allow_dow
     return f"{release}: a new version"
 
 
+def schema_version(archive: Path) -> int:
+    """The format version in info/index.json, which yurt-pack writes first; the rest is not read."""
+    try:
+        with subprocess.Popen(["zstd", "-dcq", archive], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as zstd:
+            with tarfile.open(fileobj=zstd.stdout, mode="r|") as tar:
+                member = tar.next()
+                if member is None or member.name != "info/index.json" or not member.isfile():
+                    raise ValueError("info/index.json is not its first entry")
+                return json.load(tar.extractfile(member))["schema_version"]
+    except (OSError, tarfile.TarError, ValueError, KeyError, TypeError) as error:
+        raise PolicyError(f"reading {archive}: {type(error).__name__}: {error}") from error
+
+
+def readable(repo_root: Path) -> str:
+    """pkg reads one format version, the one its own archive was packed with (both come from one
+    yurt-pkg commit). Every release pkg may pick, so every one not yanked, must have it."""
+    current = {}
+    for path in sorted((repo_root / "packages").glob("*.json")):
+        for entry in json.loads(path.read_text())["versions"]:
+            if not entry.get("yanked"):
+                current[path.stem, entry["version"], entry["build"]] = schema_version(repo_root / entry["url"])
+    if not current:
+        return "no release to read"
+    pkg = max((r for r in current if r[0] == "pkg"), key=lambda r: release_key(*r[1:]), default=None)
+    if pkg is None:
+        raise PolicyError("no pkg release to read the others with")
+    bad = [f"{n} {v}-{b} (format {schema})" for (n, v, b), schema in current.items() if schema != current[pkg]]
+    if bad:
+        raise PolicyError(f"pkg {pkg[1]}-{pkg[2]} reads format {current[pkg]} only, not: {', '.join(bad)}. Republish or yank them.")
+    return f"pkg {pkg[1]}-{pkg[2]} and all {len(current)} releases have format {current[pkg]}"
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
@@ -164,9 +201,14 @@ def main(argv: list[str] | None = None) -> int:
         default="false",
         help="allow a release pkg would rank at or below the newest published one (the workflow input, as text)",
     )
+    readable_parser = sub.add_parser("readable", help="refuse a release in a format the published pkg does not read")
+    readable_parser.add_argument("--repo-root", type=Path, required=True)
     args = parser.parse_args(argv)
     try:
-        message = check(args.repo_root, args.manifest, args.allow_new_build == "true", args.allow_downgrade == "true")
+        if args.command == "readable":
+            message = readable(args.repo_root)
+        else:
+            message = check(args.repo_root, args.manifest, args.allow_new_build == "true", args.allow_downgrade == "true")
     except PolicyError as error:
         print(f"::error::{error}")
         return 1
