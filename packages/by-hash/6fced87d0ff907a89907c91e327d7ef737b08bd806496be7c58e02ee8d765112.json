@@ -1,0 +1,31 @@
+{
+  "name": "datasette",
+  "versions": [
+    {
+      "version": "0.65.5",
+      "build": "yurt_1",
+      "url": "artifacts/datasette/0.65.5/datasette-0.65.5-yurt_1.yurtpkg",
+      "sha256": "82e889d3c5a918948425c1412ce138688f78694207a9e7273854ee49d87555a7",
+      "size": 3488812,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [
+        {
+          "name": "jupyter-kernel",
+          "req": "^0.0.1"
+        },
+        {
+          "name": "python",
+          "req": "^3.14"
+        },
+        {
+          "name": "setuptools",
+          "req": "^84.2"
+        }
+      ],
+      "yanked": false
+    }
+  ]
+}
