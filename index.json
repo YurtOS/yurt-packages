@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "index_version": 144,
-  "generated_at": "2026-12-22T07:30:24Z",
-  "expires_at": "2026-12-29T07:30:24Z",
+  "index_version": 145,
+  "generated_at": "2026-12-22T08:26:34Z",
+  "expires_at": "2026-12-29T08:26:34Z",
   "packages": {
     "btop": {
       "sha256": "e7a594cff396aba43b327d153658223cef82ce43e6a9e67de62aa5cd29702cb6",
@@ -168,6 +168,11 @@
       "sha256": "a8f9445a2731bcb51056a568f494c871f639ff17a6fb25f91896c15df5a30d8b",
       "size": 508,
       "url": "packages/rtk.json"
+    },
+    "setuptools": {
+      "sha256": "ccb3073d84910fecd6af2fe40d14a5cc228d7f3844a0de3d630b364fee69e9c5",
+      "size": 618,
+      "url": "packages/setuptools.json"
     },
     "sqlite": {
       "sha256": "6ae94ca11e253c52a5c54f8dbc8bc8022b0c3e2a2761716cb92117e79e33aa70",
