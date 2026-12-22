@@ -84,8 +84,9 @@ yurt-pkg validate each new archive, then refuses to commit (`publish_policy.py
 readable`) unless every unyanked release has the newest published `pkg`'s format.
 So a format change is refused whichever goes first, `pkg` or the packages, and no
 input overrides that: it needs a pull request that says how the index moves over.
-One way leaves the check alone: yank every release, publish `pkg` in the new
-format, then republish the rest. From the first `Release` after the yank, a
+One way leaves the check alone: let running publishes finish, yank every release,
+publish `pkg` in the new format, then republish the rest. Start no other publish
+until the new `pkg` is published. From the first `Release` after the yank, a
 package cannot be installed until it is republished, and an installed `pkg` can
 read none of the new releases, its own upgrade included.
 

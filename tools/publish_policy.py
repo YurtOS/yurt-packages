@@ -167,20 +167,25 @@ def schema_version(archive: Path) -> int:
 def readable(repo_root: Path) -> str:
     """pkg reads one format version, the one its own archive was packed with (both come from one
     yurt-pkg commit). Every release pkg may pick, so every one not yanked, must have it."""
-    current = {}
-    for path in sorted((repo_root / "packages").glob("*.json")):
+    paths = sorted((repo_root / "packages").glob("*.json"))
+    if not paths:
+        raise PolicyError(f"no package in {repo_root / 'packages'}")
+    current = []
+    for path in paths:
         for entry in json.loads(path.read_text())["versions"]:
             if not entry.get("yanked"):
-                current[path.stem, entry["version"], entry["build"]] = schema_version(repo_root / entry["url"])
+                schema = schema_version(repo_root / entry["url"])
+                current.append((path.stem, entry["version"], entry["build"], schema))
     if not current:
-        return "no release to read"
-    pkg = max((r for r in current if r[0] == "pkg"), key=lambda r: release_key(*r[1:]), default=None)
-    if pkg is None:
+        return "every release is yanked"
+    newest = max((r for r in current if r[0] == "pkg"), key=lambda r: release_key(*r[1:3]), default=None)
+    if newest is None:
         raise PolicyError("no pkg release to read the others with")
-    bad = [f"{n} {v}-{b} (format {schema})" for (n, v, b), schema in current.items() if schema != current[pkg]]
+    pkg, known = f"pkg {newest[1]}-{newest[2]}", newest[3]
+    bad = [f"{name} {version}-{build} (format {schema})" for name, version, build, schema in current if schema != known]
     if bad:
-        raise PolicyError(f"pkg {pkg[1]}-{pkg[2]} reads format {current[pkg]} only, not: {', '.join(bad)}. Republish or yank them.")
-    return f"pkg {pkg[1]}-{pkg[2]} and all {len(current)} releases have format {current[pkg]}"
+        raise PolicyError(f"{pkg} reads format {known} only, not: {', '.join(bad)}. Republish or yank them.")
+    return f"All {len(current)} unyanked releases have format {known}, which {pkg} reads"
 
 
 def main(argv: list[str] | None = None) -> int:
