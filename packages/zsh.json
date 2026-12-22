@@ -90,6 +90,24 @@
         }
       ],
       "yanked": false
+    },
+    {
+      "version": "5.9.0",
+      "build": "yurt_5",
+      "url": "artifacts/zsh/5.9.0/zsh-5.9.0-yurt_5.yurtpkg",
+      "sha256": "f4e5418ece104d1bb30d9902e04bea7a0b30d757dd2b8897968b082a1347f0f3",
+      "size": 792394,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [
+        {
+          "name": "ncurses",
+          "req": "^6.5"
+        }
+      ],
+      "yanked": false
     }
   ]
 }
