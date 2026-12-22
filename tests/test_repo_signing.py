@@ -780,8 +780,20 @@ class RepoTest(unittest.TestCase):
         (self.root / rs.COPIES).symlink_to("../elsewhere")
         self.commit("move the copies")
         problems = self.problems({})
-        self.assertIn(f"{rs.COPIES}: is a symlink", problems)
+        self.assertIn(f"{rs.COPIES}: not a regular file (mode 120000)", problems)
         self.assertEqual(sum("deleted, but a signed index names it" in p for p in problems), 2)
+
+    def test_the_committed_metadata_is_checked_not_the_checkout(self) -> None:
+        crlf = rs.metadata_url(hashlib.sha256(b"{}\r\n").hexdigest())
+        (self.root / rs.COPIES).mkdir()
+        (self.root / crlf).write_bytes(b"{}\r\n")
+        (self.root / ".gitattributes").write_text("*.json text\n")  # commits LF, and leaves the file as it is
+        (self.root / "packages" / "zsh.json").chmod(0o755)
+        self.commit("a re-encoded copy and an executable source")
+        self.assertEqual(
+            self.problems(),
+            [f"{crlf}: not a metadata file named by its sha256", "packages/zsh.json: not a regular file (mode 100755)"],
+        )
 
     def test_the_first_release_after_a_signed_index_of_the_old_form(self) -> None:
         """main when this lands: the signed index names packages/<name>.json, and a publish may come first."""
@@ -934,6 +946,11 @@ class RepoTest(unittest.TestCase):
         copy.rename(self.root / "moved")
         self.assertIn("names no metadata copy for zsh", run("check", "--strict", "--cosign", self.cosign, code=1))
         (self.root / "moved").rename(copy)
+        (self.root / "index.json").write_bytes(index.replace(copy.relative_to(self.root).as_posix().encode(), b"packages/zsh.json"))
+        self.sign("index.json")
+        self.assertIn("names no metadata copy for zsh", run("check", "--strict", "--cosign", self.cosign, code=1))
+        (self.root / "index.json").write_bytes(index)
+        self.sign("index.json")
         run("prune-legacy", "--legacy", legacy)
         self.assertEqual(self.legacy_path.read_text(), "# header\n")
         self.commit("release")

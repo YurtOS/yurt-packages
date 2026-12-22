@@ -265,6 +265,11 @@ class ReleasePushTest(unittest.TestCase):
                 self.main_before = self.head()
                 self.assert_refused(self.run_push_job(), "is not a copy of")
 
+    def test_the_sign_job_commits_no_other_file_beside_the_copies(self) -> None:
+        self.files(self.sign, {"packages/by-hash/notes.json": "notes\n"}, add=False)
+        with self.assertRaisesRegex(AssertionError, "unexpected changes:\nA  packages/by-hash/notes.json"):
+            self.commit()
+
     # -- what a poisoned sign job could hand over --------------------------------------------
 
     def test_an_extra_path_is_refused(self) -> None:
