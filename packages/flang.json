@@ -26,6 +26,19 @@
       },
       "depends": [],
       "yanked": false
+    },
+    {
+      "version": "23.1.3",
+      "build": "yurt_3",
+      "url": "artifacts/flang/23.1.3/flang-23.1.3-yurt_3.yurtpkg",
+      "sha256": "0f320448f2dc97413b66a5777e4955a1fc199bdbdafd518ade4cd9e1366ae2ae",
+      "size": 55764603,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false
     }
   ]
 }
