@@ -1,0 +1,57 @@
+{
+  "name": "yurtos-x86",
+  "versions": [
+    {
+      "version": "0.1.0",
+      "build": "1",
+      "url": "artifacts/yurtos-x86/0.1.0/yurtos-x86-0.1.0-1.yurtpkg",
+      "sha256": "8f8c3bb9dc6044ce7c1c2db32e248344ace510e8d42c8c52a5c4b6750112d95c",
+      "size": 4016990,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false
+    },
+    {
+      "version": "0.1.0",
+      "build": "yurt_1",
+      "url": "artifacts/yurtos-x86/0.1.0/yurtos-x86-0.1.0-yurt_1.yurtpkg",
+      "sha256": "deb246862151df69b0d9d5b133703473e182b538f285b2d44d8161735aeabe0d",
+      "size": 4065061,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false
+    },
+    {
+      "version": "0.1.0",
+      "build": "yurt_2",
+      "url": "artifacts/yurtos-x86/0.1.0/yurtos-x86-0.1.0-yurt_2.yurtpkg",
+      "sha256": "0f8c3ce84cd6aa33849a32618340763459ddb56a630cca3121583271cb72f416",
+      "size": 4071260,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false
+    },
+    {
+      "version": "0.1.0",
+      "build": "yurt_3",
+      "url": "artifacts/yurtos-x86/0.1.0/yurtos-x86-0.1.0-yurt_3.yurtpkg",
+      "sha256": "270b12f3f946327979a47e20e9b5bbe9fd72a2d5821d5713b9af978872845fef",
+      "size": 4088340,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false
+    }
+  ]
+}
