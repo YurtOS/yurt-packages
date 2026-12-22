@@ -369,8 +369,7 @@ class ReadableTest(PolicyCase):
         self.assertIn("reads format 4 only, not: lib 1.0.0-yurt_0 (format 3).", self.readable()[1])
 
     def test_a_repository_without_packages_is_refused(self) -> None:
-        self.assertEqual(self.readable(), (1, f"::error::no package in {self.root}/packages\n"))
-        self.assertEqual(self.readable(self.root / "missing")[0], 1)
+        self.assertEqual(self.readable(self.root / "no"), (1, f"::error::no package in {self.root}/no/packages\n"))
 
     def test_a_second_entry_for_a_release_does_not_hide_the_first(self) -> None:
         for name, schema in [("pkg", 3), ("lib", 2), ("lib", 3)]:
