@@ -1,0 +1,131 @@
+{
+  "name": "numpy",
+  "versions": [
+    {
+      "version": "2.5.0",
+      "build": "yurt_0",
+      "url": "artifacts/numpy/2.5.0/numpy-2.5.0-yurt_0.yurtpkg",
+      "sha256": "c3cc1743278a97636b5f32a10e1b89a45ed9cd1d4d53499f93fcb1cc1641cd14",
+      "size": 4474099,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [
+        {
+          "name": "python",
+          "req": "^3.14"
+        }
+      ],
+      "yanked": false
+    },
+    {
+      "version": "2.5.0",
+      "build": "yurt_1",
+      "url": "artifacts/numpy/2.5.0/numpy-2.5.0-yurt_1.yurtpkg",
+      "sha256": "ec98eb7d492b3a9dfb0053c6910934f841077af562cdb7cfc9fc56a3669c02e4",
+      "size": 4474098,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [
+        {
+          "name": "python",
+          "req": "^3.14"
+        }
+      ],
+      "yanked": false
+    },
+    {
+      "version": "2.5.0",
+      "build": "yurt_2",
+      "url": "artifacts/numpy/2.5.0/numpy-2.5.0-yurt_2.yurtpkg",
+      "sha256": "33e83137e8252ebb04495fe8051c9155f659c0ce36fcc81522e8535d9dc14802",
+      "size": 4474172,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [
+        {
+          "name": "python",
+          "req": "^3.14"
+        }
+      ],
+      "yanked": false
+    },
+    {
+      "version": "2.5.0",
+      "build": "yurt_3",
+      "url": "artifacts/numpy/2.5.0/numpy-2.5.0-yurt_3.yurtpkg",
+      "sha256": "5c898e23baf62c3de84e9d0fd56dc6492ecf896359bb9b9d87d2a4e2d8fc6fc5",
+      "size": 4474172,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [
+        {
+          "name": "python",
+          "req": "^3.14"
+        }
+      ],
+      "yanked": false
+    },
+    {
+      "version": "2.5.0",
+      "build": "yurt_4",
+      "url": "artifacts/numpy/2.5.0/numpy-2.5.0-yurt_4.yurtpkg",
+      "sha256": "36cf24b868e8f509c5f1a672e056973f9dd3413ca3de90a41321699547318be0",
+      "size": 4483891,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [
+        {
+          "name": "python",
+          "req": "^3.14"
+        }
+      ],
+      "yanked": false
+    },
+    {
+      "version": "2.5.0",
+      "build": "yurt_5",
+      "url": "artifacts/numpy/2.5.0/numpy-2.5.0-yurt_5.yurtpkg",
+      "sha256": "81b237f48d4f9c7573dc56d23276fa22ff5ec327970bcbbb7fcc3d7e0c254da9",
+      "size": 4483891,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [
+        {
+          "name": "python",
+          "req": "^3.14"
+        }
+      ],
+      "yanked": false
+    },
+    {
+      "version": "2.5.0",
+      "build": "yurt_6",
+      "url": "artifacts/numpy/2.5.0/numpy-2.5.0-yurt_6.yurtpkg",
+      "sha256": "102e0344eb40147d3c53b5b5096f2aab1f3b658c0792a86afa3d3f7702631c96",
+      "size": 4599078,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [
+        {
+          "name": "python",
+          "req": "^3.14"
+        }
+      ],
+      "yanked": false
+    }
+  ]
+}
