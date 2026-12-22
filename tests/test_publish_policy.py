@@ -303,7 +303,7 @@ class DowngradeTest(PolicyCase):
 class ReadableTest(PolicyCase):
     def release(self, name: str, build: str, schema: int, yanked: bool = False) -> None:
         """Publish name 1.0.0-build. The archive holds only what `readable` reads."""
-        url = f"artifacts/{name}-{build}.yurtpkg"
+        url = f"artifacts/{name}-{build}-{schema}.yurtpkg"
         info = self.root / "info" / "index.json"
         for file in (info, self.root / url):
             file.parent.mkdir(exist_ok=True)
@@ -340,7 +340,7 @@ class ReadableTest(PolicyCase):
         self.release("lib", "1", 2, yanked=True)
         self.release("lib", "yurt_1", 3)
         step = "Every release has the format the published pkg reads"
-        self.assertEqual(self.run_step(step), (0, "pkg 1.0.0-yurt_1 and all 2 releases have format 3\n"))
+        self.assertEqual(self.run_step(step), (0, "All 2 unyanked releases have format 3, which pkg 1.0.0-yurt_1 reads\n"))
         self.release("tool", "yurt_0", 4)
         code, out = self.run_step(step)
         self.assertEqual(code, 1, out)
@@ -361,21 +361,32 @@ class ReadableTest(PolicyCase):
         self.assertEqual((self.root / "calls").read_text().splitlines(), calls)
 
     def test_a_pkg_that_does_not_read_the_others_is_refused(self) -> None:
-        self.assertEqual(self.readable(), (0, "no release to read\n"))
+        self.release("lib", "1", 3, yanked=True)
+        self.assertEqual(self.readable(), (0, "every release is yanked\n"))
         self.release("lib", "yurt_0", 3)
         self.assertIn("no pkg release", self.readable()[1])
         self.release("pkg", "yurt_0", 4)
         self.assertIn("reads format 4 only, not: lib 1.0.0-yurt_0 (format 3).", self.readable()[1])
 
+    def test_a_repository_without_packages_is_refused(self) -> None:
+        self.assertEqual(self.readable(), (1, f"::error::no package in {self.root}/packages\n"))
+        self.assertEqual(self.readable(self.root / "missing")[0], 1)
+
+    def test_a_second_entry_for_a_release_does_not_hide_the_first(self) -> None:
+        for name, schema in [("pkg", 3), ("lib", 2), ("lib", 3)]:
+            self.release(name, "yurt_0", schema)
+        self.assertIn("reads format 3 only, not: lib 1.0.0-yurt_0 (format 2).", self.readable()[1])
+
     def test_an_archive_that_cannot_be_read_is_refused(self) -> None:
         self.release("pkg", "yurt_0", 3)
         with mock.patch.dict(os.environ, {"PATH": str(self.root)}):
             self.assertRegex(self.readable()[1], "^::error::reading .*'zstd'")
-        (self.root / "artifacts" / "pkg-yurt_0.yurtpkg").write_bytes(b"no archive")
+        (self.root / "artifacts" / "pkg-yurt_0-3.yurtpkg").write_bytes(b"no archive")
         self.assertRegex(self.readable()[1], "^::error::reading .*ReadError")
 
     def test_the_committed_repository_is_readable(self) -> None:
-        self.assertEqual(self.readable(ROOT)[0], 0, self.readable(ROOT)[1])
+        code, out = self.readable(ROOT)
+        self.assertEqual(code, 0, out)
 
 
 class PolicyWorkflowTest(unittest.TestCase):
