@@ -342,9 +342,8 @@ class ReadableTest(PolicyCase):
         step = "Every release has the format the published pkg reads"
         self.assertEqual(self.run_step(step), (0, "All 2 unyanked releases have format 3, which pkg 1.0.0-yurt_1 reads\n"))
         self.release("tool", "yurt_0", 4)
-        code, out = self.run_step(step)
-        self.assertEqual(code, 1, out)
-        self.assertIn("::error::pkg 1.0.0-yurt_1 reads format 3 only, not: tool 1.0.0-yurt_0 (format 4).", out)
+        message = "::error::pkg 1.0.0-yurt_1 reads format 3 only, not: tool 1.0.0-yurt_0 (format 4). Republish or yank them.\n"
+        self.assertEqual(self.run_step(step), (1, message))
 
     def test_an_archive_is_inspected_before_it_is_published(self) -> None:
         cargo = self.root / "cargo"  # logs the subcommand and the archive; inspecting bad-1 fails
@@ -353,8 +352,7 @@ class ReadableTest(PolicyCase):
             '[[ "$*" != *inspect-artifact*bad-1.yurtpkg* ]]\n'
         )
         cargo.chmod(0o755)
-        archives = "artifacts/good/1/good-1.yurtpkg artifacts/bad/1/bad-1.yurtpkg"
-        path = f"{self.root}:{os.environ['PATH']}"
+        archives, path = "artifacts/good/1/good-1.yurtpkg artifacts/bad/1/bad-1.yurtpkg", f"{self.root}:{os.environ['PATH']}"
         code, out = self.run_step("Publish package metadata", PATH=path, RUNNER_TEMP="/tmp", ARCHIVES=archives)
         self.assertEqual(code, 1, out)
         calls = ["inspect-artifact good-1.yurtpkg", "publish-local good-1.yurtpkg", "inspect-artifact bad-1.yurtpkg"]
@@ -380,12 +378,14 @@ class ReadableTest(PolicyCase):
         self.release("pkg", "yurt_0", 3)
         with mock.patch.dict(os.environ, {"PATH": str(self.root)}):
             self.assertRegex(self.readable()[1], "^::error::reading .*'zstd'")
-        (self.root / "artifacts" / "pkg-yurt_0-3.yurtpkg").write_bytes(b"no archive")
+        archive = self.root / "artifacts" / "pkg-yurt_0-3.yurtpkg"
+        subprocess.run(f"tar -C {self.root}/info -c index.json | zstd -qfo {archive}", shell=True, check=True)
+        self.assertRegex(self.readable()[1], "^::error::reading .*info/index.json is not its first entry")
+        archive.write_bytes(b"no archive")
         self.assertRegex(self.readable()[1], "^::error::reading .*ReadError")
 
     def test_the_committed_repository_is_readable(self) -> None:
-        code, out = self.readable(ROOT)
-        self.assertEqual(code, 0, out)
+        self.assertRegex(self.readable(ROOT)[1], "^All ")
 
 
 class PolicyWorkflowTest(unittest.TestCase):
