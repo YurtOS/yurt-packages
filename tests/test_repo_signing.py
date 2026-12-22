@@ -18,6 +18,7 @@ import importlib.util
 import json
 import os
 import stat
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -214,7 +215,7 @@ def write_package(root: Path, name: str, versions: list[tuple[str, str, bytes]])
 
 def git(root: Path, *args: str) -> str:
     return subprocess.run(
-        ["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@example.com", *args],
+        ["git", "-C", str(root), "-c", "maintenance.auto=false", "-c", "user.name=t", "-c", "user.email=t@example.com", *args],
         check=True,
         capture_output=True,
         text=True,
@@ -231,7 +232,7 @@ def commit_as(root: Path, committer: tuple[str, str], message: str) -> None:
     env = dict(os.environ, GIT_COMMITTER_NAME=committer[0], GIT_COMMITTER_EMAIL=committer[1])
     subprocess.run(["git", "-C", str(root), "add", "-A"], check=True, capture_output=True)
     subprocess.run(
-        ["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", message],
+        ["git", "-C", str(root), "-c", "maintenance.auto=false", "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", message],
         check=True,
         capture_output=True,
         env=env,
@@ -739,8 +740,96 @@ class RepoTest(unittest.TestCase):
         package = (self.root / "packages" / "zsh.json").read_bytes()
         self.assertEqual(
             index["packages"]["zsh"],
-            {"sha256": hashlib.sha256(package).hexdigest(), "size": len(package), "url": "packages/zsh.json"},
+            {"sha256": hashlib.sha256(package).hexdigest(), "size": len(package), "url": rs.metadata_url(hashlib.sha256(package).hexdigest())},
         )
+
+    # metadata copies: an index stays usable whatever main does next (#67)
+
+    def assert_index_resolves(self) -> None:
+        for name, entry in json.loads((self.root / "index.json").read_bytes())["packages"].items():
+            self.assertEqual(hashlib.sha256((self.root / entry["url"]).read_bytes()).hexdigest(), entry["sha256"], name)
+            self.assertEqual(entry["url"], rs.metadata_url(entry["sha256"]))
+
+    def test_the_signed_index_resolves_and_its_copies_stay(self) -> None:
+        self.release()
+        self.assert_index_resolves()
+        old = json.loads((self.root / "index.json").read_bytes())["packages"]["busybox"]["url"]
+        self.publish("yurt_2", b"busybox 2")
+        self.assert_index_resolves()
+        self.assertEqual(self.problems({}), [])
+        self.release("2026-10-27T00:00:00Z")
+        self.assert_index_resolves()
+        good = (self.root / old).read_bytes()
+        (self.root / old).unlink()
+        self.commit("delete a superseded copy")
+        self.assertEqual(self.problems({}), [f"{old}: deleted, but a signed index names it; restore it"])
+        (self.root / old).write_bytes(b"{}")
+        self.commit("change it")
+        self.assertEqual(self.problems({}), [f"{old}: not a metadata file named by its sha256"])
+        (self.root / old).write_bytes(good)
+        self.commit("restore it")
+        self.assertEqual(self.problems({}), [])
+
+    def test_a_symlink_in_place_of_the_copies_is_refused(self) -> None:
+        (self.root / "elsewhere").mkdir()
+        (self.root / rs.COPIES).symlink_to("../elsewhere")
+        with self.assertRaisesRegex(rs.SigningError, "packages/by-hash is a symlink"):
+            rs.regenerate_index(self.root, rs.parse_time("2026-10-26T00:00:00Z"), self.legacy(), self.cosign)
+
+    def test_metadata_that_git_cannot_read_is_an_error(self) -> None:
+        self.release()
+        copy = json.loads((self.root / "index.json").read_bytes())["packages"]["zsh"]["url"]
+        for lost, failed in [(copy, "cat-file"), ("packages", "ls-tree")]:
+            blob = rs.git(self.root, "rev-parse", f"HEAD:{lost}").decode().strip()
+            (self.root / ".git" / "objects" / blob[:2] / blob[2:]).unlink()
+            with self.subTest(lost), self.assertRaisesRegex(rs.SigningError, f"git {failed} failed"):
+                self.problems({})
+
+    def test_the_committed_metadata_is_checked_not_the_checkout(self) -> None:
+        crlf = rs.metadata_url(hashlib.sha256(b"{}\r\n").hexdigest())
+        (self.root / rs.COPIES).mkdir()
+        (self.root / crlf).write_bytes(b"{}\r\n")
+        (self.root / ".gitattributes").write_text("*.json text\n")  # commits LF, and leaves the file as it is
+        (self.root / "packages" / "zsh.json").chmod(0o755)
+        self.commit("a re-encoded copy and an executable source")
+        self.assertEqual(
+            self.problems(),
+            [f"{crlf}: not a metadata file named by its sha256", "packages/zsh.json: not a regular file (mode 100755)"],
+        )
+
+    def test_the_first_release_after_a_signed_index_of_the_old_form(self) -> None:
+        """main when this lands: the signed index names packages/<name>.json, and a publish may come first."""
+        index = json.loads((self.root / "index.json").read_bytes())  # setUp's, of the old form
+        for rel in [self.A, self.B, self.C, "index.json"]:
+            self.sign(rel)
+        rs.prune_legacy(self.root, self.legacy_path)
+        self.commit("release of the old form")
+        self.assertEqual(index["packages"]["zsh"]["url"], "packages/zsh.json")
+        self.assertEqual(self.problems({}), [])
+        new = self.publish("yurt_2", b"busybox 2")
+        self.assertEqual(self.problems({}), [])
+        self.assertEqual(rs.plan(self.root, {}, self.cosign), [new])
+        self.release()
+        self.assert_index_resolves()
+
+    def test_a_copy_with_a_wrong_name_is_refused_and_can_be_removed(self) -> None:
+        self.release()
+        wrong = self.root / rs.metadata_url("0" * 64)
+        wrong.write_bytes(b"{}")
+        self.commit("a pull request adds a copy")
+        self.assertEqual(self.problems({}), [f"{rs.metadata_url('0' * 64)}: not a metadata file named by its sha256"])
+        wrong.unlink()
+        self.commit("remove it")
+        self.release("2026-10-27T00:00:00Z")
+
+    def test_a_removed_package_leaves_the_index_and_keeps_its_copies(self) -> None:
+        self.release()
+        shutil.rmtree(self.root / "artifacts" / "zsh")
+        (self.root / "packages" / "zsh.json").unlink()
+        self.commit("remove zsh")
+        self.assert_index_resolves()
+        self.release("2026-10-27T00:00:00Z")
+        self.assertEqual(list(json.loads((self.root / "index.json").read_bytes())["packages"]), ["busybox"])
 
     def test_regenerate_refuses_time_that_does_not_advance(self) -> None:
         for now in ["2026-09-22T06:12:06Z", "2026-09-01T00:00:00Z"]:
@@ -852,6 +941,16 @@ class RepoTest(unittest.TestCase):
         for rel in to_sign + ["index.json"]:
             subprocess.run([self.cosign, "sign-blob", "--yes", "--bundle", str(self.root / f"{rel}.bundle"), str(self.root / rel)], check=True)
         self.assertIn("ok: 4 valid bundles, 0 legacy placeholders, 0 pending archives", run("check", "--strict", "--cosign", self.cosign))
+        index = (self.root / "index.json").read_bytes()
+        copy = self.root / json.loads(index)["packages"]["zsh"]["url"]
+        copy.rename(self.root / "moved")
+        self.assertIn("names no metadata copy for zsh", run("check", "--strict", "--cosign", self.cosign, code=1))
+        (self.root / "moved").rename(copy)
+        (self.root / "index.json").write_bytes(index.replace(copy.relative_to(self.root).as_posix().encode(), b"packages/zsh.json"))
+        self.sign("index.json")
+        self.assertIn("names no metadata copy for zsh", run("check", "--strict", "--cosign", self.cosign, code=1))
+        (self.root / "index.json").write_bytes(index)
+        self.sign("index.json")
         run("prune-legacy", "--legacy", legacy)
         self.assertEqual(self.legacy_path.read_text(), "# header\n")
         self.commit("release")

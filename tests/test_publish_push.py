@@ -61,13 +61,11 @@ class PublishPushTest(unittest.TestCase):
         self.assertIsNotNone(REAL_GIT)
         self.tmp = Path(tempfile.mkdtemp(prefix="publish-push-"))
         self.addCleanup(shutil.rmtree, self.tmp)
-        empty = self.tmp / "gitconfig"
-        empty.write_text("")
         self.env = {
             "PATH": os.environ["PATH"],
             "HOME": str(self.tmp),
             "GIT_CONFIG_NOSYSTEM": "1",
-            "GIT_CONFIG_GLOBAL": str(empty),
+            "GIT_CONFIG_GLOBAL": str(ROOT / "tests" / "gitconfig"),
             "GIT_AUTHOR_NAME": "t",
             "GIT_AUTHOR_EMAIL": "t@example.invalid",
             "GIT_COMMITTER_NAME": "t",

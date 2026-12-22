@@ -26,6 +26,7 @@ def _load_support(name):
 
 stage = _load_support("support_stage").stage
 TOOLS = Path(__file__).resolve().parent.parent / "tools"
+GITCONFIG = Path(__file__).resolve().parent / "gitconfig"
 
 VERSION, REVISION, DATE = "1.99.0", "0.0.1", "2026-10-01"
 RELEASE = f"rust-v{VERSION}-{REVISION}"
@@ -48,7 +49,7 @@ SECRETS = (READ, GITHUB, PUSH)
 AUTH_HEADER = "AUTHORIZATION: basic " + base64.b64encode(f"x-access-token:{PUSH}".encode()).decode()
 MUTATING = ("release delete", "release create", "release upload")
 GIT_ENV = {
-    "PATH": os.environ["PATH"], "HOME": os.environ.get("HOME", "/"), "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": "/dev/null",
+    "PATH": os.environ["PATH"], "HOME": os.environ.get("HOME", "/"), "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": str(GITCONFIG),
     "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t",
 }
 
@@ -272,7 +273,7 @@ class Harness(unittest.TestCase):
         """What every job's VM has, and nothing else: no token unless a phase is given one."""
         return {
             "PATH": f"{self.root / 'bin'}:{os.environ['PATH']}", "HOME": str(self.root / "home"), "TMPDIR": str(self.tmpdir),
-            "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": "/dev/null", "GH_STATE": str(self.state),
+            "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": str(GITCONFIG), "GH_STATE": str(self.state),
             "FAKE_LOG_DIR": str(self.logs), "FAKE_SHA": self.tooling_sha, "FAKE_NEEDLES": ",".join(SECRETS),
         }
 
