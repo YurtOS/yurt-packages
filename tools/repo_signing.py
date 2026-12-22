@@ -150,15 +150,12 @@ def published_archives(root: Path) -> list[Archive]:
 
 
 def metadata_url(sha256: str) -> str:
-    """Where the index points for a package's metadata: a copy named by its
-    hash. A publish or a yank changes packages/<name>.json, never a copy, so
-    an index stays usable until clients have the next one."""
+    """A copy of a package's metadata, for the index: a publish or a yank changes packages/<name>.json, never a copy."""
     return f"{COPIES}/{sha256}.json"
 
 
 def unresolved(root: Path, index: dict) -> list[str]:
-    """The packages whose index entry does not point at its copy (`check` holds
-    every committed copy to the bytes it is named for)."""
+    """The packages whose index entry does not point at its copy (`check` checks what the copies hold)."""
     entries = index["packages"].items()
     return [name for name, e in entries if e["url"] != metadata_url(e["sha256"]) or not (root / e["url"]).is_file()]
 

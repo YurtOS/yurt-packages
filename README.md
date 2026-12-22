@@ -20,9 +20,8 @@ repository builds those ports, publishes package artifacts, regenerates
 `packages/*.json` and `index.json`, and signs `index.json`.
 
 `packages/<name>.json` is a package's current metadata: a publish or a yank
-changes it. The signed index points at a copy of it, named by its sha256, that
-never changes. So an index stays usable while a newer publish waits for
-`Release`.
+changes it. The signed index points at a copy, named by its sha256, that never
+changes, so a publish waiting for `Release` does not break `pkg update`.
 
 Publishing is owned by the manual `Publish Package` GitHub Actions workflow in
 this repository. It runs three jobs, each on a fresh runner:
@@ -290,8 +289,7 @@ unsigned archives allowed are:
 The check also requires every copy that a signed index named to stay unchanged: a
 client may still hold that index. Never delete one, not even to remove a package:
 for that, delete `packages/<name>.json` and the package's archives and bundles.
-Until the next `Release` the old index still offers it, and its archive then
-gives a 404.
+Until the next `Release` the old index still offers it, with a 404 archive.
 
 A publish or a yank reaches clients only with the next `Release`. Nothing
 starts one after a pull request, so dispatch `Release` once a yank has merged.
