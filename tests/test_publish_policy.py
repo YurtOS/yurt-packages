@@ -8,12 +8,14 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import subprocess
 import sys
 import tempfile
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
+from unittest import mock
 
 try:
     import yaml
@@ -298,6 +300,95 @@ class DowngradeTest(PolicyCase):
         self.assertIn("not a semver version", out)
 
 
+class ReadableTest(PolicyCase):
+    def release(self, name: str, build: str, schema: int, yanked: bool = False) -> None:
+        """Publish name 1.0.0-build. The archive holds only what `readable` reads."""
+        url = f"artifacts/{name}-{build}-{schema}.yurtpkg"
+        info = self.root / "info" / "index.json"
+        for file in (info, self.root / url):
+            file.parent.mkdir(exist_ok=True)
+        info.write_text(json.dumps({"schema_version": schema}))
+        tar = subprocess.run(["tar", "-C", self.root, "-cf", "-", "info/index.json"], check=True, capture_output=True).stdout
+        subprocess.run(["zstd", "-q", "-o", self.root / url], input=tar, check=True)
+        path = self.root / "packages" / f"{name}.json"
+        package = json.loads(path.read_text()) if path.exists() else {"name": name, "versions": []}
+        package["versions"].append({"version": "1.0.0", "build": build, "url": url, "yanked": yanked})
+        path.write_text(json.dumps(package))
+
+    def readable(self, root: Path | None = None) -> tuple[int, str]:
+        out = io.StringIO()
+        with redirect_stdout(out):
+            code = publish_policy.main(["readable", "--repo-root", str(root or self.root)])
+        return code, out.getvalue()
+
+    def run_step(self, name: str, **env: str) -> tuple[int, str]:
+        """Run the publish job's step with bash; the workspace's yurt-packages is the fixture."""
+        steps = yaml.safe_load(PUBLISH.read_text())["jobs"]["publish"]["steps"]
+        script = next(step for step in steps if step.get("name") == name)["run"]
+        with tempfile.TemporaryDirectory() as work:
+            (Path(work) / "yurt-packages").symlink_to(self.root)
+            result = subprocess.run(
+                ["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", script],
+                cwd=work, env={"PATH": os.environ["PATH"], **env}, capture_output=True, text=True,
+            )
+        return result.returncode, result.stdout + result.stderr
+
+    def test_the_step_refuses_a_release_in_another_format(self) -> None:
+        (self.root / "tools").symlink_to(ROOT / "tools")
+        self.release("pkg", "yurt_0", 2, yanked=True)
+        self.release("pkg", "yurt_1", 3)
+        self.release("lib", "1", 2, yanked=True)
+        self.release("lib", "yurt_1", 3)
+        step = "Every release has the format the published pkg reads"
+        self.assertEqual(self.run_step(step), (0, "All 2 unyanked releases have format 3, which pkg 1.0.0-yurt_1 reads\n"))
+        self.release("tool", "yurt_0", 4)
+        message = "::error::pkg 1.0.0-yurt_1 reads format 3 only, not: tool 1.0.0-yurt_0 (format 4). Republish or yank them.\n"
+        self.assertEqual(self.run_step(step), (1, message))
+
+    def test_an_archive_is_inspected_before_it_is_published(self) -> None:
+        cargo = self.root / "cargo"  # logs the subcommand and the archive; inspecting bad-1 fails
+        cargo.write_text(
+            '#!/bin/bash\necho "$8 $(grep -o "[a-z]*-1.yurtpkg" <<<"$*")" >> yurt-packages/calls\n'
+            '[[ "$*" != *inspect-artifact*bad-1.yurtpkg* ]]\n'
+        )
+        cargo.chmod(0o755)
+        archives, path = "artifacts/good/1/good-1.yurtpkg artifacts/bad/1/bad-1.yurtpkg", f"{self.root}:{os.environ['PATH']}"
+        code, out = self.run_step("Publish package metadata", PATH=path, RUNNER_TEMP="/tmp", ARCHIVES=archives)
+        self.assertEqual(code, 1, out)
+        calls = ["inspect-artifact good-1.yurtpkg", "publish-local good-1.yurtpkg", "inspect-artifact bad-1.yurtpkg"]
+        self.assertEqual((self.root / "calls").read_text().splitlines(), calls)
+
+    def test_a_pkg_that_does_not_read_the_others_is_refused(self) -> None:
+        self.release("lib", "1", 3, yanked=True)
+        self.assertEqual(self.readable(), (0, "every release is yanked\n"))
+        self.release("lib", "yurt_0", 3)
+        self.assertIn("no pkg release", self.readable()[1])
+        self.release("pkg", "yurt_0", 4)
+        self.assertIn("reads format 4 only, not: lib 1.0.0-yurt_0 (format 3).", self.readable()[1])
+
+    def test_a_repository_without_packages_is_refused(self) -> None:
+        self.assertEqual(self.readable(self.root / "no"), (1, f"::error::no package in {self.root}/no/packages\n"))
+
+    def test_a_second_entry_for_a_release_does_not_hide_the_first(self) -> None:
+        for name, schema in [("pkg", 3), ("lib", 2), ("lib", 3)]:
+            self.release(name, "yurt_0", schema)
+        self.assertIn("reads format 3 only, not: lib 1.0.0-yurt_0 (format 2).", self.readable()[1])
+
+    def test_an_archive_that_cannot_be_read_is_refused(self) -> None:
+        self.release("pkg", "yurt_0", 3)
+        with mock.patch.dict(os.environ, {"PATH": str(self.root)}):
+            self.assertRegex(self.readable()[1], "^::error::reading .*'zstd'")
+        archive = self.root / "artifacts" / "pkg-yurt_0-3.yurtpkg"
+        subprocess.run(f"tar -C {self.root}/info -c index.json | zstd -qfo {archive}", shell=True, check=True)
+        self.assertRegex(self.readable()[1], "^::error::reading .*info/index.json is not its first entry")
+        archive.write_bytes(b"no archive")
+        self.assertRegex(self.readable()[1], "^::error::reading .*ReadError")
+
+    def test_the_committed_repository_is_readable(self) -> None:
+        code, output = self.readable(ROOT)
+        self.assertEqual(code, 0, output)
+
+
 class PolicyWorkflowTest(unittest.TestCase):
     def setUp(self) -> None:
         self.wf = yaml.safe_load(PUBLISH.read_text())
@@ -341,6 +432,11 @@ class PolicyWorkflowTest(unittest.TestCase):
         publish = self.wf["jobs"]["publish"]["steps"]
         run = next(step for step in publish if step.get("name") == "Publish package metadata")["run"]
         self.assertIn("--reject-existing", run)
+
+    def test_the_format_check_sits_between_the_metadata_and_the_commit(self) -> None:
+        names = [step.get("name") for step in self.wf["jobs"]["publish"]["steps"]]
+        at = names.index("Every release has the format the published pkg reads")
+        self.assertEqual((names[at - 1], names[at + 1]), ("Publish package metadata", "Commit repository update"))
 
 
 if __name__ == "__main__":

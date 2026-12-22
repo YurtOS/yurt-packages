@@ -1,0 +1,31 @@
+{
+  "name": "xz",
+  "versions": [
+    {
+      "version": "5.8.1",
+      "build": "1",
+      "url": "artifacts/xz/5.8.1/xz-5.8.1-1.yurtpkg",
+      "sha256": "6cb73d109e3b679c954aaeea3d0911a60c340f37847d5d17b0af2b843c0e51df",
+      "size": 289771,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false
+    },
+    {
+      "version": "5.8.1",
+      "build": "yurt_1",
+      "url": "artifacts/xz/5.8.1/xz-5.8.1-yurt_1.yurtpkg",
+      "sha256": "c0b2d8a846f48664bb7c53a04ff0ea89810ba17866f892958d913d396f31aec0",
+      "size": 289834,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false
+    }
+  ]
+}

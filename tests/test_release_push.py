@@ -11,6 +11,7 @@ with bash, each with only the env the workflow gives it.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shutil
@@ -30,6 +31,11 @@ RELEASE = ROOT / ".github" / "workflows" / "release.yml"
 REAL_GIT = shutil.which("git")
 OLD_BUNDLE = "artifacts/zlib/1.3.1/zlib-1.3.1-1.yurtpkg.bundle"
 NEW_BUNDLE = "artifacts/zstd/1.5.7/zstd-1.5.7-1.yurtpkg.bundle"
+METADATA = '{"name": "zstd"}\n'
+
+
+def copy_of(text: str) -> str:
+    return f"packages/by-hash/{hashlib.sha256(text.encode()).hexdigest()}.json"
 
 
 def step(job: str, name: str) -> dict:
@@ -42,14 +48,11 @@ class ReleasePushTest(unittest.TestCase):
         self.assertIsNotNone(REAL_GIT)
         self.tmp = Path(tempfile.mkdtemp(prefix="release-push-"))
         self.addCleanup(shutil.rmtree, self.tmp)
-        config = self.tmp / "gitconfig"
-        # Auto-maintenance detaches (git 2.47+) and can still write to .git/objects during the rmtree.
-        config.write_text("[maintenance]\n\tauto = false\n")
         self.env = {
             "PATH": os.environ["PATH"],
             "HOME": str(self.tmp),
             "GIT_CONFIG_NOSYSTEM": "1",
-            "GIT_CONFIG_GLOBAL": str(config),
+            "GIT_CONFIG_GLOBAL": str(ROOT / "tests" / "gitconfig"),
             "GIT_AUTHOR_NAME": "t",
             "GIT_AUTHOR_EMAIL": "t@example.invalid",
             "GIT_COMMITTER_NAME": "t",
@@ -82,8 +85,11 @@ class ReleasePushTest(unittest.TestCase):
                 "packages/zstd.json": '{"name": "zstd"}\n',
                 "artifacts/zstd/1.5.7/zstd-1.5.7-1.yurtpkg": "zstd\n",
                 "README.md": "readme\n",
+                "packages/NOTES.txt": "notes\n",
+                "packages/tool.json": "executable\n",
             },
         )
+        self.git("update-index", "--chmod=+x", "packages/tool.json", cwd=self.other)
         self.git("commit", "-q", "-m", "seed", cwd=self.other)
         self.git("push", "-q", "origin", "HEAD:main", cwd=self.other)
         self.first = self.head()
@@ -98,6 +104,7 @@ class ReleasePushTest(unittest.TestCase):
                 "index.json": json.dumps({"index_version": 40}) + "\n",
                 "index.json.bundle": "signed index 40\n",
                 NEW_BUNDLE: "signed zstd\n",
+                copy_of(METADATA): METADATA,
                 OLD_BUNDLE: "re-signed zlib\n",
             },
             add=False,
@@ -195,7 +202,7 @@ class ReleasePushTest(unittest.TestCase):
         head = self.head()
         self.assertEqual(self.git("--git-dir", str(self.origin), "rev-parse", "main^"), self.main_before)
         changed = self.git("--git-dir", str(self.origin), "diff", "--name-only", "main^", "main").splitlines()
-        self.assertEqual(sorted(changed), sorted(["index.json", "index.json.bundle", NEW_BUNDLE, OLD_BUNDLE]))
+        self.assertEqual(sorted(changed), sorted(["index.json", "index.json.bundle", copy_of(METADATA), NEW_BUNDLE, OLD_BUNDLE]))
         return head
 
     # -- the hand-over that is accepted ----------------------------------------------------
@@ -238,6 +245,28 @@ class ReleasePushTest(unittest.TestCase):
                 self.commit()
                 self.main_before = self.move_main({path: f"moved {path}\n"})
                 self.assert_refused(self.run_push_job(), "main changed signed paths since")
+
+    def test_a_file_that_is_no_copy_of_main_s_metadata_is_refused(self) -> None:
+        for extra in [
+            {copy_of("poisoned\n"): "poisoned\n"},  # its own hash, but no package's metadata
+            {copy_of("notes\n"): "notes\n"},  # a file under packages/, but no metadata
+            {copy_of("executable\n"): "executable\n"},  # not a regular file on main
+            {copy_of("other\n"): METADATA},  # another hash's name
+            {copy_of(METADATA).replace("by-hash/", "by-hash/x/"): METADATA},
+        ]:
+            with self.subTest(extra=extra):
+                self.setUp()
+                self.commit()
+                self.files(self.sign, extra)
+                self.git("commit", "-q", "--amend", "--no-edit", cwd=self.sign)
+                self.rebundle(self.start)
+                self.main_before = self.head()
+                self.assert_refused(self.run_push_job(), "is not a copy of")
+
+    def test_the_sign_job_commits_no_other_file_beside_the_copies(self) -> None:
+        self.files(self.sign, {"packages/by-hash/notes.json": "notes\n"}, add=False)
+        with self.assertRaisesRegex(AssertionError, "unexpected changes:\nA  packages/by-hash/notes.json"):
+            self.commit()
 
     # -- what a poisoned sign job could hand over --------------------------------------------
 
