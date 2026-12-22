@@ -385,7 +385,8 @@ class ReadableTest(PolicyCase):
         self.assertRegex(self.readable()[1], "^::error::reading .*ReadError")
 
     def test_the_committed_repository_is_readable(self) -> None:
-        self.assertRegex(self.readable(ROOT)[1], "^All ")
+        code, output = self.readable(ROOT)
+        self.assertEqual(code, 0, output)
 
 
 class PolicyWorkflowTest(unittest.TestCase):
