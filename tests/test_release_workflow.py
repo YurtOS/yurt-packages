@@ -355,10 +355,10 @@ class PublishPackagePortsTest(unittest.TestCase):
         deps = self.step("Build dependency stages")
         self.assertEqual(deps["if"], """contains(fromJSON('["curl", "git", "python-set", "perl", "pkg"]'), inputs.package)""")
         # The Python set builds the cpython chain, with the host Python it builds with, and
-        # Reference LAPACK for numpy.
+        # Reference LAPACK for numpy. Datasette, pip and setuptools compile their bytecode with it.
         self.assertEqual(
             self.step("Set up the host Python the cpython chain builds with")["if"],
-            """contains(fromJSON('["python-set", "datasette"]'), inputs.package)""",
+            """contains(fromJSON('["python-set", "datasette", "pip", "setuptools"]'), inputs.package)""",
         )
         run = deps["run"]
         # Once, in yurt-ports' scripts/build-playground-image.sh order: libffi before either
