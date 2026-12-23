@@ -332,10 +332,11 @@ jobs:
       # The cpython chain cross-builds with a host python of the target's
       # minor version (cython, meson), as yurt-ports'
       # release-playground-image.yml does. datasette stages its pure-Python
-      # closure with the same host Python (pip, compileall).
+      # closure with the same host Python (pip, compileall), and pip and
+      # setuptools compile their bytecode with it (yurt-ports#462).
       - name: Set up the host Python the cpython chain builds with
         id: host-python
-        if: contains(fromJSON('["python-set", "datasette"]'), inputs.package)
+        if: contains(fromJSON('["python-set", "datasette", "pip", "setuptools"]'), inputs.package)
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.14"
