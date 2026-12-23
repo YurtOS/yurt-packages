@@ -6,7 +6,7 @@ digest and identity checks. The cryptographic checks (certificate chain, signatu
 transparency log) belong to `cosign verify-blob`, which `check --cosign` runs; here a stub
 stands in for it.
 
-Needs `cryptography` (CI installs cryptography==46.0.3).
+Needs `cryptography` (CI installs cryptography==50.0.0).
 """
 
 from __future__ import annotations
