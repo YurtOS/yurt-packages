@@ -212,7 +212,7 @@ class ReleaseWorkflowTest(unittest.TestCase):
         requirements = [line for line in lines if line and not line.startswith(("#", " "))]
         self.assertEqual(
             [line.split(" ")[0] for line in requirements],
-            ["cryptography==46.0.3", "cffi==2.0.0", "pycparser==2.23"],
+            ["cryptography==50.0.0", "cffi==2.0.0", "pycparser==2.23"],
         )
         for line in lines:
             if line.strip().startswith("--hash="):
