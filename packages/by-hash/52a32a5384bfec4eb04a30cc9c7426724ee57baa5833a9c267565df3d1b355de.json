@@ -1,0 +1,41 @@
+{
+  "name": "setuptools",
+  "versions": [
+    {
+      "version": "84.2.1",
+      "build": "yurt_0",
+      "url": "artifacts/setuptools/84.2.1/setuptools-84.2.1-yurt_0.yurtpkg",
+      "sha256": "3cc61226c5efea56e589fe4c898cf1344811623a4ef5c3f3506171bae551a94a",
+      "size": 711977,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [
+        {
+          "name": "python",
+          "req": "^3.14"
+        }
+      ],
+      "yanked": false
+    },
+    {
+      "version": "84.2.1",
+      "build": "yurt_1",
+      "url": "artifacts/setuptools/84.2.1/setuptools-84.2.1-yurt_1.yurtpkg",
+      "sha256": "8aa3b9e2196deb725656f54a738ca0c4c45d094458733d9b41d9f3d6420f8548",
+      "size": 1847522,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [
+        {
+          "name": "python",
+          "req": "^3.14"
+        }
+      ],
+      "yanked": false
+    }
+  ]
+}

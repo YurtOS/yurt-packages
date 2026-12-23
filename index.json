@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "index_version": 156,
-  "generated_at": "2026-12-23T14:57:18Z",
-  "expires_at": "2026-12-30T14:57:18Z",
+  "index_version": 157,
+  "generated_at": "2026-12-23T15:06:56Z",
+  "expires_at": "2026-12-30T15:06:56Z",
   "packages": {
     "btop": {
       "sha256": "e7a594cff396aba43b327d153658223cef82ce43e6a9e67de62aa5cd29702cb6",
@@ -175,9 +175,9 @@
       "url": "packages/by-hash/a8f9445a2731bcb51056a568f494c871f639ff17a6fb25f91896c15df5a30d8b.json"
     },
     "setuptools": {
-      "sha256": "ccb3073d84910fecd6af2fe40d14a5cc228d7f3844a0de3d630b364fee69e9c5",
-      "size": 618,
-      "url": "packages/by-hash/ccb3073d84910fecd6af2fe40d14a5cc228d7f3844a0de3d630b364fee69e9c5.json"
+      "sha256": "52a32a5384bfec4eb04a30cc9c7426724ee57baa5833a9c267565df3d1b355de",
+      "size": 1190,
+      "url": "packages/by-hash/52a32a5384bfec4eb04a30cc9c7426724ee57baa5833a9c267565df3d1b355de.json"
     },
     "sqlite": {
       "sha256": "6ae94ca11e253c52a5c54f8dbc8bc8022b0c3e2a2761716cb92117e79e33aa70",
