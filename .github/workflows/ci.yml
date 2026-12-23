@@ -20,7 +20,7 @@ jobs:
         with:
           python-version: "3.13"
       - name: Install PyYAML (static workflow tests) and cryptography (bundle check tests)
-        run: python3 -m pip install pyyaml==6.0.2 cryptography==46.0.3
+        run: python3 -m pip install pyyaml==6.0.2 cryptography==50.0.0
       - name: shellcheck
         run: shellcheck tools/publish_rustup_dist.sh
       # Runs test_publish_workflow.py (static checks of the five-job workflow; fails without
