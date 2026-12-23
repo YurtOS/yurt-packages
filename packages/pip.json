@@ -13,6 +13,19 @@
       },
       "depends": [],
       "yanked": false
+    },
+    {
+      "version": "26.1.0",
+      "build": "yurt_1",
+      "url": "artifacts/pip/26.1.0/pip-26.1.0-yurt_1.yurtpkg",
+      "sha256": "2ecbb628982b725a01eed3a3ccfc5625c88bf720da048b44727e70309323227a",
+      "size": 3515454,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false
     }
   ]
 }
