@@ -353,7 +353,7 @@ class PublishPackagePortsTest(unittest.TestCase):
 
     def test_the_cpython_chain_is_built_before_its_packages(self) -> None:
         deps = self.step("Build dependency stages")
-        self.assertEqual(deps["if"], """contains(fromJSON('["curl", "git", "python-set", "perl", "pkg"]'), inputs.package)""")
+        self.assertEqual(deps["if"], """contains(fromJSON('["curl", "openssl-dev", "curl-dev", "mariadb-connector-c", "libpq", "git", "python-set", "perl", "pkg"]'), inputs.package)""")
         # The Python set builds the cpython chain, with the host Python it builds with, and
         # Reference LAPACK for numpy. Datasette, pip and setuptools compile their bytecode with it.
         self.assertEqual(
@@ -401,6 +401,23 @@ class PublishPackagePortsTest(unittest.TestCase):
         git_line = next(line for line in run.splitlines() if line.strip().startswith("git)"))
         self.assertNotIn("openssl", git_line)
         self.assertNotIn("curl", git_line)
+
+    def test_the_client_libraries_are_built_on_their_dependencies(self) -> None:
+        # What pip compiles pycurl, mysqlclient and psycopg against (yurt-ports#439, #168).
+        # openssl-dev and curl-dev only repack another port's stage, so that port is built too.
+        trigger = self.wf.get("on", self.wf.get(True))
+        options = trigger["workflow_dispatch"]["inputs"]["package"]["options"]
+        deps = self.step("Build dependency stages")
+        for package, ports in {
+            "openssl-dev": "openssl",
+            "curl-dev": "zlib openssl curl",
+            "mariadb-connector-c": "zlib openssl",
+            "libpq": "openssl",
+        }.items():
+            with self.subTest(package=package):
+                self.assertIn(package, options)
+                self.assertIn(f'"{package}"', deps["if"])
+                self.assertIn(f'{package}) ports="{ports}" ;;', deps["run"])
 
     def test_pkg_builds_its_pinned_yurt_pkg_against_a_fresh_sqlite(self) -> None:
         # rusqlite is not bundled on wasm32: the pkg port links the sqlite
