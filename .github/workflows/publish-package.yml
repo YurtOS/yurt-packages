@@ -17,7 +17,11 @@ on:
           - ca-certificates
           - git
           - openssl
+          - openssl-dev
           - curl
+          - curl-dev
+          - mariadb-connector-c
+          - libpq
           - jq
           - sqlite
           - gettext
@@ -395,7 +399,7 @@ jobs:
           yurt-ports/ports/flang/scripts/build.sh
 
       - name: Build dependency stages
-        if: contains(fromJSON('["curl", "git", "python-set", "perl", "pkg"]'), inputs.package)
+        if: contains(fromJSON('["curl", "openssl-dev", "curl-dev", "mariadb-connector-c", "libpq", "git", "python-set", "perl", "pkg"]'), inputs.package)
         env:
           YURT_KERNEL_ROOT: ${{ github.workspace }}/yurtos-kernel
           PACKAGE: ${{ inputs.package }}
@@ -420,6 +424,11 @@ jobs:
           # (yurt-ports#225). perl links zlib and bzip2.
           case "$PACKAGE" in
             curl) ports="zlib openssl" ;;
+            # These two pack the openssl and curl ports' stages.
+            openssl-dev) ports="openssl" ;;
+            curl-dev) ports="zlib openssl curl" ;;
+            mariadb-connector-c) ports="zlib openssl" ;;
+            libpq) ports="openssl" ;;
             git) ports="zlib gmp nettle libtasn1 gnutls" ;;
             python-set) ports="zlib bzip2 xz openssl libzmq sqlite libffi cpython-base pyzmq numpy cpython cpython-seal" ;;
             perl) ports="zlib bzip2" ;;

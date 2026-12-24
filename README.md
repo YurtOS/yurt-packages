@@ -180,6 +180,11 @@ a sandbox picks up a new build with `pkg update` / `pkg upgrade`. Notes:
   `usr/share/doc/reference-lapack/yurt-ports-commit`; the publish job refuses
   an archive that records another one, and the Python set refuses a pin whose
   `ports_sha` is not the recorded commit or whose build inputs changed since.
+- `openssl-dev`, `curl-dev`, `mariadb-connector-c` and `libpq` are what pip
+  compiles pycurl, mysqlclient and psycopg against. `curl-dev` and
+  `mariadb-connector-c` depend on `openssl-dev` and `zlib`, and need `zlib`'s
+  `yurt_2` or newer (position independent, yurt-ports#478), so publish those two
+  first.
 - `perl` cross-builds with perl-cross, which needs a Linux runner (it does).
 - `sudo` is not offered: the image's `sudo` is what `sudo pkg install` runs
   under, and replacing it from a package is not a supported upgrade.
