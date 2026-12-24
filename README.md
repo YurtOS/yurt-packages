@@ -183,8 +183,8 @@ a sandbox picks up a new build with `pkg update` / `pkg upgrade`. Notes:
 - `openssl-dev`, `curl-dev`, `mariadb-connector-c` and `libpq` are what pip
   compiles pycurl, mysqlclient and psycopg against. `curl-dev` and
   `mariadb-connector-c` depend on `openssl-dev` and `zlib`, and need `zlib`'s
-  `yurt_2` or newer (position independent, yurt-ports#478), so publish those two
-  first.
+  `yurt_2` or newer (position independent, yurt-ports#478). Publish `zlib`
+  `yurt_2` (with `allow_new_build`) and `openssl-dev` before them.
 - `perl` cross-builds with perl-cross, which needs a Linux runner (it does).
 - `sudo` is not offered: the image's `sudo` is what `sudo pkg install` runs
   under, and replacing it from a package is not a supported upgrade.
