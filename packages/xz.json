@@ -26,6 +26,19 @@
       },
       "depends": [],
       "yanked": false
+    },
+    {
+      "version": "5.8.1",
+      "build": "yurt_2",
+      "url": "artifacts/xz/5.8.1/xz-5.8.1-yurt_2.yurtpkg",
+      "sha256": "8025986f34507b6855fe1d0367831cb066465338bcc883c2d00a00847822408f",
+      "size": 294796,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false
     }
   ]
 }
