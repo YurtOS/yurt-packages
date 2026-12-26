@@ -39,6 +39,19 @@
       },
       "depends": [],
       "yanked": false
+    },
+    {
+      "version": "1.5.7",
+      "build": "yurt_3",
+      "url": "artifacts/zstd/1.5.7/zstd-1.5.7-yurt_3.yurtpkg",
+      "sha256": "4df2fb54a56839e1fc23ba46c9b7c54685c1abd590dd485fce0e6e3b82d4cdb3",
+      "size": 588783,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false
     }
   ]
 }
