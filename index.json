@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "index_version": 191,
-  "generated_at": "2026-12-26T19:33:28Z",
-  "expires_at": "2027-01-02T19:33:28Z",
+  "index_version": 192,
+  "generated_at": "2026-12-26T19:55:43Z",
+  "expires_at": "2027-01-02T19:55:43Z",
   "packages": {
     "bash": {
       "sha256": "22e5aab66a0d35ecaefcad75998a6a9147aaa850fc5b661e3903febf7361a63c",
@@ -235,9 +235,9 @@
       "url": "packages/by-hash/b73904189974f6c2fe5218729028d6abb30175bd3f41058f6d7d7ffcae41ead0.json"
     },
     "yurtos-x86": {
-      "sha256": "298c14efbf605d5bb8a220f35057d0cffc12f25f15ca9748293915d88a1d3680",
-      "size": 1993,
-      "url": "packages/by-hash/298c14efbf605d5bb8a220f35057d0cffc12f25f15ca9748293915d88a1d3680.json"
+      "sha256": "106f8e939f5fa1b6d492d057e1a1886df20c9e8092cfd6d8f3dac1130952f513",
+      "size": 2482,
+      "url": "packages/by-hash/106f8e939f5fa1b6d492d057e1a1886df20c9e8092cfd6d8f3dac1130952f513.json"
     },
     "zlib": {
       "sha256": "4d86940a40aaa86bf64c874566cb65026fe6a43c22cf0a6955c8e2d1900b142b",
