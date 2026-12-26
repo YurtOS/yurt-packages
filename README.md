@@ -94,7 +94,9 @@ read none of the new releases, its own upgrade included.
 a repository secret: a fine-grained token with Contents: read on yurt-ports,
 yurt-pkg, yurtos-kernel, yurt-toolchain and yurt-rust (the guest SDK
 installer fetches both releases), yurt-node, yurt-go, yurt-clang, yurt-pypi and
-yurt-sandbox (the pinned CLI for the Reference LAPACK build).
+yurt-sandbox (the pinned CLI for the Reference LAPACK build). `Publish
+Wheelhouse` reads yurt-pypi with the same token (see
+[Python wheels](#python-wheels)).
 `publish` reads yurt-ports and yurt-pkg with it. The push to `main` uses an
 installation token of the writer app (see [Writing to main](#writing-to-main)):
 only `push` runs in the `main-writer` environment that holds the app's key,
@@ -328,6 +330,33 @@ three pinned actions (checkout, download-artifact, the token action): no
 Python, no pip, no cosign and no code from this repository.
 A push made with an app token triggers other workflows, so CI runs on
 `Release` commits too.
+
+## Python wheels
+
+pip in a Yurt sandbox finds `linux_wasm32` wheels here, because PyPI has none:
+the python package's `/etc/pip.conf` (from the first build after `yurt_8` on) names
+`https://yurtos.github.io/yurt-packages/wheels/yurt_N/` in `find-links`, with
+its own build as `yurt_N` (extensions link against that build's interpreter).
+Each such page links to the wheels, with their sha256, of the newest release
+`wheelhouse-yurt_N-M` in this repository. pip downloads a wheel only when it
+installs it, and ignores a page that does not exist yet.
+
+To publish, run the manual `Publish Wheelhouse` workflow on `main` with the tag
+of a YurtOS/yurt-pypi release. It checks that release's archive against its
+manifest, creates the release of the same tag here with the wheels as assets,
+and dispatches `pages.yml`, which writes the pages from the releases
+(`tools/wheelhouse.py`). A tag that is already released is refused: publish
+changed wheels as the next `M`. The build tools of a yurt-pypi release (cmake,
+ninja, patchelf) are not published by it.
+
+- `PACKAGE_READ_TOKEN` must also have Contents: read on yurt-pypi.
+- If the release was made but the last step failed, dispatch `pages.yml`.
+- Every Pages deploy, the rustup dist's included, stops when the
+  newest `wheelhouse-*` release of a build is without wheels or with a wheel that has no sha256, and the live site
+  stays as it was. `Publish Wheelhouse` cannot make such a release; repair or
+  delete one made by hand.
+- yurt-pypi is private, and this makes its wheels public. A wheel under the
+  GPL needs its source published too.
 
 ## Rustup dist
 
