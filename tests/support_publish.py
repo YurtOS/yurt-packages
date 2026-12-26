@@ -47,7 +47,7 @@ SITE_URL = "https://github.com/YurtOS/yurt-packages"
 READ, GITHUB, PUSH = "read-token-secret", "github-token-secret", "push-token-secret"
 SECRETS = (READ, GITHUB, PUSH)
 AUTH_HEADER = "AUTHORIZATION: basic " + base64.b64encode(f"x-access-token:{PUSH}".encode()).decode()
-MUTATING = ("release delete", "release create", "release upload")
+MUTATING = ("release delete", "release create", "release upload", "release edit")
 GIT_ENV = {
     "PATH": os.environ["PATH"], "HOME": os.environ.get("HOME", "/"), "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": str(GITCONFIG),
     "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t",
@@ -76,14 +76,22 @@ case "$1 $2" in
  "assets": [$assets]}
 EOF
     ;;
-  "release view") [ -e "$GH_STATE/$3" ] ;;
+  "release view")
+    [ -z "${FAKE_VIEW_FAIL:-}" ] || { echo "HTTP 502: Bad Gateway" >&2; exit 1; }
+    [ -e "$GH_STATE/$3" ] || { echo "release not found" >&2; exit 1; }
+    case "$*" in
+      *isDraft*) if grep -q draft "$GH_STATE/$3"; then echo true; else echo false; fi ;;
+      *) cd "$GH_STATE/$3.assets" && shasum -a 256 -- * ;;
+    esac ;;
   "release delete") rm -rf "$GH_STATE/$3" "$GH_STATE/$3.assets" ;;
-  "release create") touch "$GH_STATE/$3"; mkdir -p "$GH_STATE/$3.assets" ;;
+  "release create") echo draft > "$GH_STATE/$3"; mkdir -p "$GH_STATE/$3.assets" ;;
   "release upload")
     [ -z "${FAKE_UPLOAD_FAIL:-}" ] || exit 1
     tag=$3
     shift 3
-    for f in "$@"; do if [ -f "$f" ]; then cp "$f" "$GH_STATE/$tag.assets/"; fi; done ;;
+    for f in "$@"; do if [ -f "$f" ]; then cp "$f" "$GH_STATE/$tag.assets/"; fi; done
+    [ -z "${FAKE_UPLOAD_CORRUPT:-}" ] || echo x >> "$GH_STATE/$tag.assets/${1##*/}" ;;
+  "release edit") echo published > "$GH_STATE/$3" ;;
 esac
 """
 

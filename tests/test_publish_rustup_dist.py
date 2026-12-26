@@ -251,15 +251,19 @@ class EmitPhaseTests(Harness):
         self.assertNotIn("new date", result.stderr)
 
 
+PUBLISHED_VERBS = ["release view", "release create", "release upload", "release view", "release edit"]
+
+
 class PublishPhaseTests(Harness):
     def test_publish_validates_creates_the_release_uploads_and_outputs_digests(self):
         dist_dir, components_dir = self.make_artifacts()
         result = self.publish(dist_dir, components_dir)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.verbs(), ["release view", "release create", "release upload"])
+        self.assertEqual(result.verbs(), PUBLISHED_VERBS)
+        self.assertEqual((self.state / TAG).read_text(), "published\n")
         create = result.calls()[1]
         self.assertTrue(create.startswith(f"release create {TAG} -R YurtOS/yurt-packages "), create)
-        self.assertIn("--latest=false", create)
+        self.assertIn("--draft --latest=false", create)
         self.assertIn(self.tooling_sha, create)
         self.assertEqual(sorted(os.listdir(self.state / f"{TAG}.assets")), COMPONENTS)
         for name in COMPONENTS:
@@ -280,11 +284,34 @@ class PublishPhaseTests(Harness):
         self.assert_refused(self.publish(), "new date", head)
         self.assertFalse((self.state / TAG).exists())
 
-    def test_existing_release_without_manifest_is_deleted_and_recreated(self):
-        (self.state / TAG).touch()
+    def test_published_release_without_manifest_is_refused(self):
+        (self.state / TAG).write_text("published\n")
+        self.assert_only_looked_up(self.publish(), "dispatch again with a later date")
+        self.assertTrue((self.state / TAG).exists())
+
+    def test_unreadable_release_is_refused(self):
+        self.assert_only_looked_up(self.publish(FAKE_VIEW_FAIL="1"), "cannot read release")
+
+    def assert_only_looked_up(self, result, substring):
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(substring, result.stderr)
+        self.assertEqual(result.verbs(), ["release view"])
+        self.assertEqual(result.outputs(), {})
+
+    def test_draft_with_other_bytes_is_not_published(self):
+        result = self.publish(FAKE_UPLOAD_CORRUPT="1")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("does not hold exactly", result.stderr)
+        self.assertEqual((self.state / TAG).read_text(), "draft\n")
+        self.assertEqual(result.outputs(), {})
+
+    def test_leftover_draft_is_replaced(self):
+        (self.state / TAG).write_text("draft\n")
+        (self.state / f"{TAG}.assets").mkdir()
+        (self.state / f"{TAG}.assets" / "stale.tar.gz").write_text("x")
         result = self.publish()
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.verbs(), ["release view", "release delete", "release create", "release upload"])
+        self.assertEqual(result.verbs(), ["release view", "release delete", *PUBLISHED_VERBS[1:]])
         self.assertIn("digests", result.outputs())
 
     def test_stale_checkout_sees_manifest_landed_mid_run_and_does_not_delete(self):
@@ -307,6 +334,7 @@ class PublishPhaseTests(Harness):
         result = self.publish(FAKE_UPLOAD_FAIL="1")
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(result.verbs()[-1:], ["release upload"])
+        self.assertEqual((self.state / TAG).read_text(), "draft\n")
         self.assertEqual(result.outputs(), {})
         self.assert_nothing_pushed()
 
@@ -648,7 +676,7 @@ class SequenceTests(Harness):
         self.assertEqual(ran["plan"].verbs(), ["api repos/YurtOS/yurt-rust/commits/main"])
         self.assertEqual(ran["emit"].verbs(), ["release download"])
         self.assertIn(f"release download {RELEASE} -R YurtOS/yurt-rust", ran["emit"].calls()[0])
-        self.assertEqual(ran["publish"].verbs(), ["release view", "release create", "release upload"])
+        self.assertEqual(ran["publish"].verbs(), PUBLISHED_VERBS)
         self.assertIn(self.tooling_sha, ran["publish"].calls()[1])
         self.assertIn("--latest=false", ran["publish"].calls()[1])
         emitted = (self.logs / "emit.log").read_text()

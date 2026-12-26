@@ -159,11 +159,10 @@ nothing between the two jobs can swap content.
 - After any failure the policy is a **new full dispatch**. `publish` and `push`
   fail closed unless `github.run_attempt == 1`, so rerunning a single job (which
   could skip eligibility, validation or the URL check) is refused.
-- State left by failures: an upload failure leaves a partial release; a `check`
-  failure leaves uploaded assets; a `push` failure leaves assets without
-  manifests. All are handled by the existing rule on the next dispatch with the
-  same or a later date: a release with no published manifest is recreated; once
-  a manifest is published, its assets are never deleted or overwritten.
+- State left by failures: an upload failure leaves a draft, which the next
+  dispatch replaces; a `check` or `push` failure leaves a published release
+  without manifests, which cannot change (immutable releases), so the next
+  dispatch needs a later date.
 - Ambiguous push success (push timed out but landed) is resolved by the next
   dispatch seeing the published manifest and refusing; the operator checks
   `main`.
