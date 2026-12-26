@@ -1,0 +1,54 @@
+name: Publish Wheelhouse
+
+# Makes the wheels of one yurt-pypi wheelhouse release public: the release of the
+# same tag in this repository, which pages.yml then lists for pip. See the README.
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: "YurtOS/yurt-pypi release (wheelhouse-yurt_N-M)"
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: publish-wheelhouse
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write # the release
+      actions: write # the dispatch of pages.yml
+    env:
+      TAG: ${{ inputs.release }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download and check the wheelhouse
+        env:
+          GH_TOKEN: ${{ secrets.PACKAGE_READ_TOKEN }}
+        run: |
+          [[ "$TAG" =~ ^wheelhouse-(yurt_[0-9]+-[0-9]+)$ ]] || { echo "not a wheelhouse tag: $TAG" >&2; exit 1; }
+          asset="yurt-wheelhouse-${BASH_REMATCH[1]}.tar.zst"
+          gh release download "$TAG" -R YurtOS/yurt-pypi -p "$asset" -D "$RUNNER_TEMP/download"
+          python3 -I tools/wheelhouse.py unpack --archive "$RUNNER_TEMP/download/$asset" \
+            --tag "$TAG" --into "$RUNNER_TEMP/wheels"
+      # gh uploads to a draft and publishes it last. A tag that is already
+      # released is refused: its wheels never change under the same name.
+      - name: Release the wheels
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$TAG" "$RUNNER_TEMP/wheels"/*.whl -R "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --title "$TAG" --latest=false \
+            --notes "linux_wasm32 wheels that pip in a Yurt sandbox installs, for the python package's build in this tag."
+      - name: Deploy the index
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml -R "$GITHUB_REPOSITORY" --ref main
