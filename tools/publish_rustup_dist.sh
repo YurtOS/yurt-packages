@@ -164,7 +164,7 @@ phase_publish() {
   local draft
   if draft="$(gh_cli release view "$PLAN_TAG" -R "$PACKAGES_REPO" --json isDraft --jq .isDraft 2> "$WORK/view.err")"; then
     [[ "$draft" == true ]] ||
-      die "release $PLAN_TAG is already published, without a manifest (an earlier run failed after publishing it), and cannot be changed: dispatch again with a later date"
+      die "release $PLAN_TAG is already published, without a manifest (an earlier run failed after publishing it), and cannot be changed: dispatch again with a later date (dates are UTC and future ones are refused: after today's date, that is tomorrow)"
     echo "replacing the draft of $PLAN_TAG that an earlier run left" >&2
     gh_cli release delete "$PLAN_TAG" -R "$PACKAGES_REPO" --yes
   elif ! grep -q 'release not found' "$WORK/view.err"; then

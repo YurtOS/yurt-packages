@@ -380,7 +380,8 @@ use a later date (dates in the future are rejected). The release stays a draft
 until every component is uploaded and checked. A draft left over from a failed
 run is replaced. A release that was published but has no manifest (a later job
 failed) is refused, because a published release cannot change: dispatch again
-with a later date.
+with a later date. After a run dated today, that means waiting for the next UTC
+day.
 
 Runs are serialized with `Publish Package` by their shared `publish-package`
 concurrency group. Replacing a left-over draft is safe only because of this
