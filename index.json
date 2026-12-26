@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "index_version": 192,
-  "generated_at": "2026-12-26T19:55:43Z",
-  "expires_at": "2027-01-02T19:55:43Z",
+  "index_version": 193,
+  "generated_at": "2026-12-26T20:25:22Z",
+  "expires_at": "2027-01-02T20:25:22Z",
   "packages": {
     "bash": {
       "sha256": "22e5aab66a0d35ecaefcad75998a6a9147aaa850fc5b661e3903febf7361a63c",
@@ -120,9 +120,9 @@
       "url": "packages/by-hash/896952348eb01b48e5661bde77fe671d6231354f91660fd8828d37711fb8ae93.json"
     },
     "mariadb-connector-c": {
-      "sha256": "b8dfe138319d78dd74e0a53af0633f5e2a9f6902da4168a3b55e5ca71fb558ca",
-      "size": 724,
-      "url": "packages/by-hash/b8dfe138319d78dd74e0a53af0633f5e2a9f6902da4168a3b55e5ca71fb558ca.json"
+      "sha256": "866fe70b24fc5da9a6d84729d333966f430fa6e40e1c8aae4341916b0c8c871a",
+      "size": 1393,
+      "url": "packages/by-hash/866fe70b24fc5da9a6d84729d333966f430fa6e40e1c8aae4341916b0c8c871a.json"
     },
     "mkpdf": {
       "sha256": "7a69a7e91740090b71486afa92ea860ac39b46a57f14006f6354b6e226c9ae92",
