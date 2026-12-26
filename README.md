@@ -181,6 +181,8 @@ a sandbox picks up a new build with `pkg update` / `pkg upgrade`. Notes:
   an archive that records another one, and the Python set refuses a pin whose
   `ports_sha` is not the recorded commit or whose build inputs changed since.
 - `perl` cross-builds with perl-cross, which needs a Linux runner (it does).
+- `tzdata`'s version is the IANA release as SemVer: 2026.6.0 is 2026f.
+  `eudev` has `udevadm` and a static `libudev`, and no `udevd`.
 - `sudo` is not offered: the image's `sudo` is what `sudo pkg install` runs
   under, and replacing it from a package is not a supported upgrade.
 

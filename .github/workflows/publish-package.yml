@@ -44,6 +44,10 @@ on:
           - glow
           - lazygit
           - mkpdf
+          - bash
+          - tini
+          - eudev
+          - tzdata
       ports_sha:
         description: "yurt-ports commit to build from (full 40-hex SHA, in yurt-ports main's history); empty: main's head."
         required: false
@@ -395,7 +399,7 @@ jobs:
           yurt-ports/ports/flang/scripts/build.sh
 
       - name: Build dependency stages
-        if: contains(fromJSON('["curl", "git", "python-set", "perl", "pkg"]'), inputs.package)
+        if: contains(fromJSON('["curl", "git", "python-set", "perl", "pkg", "bash"]'), inputs.package)
         env:
           YURT_KERNEL_ROOT: ${{ github.workspace }}/yurtos-kernel
           PACKAGE: ${{ inputs.package }}
@@ -417,12 +421,13 @@ jobs:
           # is the C-only sealable interpreter python-seal packs; its build
           # checks the kernel would admit it. cpython's _ctypes links libffi,
           # and cpython builds without _ctypes when libffi's stage is missing
-          # (yurt-ports#225). perl links zlib and bzip2.
+          # (yurt-ports#225). perl links zlib and bzip2, bash ncurses.
           case "$PACKAGE" in
             curl) ports="zlib openssl" ;;
             git) ports="zlib gmp nettle libtasn1 gnutls" ;;
             python-set) ports="zlib bzip2 xz openssl libzmq sqlite libffi cpython-base pyzmq numpy cpython cpython-seal" ;;
             perl) ports="zlib bzip2" ;;
+            bash) ports="ncurses" ;;
             # rusqlite is not bundled on wasm32: pkg links the sqlite stage.
             pkg) ports="sqlite" ;;
           esac
@@ -435,6 +440,11 @@ jobs:
           for step in $ports; do
             yurt-ports/scripts/port-cache.sh build "$step"
           done
+
+      # eudev's configure generates its lookup tables with it.
+      - name: Install gperf
+        if: inputs.package == 'eudev'
+        run: sudo apt-get update -q && sudo apt-get install -y -q gperf
 
       - name: Build package artifact
         env:
