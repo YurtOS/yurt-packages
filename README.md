@@ -93,7 +93,7 @@ read none of the new releases, its own upgrade included.
 **Tokens.** `build` reads the private repositories with `PACKAGE_READ_TOKEN`,
 a repository secret: a fine-grained token with Contents: read on yurt-ports,
 yurt-pkg, yurtos-kernel, yurt-toolchain and yurt-rust (the guest SDK
-installer fetches both releases), yurt-node, yurt-go, yurt-clang and
+installer fetches both releases), yurt-node, yurt-go, yurt-clang, yurt-pypi and
 yurt-sandbox (the pinned CLI for the Reference LAPACK build).
 `publish` reads yurt-ports and yurt-pkg with it. The push to `main` uses an
 installation token of the writer app (see [Writing to main](#writing-to-main)):
@@ -185,6 +185,10 @@ a sandbox picks up a new build with `pkg update` / `pkg upgrade`. Notes:
   `mariadb-connector-c` depend on `openssl-dev` and `zlib`, and need `zlib`'s
   `yurt_2` or newer (position independent, yurt-ports#478). Publish `zlib`
   `yurt_2` (with `allow_new_build`) and `openssl-dev` before them.
+- `python-build-tools` packs the cmake, ninja and patchelf wheels of a release
+  of the private YurtOS/yurt-pypi, which its port fetches with `gh` using
+  `PACKAGE_READ_TOKEN`. `python-dev` depends on it, so publish it before the
+  first Python set built from a yurt-ports commit with that dependency.
 - `perl` cross-builds with perl-cross, which needs a Linux runner (it does).
 - `sudo` is not offered: the image's `sudo` is what `sudo pkg install` runs
   under, and replacing it from a package is not a supported upgrade.
@@ -381,11 +385,15 @@ A failed upload or check publishes no manifest. If the release
 `rustup-<X.Y.Z>-<date>` exists and a manifest for that date is already
 published, the run refuses. The date must also be strictly later than any
 existing dated directory under `dist/`, so a same-day republish is not possible;
-use a later date (dates in the future are rejected). A release left over from a
-failed run (no published manifest) is deleted and recreated.
+use a later date (dates in the future are rejected). The release stays a draft
+until every component is uploaded and checked. A draft left over from a failed
+run is replaced. A release that was published but has no manifest (a later job
+failed) is refused, because a published release cannot change: dispatch again
+with a later date. After a run dated today, that means waiting for the next UTC
+day.
 
 Runs are serialized with `Publish Package` by their shared `publish-package`
-concurrency group. Deleting a left-over release is safe only because of this
+concurrency group. Replacing a left-over draft is safe only because of this
 group. A run now holds the group longer, which can replace a pending
 `Publish Package` run (a group keeps one pending run); if that happens, dispatch
 that workflow again.
@@ -397,9 +405,9 @@ that lands in the meantime makes the run fail instead of being merged over.
 **Reruns.** After any failure, dispatch a new full run. `publish` and `push`
 refuse unless `github.run_attempt` is 1, so "Re-run failed jobs" fails in those
 jobs. A rerun could otherwise skip validation or the URL check. A failed run can
-leave a partial release, uploaded assets without manifests, or (if `push` timed
-out after it landed) a published manifest. The next dispatch handles the first
-two by recreating the release. For the third it refuses: check `main`.
+leave a draft, a published release without manifests, or (if `push` timed out
+after it landed) a published manifest. The next dispatch replaces the draft. For
+the second it refuses: use a later date. For the third it refuses: check `main`.
 Artifacts are kept for one day.
 
 ### Security model (what the isolation covers)
@@ -483,8 +491,8 @@ the jobs it runs in.
   failed or unintended run too. Only dispatch for a release that is meant to be
   published.
 - A missing or wrong writer app key is detected only in `push`, when it mints
-  the token. By then `publish` has already created the release. The next dispatch recreates a release that has no
-  published manifest.
+  the token. By then `publish` has already published the release, so the next
+  dispatch needs a later date.
 
 Clients use `yurt-rustup-init.sh` from the `yurt-rust` repository. It reads its
 pins file `scripts/rustup-init.pins` relative to its own location, so run it

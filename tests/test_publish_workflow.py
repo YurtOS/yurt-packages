@@ -238,7 +238,7 @@ class WorkflowStructureTest(unittest.TestCase):
         self.assertEqual(self.wf.get("permissions"), {})
 
     def test_concurrency_group_is_shared_with_publish_package(self) -> None:
-        # publish's release delete is safe only because this group serializes whole runs.
+        # publish's replacing of a draft is safe only because this group serializes whole runs.
         self.assertEqual(self.wf.get("concurrency"), {"group": "publish-package", "cancel-in-progress": False})
 
     def test_exactly_the_five_jobs_with_the_exact_needs(self) -> None:

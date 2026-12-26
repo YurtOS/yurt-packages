@@ -48,6 +48,7 @@ on:
           - glow
           - lazygit
           - mkpdf
+          - python-build-tools
       ports_sha:
         description: "yurt-ports commit to build from (full 40-hex SHA, in yurt-ports main's history); empty: main's head."
         required: false
@@ -455,10 +456,9 @@ jobs:
           YURT_GO_SOURCE: ${{ github.workspace }}/sources/yurt-go
           YURTOS_X86_SOURCE: ${{ github.workspace }}/sources/yurtos-x86
           HOST_PYTHON: ${{ steps.host-python.outputs.python-path }}
-          # Node, Clang and Flang fetch pinned releases from private producer
-          # repositories with gh. Only these builds
-          # get the read token in their environment.
-          GH_TOKEN: ${{ contains(fromJSON('["node", "clang", "flang"]'), inputs.package) && secrets.PACKAGE_READ_TOKEN || '' }}
+          # Node, Clang, Flang and python-build-tools fetch pinned releases from private producer
+          # repositories with gh. Only these builds get the read token in their environment.
+          GH_TOKEN: ${{ contains(fromJSON('["node", "clang", "flang", "python-build-tools"]'), inputs.package) && secrets.PACKAGE_READ_TOKEN || '' }}
         run: |
           set -euxo pipefail
           for port in $PACKAGES; do

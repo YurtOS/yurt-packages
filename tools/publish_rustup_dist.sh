@@ -18,8 +18,8 @@
 #            scratch, empty or absent; default a mktemp -d, removed on exit). Writes OUT_DIR/dist/dist.tar
 #            and OUT_DIR/components/*.
 #   publish  PLAN_*, DIST_DIR, COMPONENTS_DIR, YURT_SITE_DIR, GH_TOKEN (the job's GITHUB_TOKEN),
-#            GITHUB_RUN_ATTEMPT=1. Validates both artifacts, creates the release, uploads the
-#            components. Outputs digests.
+#            GITHUB_RUN_ATTEMPT=1. Validates both artifacts, uploads the components to a
+#            draft release, checks it and publishes it. Outputs digests.
 #   push     PLAN_*, DIST_DIR, DIGESTS (publish's digests), YURT_SITE_DIR, PUSH_TOKEN,
 #            GITHUB_RUN_ATTEMPT=1. Commits the five files onto a fresh main and pushes.
 #
@@ -157,18 +157,31 @@ phase_publish() {
   # assets of a published manifest are never deleted or overwritten.
   reset_site
   stage check-dates --site "$SITE"
-  # The delete below is safe only because the workflow-level publish-package concurrency group
-  # serializes whole runs: no other run can publish a manifest for this tag between the date-rule
-  # check above and the delete (tests/test_publish_workflow.py asserts the group).
-  if gh_cli release view "$PLAN_TAG" -R "$PACKAGES_REPO" > /dev/null 2>&1; then
-    echo "release $PLAN_TAG exists without a published manifest (earlier failed run); recreating it" >&2
-    gh_cli release delete "$PLAN_TAG" -R "$PACKAGES_REPO" --yes --cleanup-tag
+  # Releases are immutable once published, and a deleted one's tag name can never be used again: the
+  # release stays a draft until every component is in it, and a published one is never touched.
+  # Replacing a draft is safe only because the workflow-level publish-package concurrency group
+  # serializes whole runs: it is no other run's draft (tests/test_publish_workflow.py asserts the group).
+  local draft
+  if draft="$(gh_cli release view "$PLAN_TAG" -R "$PACKAGES_REPO" --json isDraft --jq .isDraft 2> "$WORK/view.err")"; then
+    [[ "$draft" == true ]] ||
+      die "release $PLAN_TAG is already published, without a manifest (an earlier run failed after publishing it), and cannot be changed: dispatch again with a later date (dates are UTC and future ones are refused: after today's date, that is tomorrow)"
+    echo "replacing the draft of $PLAN_TAG that an earlier run left" >&2
+    gh_cli release delete "$PLAN_TAG" -R "$PACKAGES_REPO" --yes
+  elif ! grep -q 'release not found' "$WORK/view.err"; then
+    die "cannot read release $PLAN_TAG: $(cat "$WORK/view.err")"
   fi
-  gh_cli release create "$PLAN_TAG" -R "$PACKAGES_REPO" --latest=false --title "Rustup dist $PLAN_VERSION ($PLAN_DATE)" \
+  gh_cli release create "$PLAN_TAG" -R "$PACKAGES_REPO" --draft --latest=false --title "Rustup dist $PLAN_VERSION ($PLAN_DATE)" \
     --notes "Component tarballs for rustup channel $PLAN_VERSION, built from yurt-rust release $PLAN_RELEASE_TAG. Tooling: $RUST_REPO@$PLAN_TOOLING_SHA. Producer host: $PLAN_PRODUCER_HOST."
   gh_cli release upload "$PLAN_TAG" -R "$PACKAGES_REPO" "$COMPONENTS_DIR"/*
+  # The draft must hold exactly the validated files, by GitHub's own digests (none for a partial upload).
+  (cd "$COMPONENTS_DIR" && shasum -a 256 -- *) | LC_ALL=C sort > "$WORK/expected"
+  gh_cli release view "$PLAN_TAG" -R "$PACKAGES_REPO" --json assets \
+    --jq '.assets[] | "\(.digest // "" | ltrimstr("sha256:"))  \(.name)"' | LC_ALL=C sort > "$WORK/uploaded"
+  cmp -s "$WORK/expected" "$WORK/uploaded" ||
+    die "the draft of $PLAN_TAG does not hold exactly the validated components; it stays a draft, dispatch again"
+  gh_cli release edit "$PLAN_TAG" -R "$PACKAGES_REPO" --draft=false --latest=false
   grep '^digests=' "$WORK/outputs" >> "$OUTPUT_FILE"
-  echo "created release $PLAN_TAG" >&2
+  echo "published release $PLAN_TAG" >&2
 }
 
 site_git() {
