@@ -1,0 +1,18 @@
+{
+  "name": "python-build-tools",
+  "versions": [
+    {
+      "version": "1.0.0",
+      "build": "yurt_0",
+      "url": "artifacts/python-build-tools/1.0.0/python-build-tools-1.0.0-yurt_0.yurtpkg",
+      "sha256": "0633c8272275432ebd2a632638327a09a01952c96df7b8e0e5b62a334244741a",
+      "size": 12294501,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false
+    }
+  ]
+}
