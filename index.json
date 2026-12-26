@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "index_version": 193,
-  "generated_at": "2026-12-26T20:25:22Z",
-  "expires_at": "2027-01-02T20:25:22Z",
+  "index_version": 194,
+  "generated_at": "2026-12-26T20:43:56Z",
+  "expires_at": "2027-01-02T20:43:56Z",
   "packages": {
     "bash": {
       "sha256": "22e5aab66a0d35ecaefcad75998a6a9147aaa850fc5b661e3903febf7361a63c",
@@ -205,9 +205,9 @@
       "url": "packages/by-hash/849545040913cc7c73c0f8d0696638151015b26a10ebde1d417132f5870e7c59.json"
     },
     "rtk": {
-      "sha256": "a8f9445a2731bcb51056a568f494c871f639ff17a6fb25f91896c15df5a30d8b",
-      "size": 508,
-      "url": "packages/by-hash/a8f9445a2731bcb51056a568f494c871f639ff17a6fb25f91896c15df5a30d8b.json"
+      "sha256": "655571c4dd8aeeb2b89e2fa84d810d3c249c46d3258dfe722bd866ea707b396d",
+      "size": 986,
+      "url": "packages/by-hash/655571c4dd8aeeb2b89e2fa84d810d3c249c46d3258dfe722bd866ea707b396d.json"
     },
     "setuptools": {
       "sha256": "52a32a5384bfec4eb04a30cc9c7426724ee57baa5833a9c267565df3d1b355de",
