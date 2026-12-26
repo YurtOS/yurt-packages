@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "index_version": 164,
-  "generated_at": "2026-12-26T14:46:38Z",
-  "expires_at": "2027-01-02T14:46:38Z",
+  "index_version": 165,
+  "generated_at": "2026-12-26T14:54:15Z",
+  "expires_at": "2027-01-02T14:54:15Z",
   "packages": {
     "btop": {
       "sha256": "e7a594cff396aba43b327d153658223cef82ce43e6a9e67de62aa5cd29702cb6",
@@ -10,9 +10,9 @@
       "url": "packages/by-hash/e7a594cff396aba43b327d153658223cef82ce43e6a9e67de62aa5cd29702cb6.json"
     },
     "busybox": {
-      "sha256": "d823a573370dd27a037d20a15665af536d3d794330ac3ac4a65e16e9aa752055",
-      "size": 1983,
-      "url": "packages/by-hash/d823a573370dd27a037d20a15665af536d3d794330ac3ac4a65e16e9aa752055.json"
+      "sha256": "adea66529b55af4e734725315d0b692333feb97622592bedfbb2b17393dd2d05",
+      "size": 2468,
+      "url": "packages/by-hash/adea66529b55af4e734725315d0b692333feb97622592bedfbb2b17393dd2d05.json"
     },
     "ca-certificates": {
       "sha256": "8e40103771b64950b29d62cd7f238a606d6e3acbd590e110b086e2b9cac3aba0",
