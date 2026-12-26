@@ -437,14 +437,14 @@ class PublishPackagePortsTest(unittest.TestCase):
         env = self.step("Build package artifact")["env"]
         self.assertEqual(
             env["GH_TOKEN"],
-            """${{ contains(fromJSON('["node", "clang", "flang"]'), inputs.package) && secrets.PACKAGE_READ_TOKEN || '' }}""",
+            """${{ contains(fromJSON('["node", "clang", "flang", "python-build-tools"]'), inputs.package) && secrets.PACKAGE_READ_TOKEN || '' }}""",
         )
 
     def test_new_packages_are_choices_and_sudo_is_not(self) -> None:
         # PyYAML reads the `on:` key as True.
         trigger = self.wf.get("on", self.wf.get(True))
         options = trigger["workflow_dispatch"]["inputs"]["package"]["options"]
-        for package in ["python-set", "reference-lapack", "pip", "setuptools", "datasette", "node", "gemini-cli", "perl", "make", "zstd", "pkgconf", "zlib", "btop", "file", "glow", "lazygit"]:
+        for package in ["python-set", "reference-lapack", "pip", "setuptools", "datasette", "node", "gemini-cli", "perl", "make", "zstd", "pkgconf", "zlib", "btop", "file", "glow", "lazygit", "python-build-tools"]:
             self.assertIn(package, options)
         # The image's bootstrap: an install of sudo would replace the sudo it runs under.
         self.assertNotIn("sudo", options)
