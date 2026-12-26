@@ -41,6 +41,7 @@ on:
           - zstd
           - pkgconf
           - zlib
+          - libjpeg-turbo
           - libffi
           - yurtos-x86
           - btop
