@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "index_version": 177,
-  "generated_at": "2026-12-26T16:48:11Z",
-  "expires_at": "2027-01-02T16:48:11Z",
+  "index_version": 178,
+  "generated_at": "2026-12-26T17:21:32Z",
+  "expires_at": "2027-01-02T17:21:32Z",
   "packages": {
     "btop": {
       "sha256": "e7a594cff396aba43b327d153658223cef82ce43e6a9e67de62aa5cd29702cb6",
@@ -60,9 +60,9 @@
       "url": "packages/by-hash/164fa039b041cabe461a5d0a2683d3b3cacc51f269256dc9da53762fb49b2db5.json"
     },
     "git": {
-      "sha256": "bbaac25ec46e29420e613e27bc6d4ed0d7b4fa33edb0d2d51556a4b990c6a088",
-      "size": 1186,
-      "url": "packages/by-hash/bbaac25ec46e29420e613e27bc6d4ed0d7b4fa33edb0d2d51556a4b990c6a088.json"
+      "sha256": "111a1969982e0db53c4edd47a4099e770c85d85f3d20b6850e1731cfc83cb152",
+      "size": 1759,
+      "url": "packages/by-hash/111a1969982e0db53c4edd47a4099e770c85d85f3d20b6850e1731cfc83cb152.json"
     },
     "glow": {
       "sha256": "6dad5f395b542cda0d188eda65424b1e0bf5f262a9c7051b27294af43c78d490",
