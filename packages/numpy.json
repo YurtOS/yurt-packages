@@ -144,6 +144,24 @@
         }
       ],
       "yanked": false
+    },
+    {
+      "version": "2.5.0",
+      "build": "yurt_8",
+      "url": "artifacts/numpy/2.5.0/numpy-2.5.0-yurt_8.yurtpkg",
+      "sha256": "a9b5fa853ec474266df222bd8b6e212a341a5864e916c6b2942f6ea13a86fe55",
+      "size": 1003552,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [
+        {
+          "name": "python",
+          "req": "^3.14"
+        }
+      ],
+      "yanked": false
     }
   ]
 }
