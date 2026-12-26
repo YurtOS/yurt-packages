@@ -93,7 +93,7 @@ read none of the new releases, its own upgrade included.
 **Tokens.** `build` reads the private repositories with `PACKAGE_READ_TOKEN`,
 a repository secret: a fine-grained token with Contents: read on yurt-ports,
 yurt-pkg, yurtos-kernel, yurt-toolchain and yurt-rust (the guest SDK
-installer fetches both releases), yurt-node, yurt-go, yurt-clang and
+installer fetches both releases), yurt-node, yurt-go, yurt-clang, yurt-pypi and
 yurt-sandbox (the pinned CLI for the Reference LAPACK build).
 `publish` reads yurt-ports and yurt-pkg with it. The push to `main` uses an
 installation token of the writer app (see [Writing to main](#writing-to-main)):
@@ -185,6 +185,10 @@ a sandbox picks up a new build with `pkg update` / `pkg upgrade`. Notes:
   `mariadb-connector-c` depend on `openssl-dev` and `zlib`, and need `zlib`'s
   `yurt_2` or newer (position independent, yurt-ports#478). Publish `zlib`
   `yurt_2` (with `allow_new_build`) and `openssl-dev` before them.
+- `python-build-tools` packs the cmake, ninja and patchelf wheels of a release
+  of the private YurtOS/yurt-pypi, which its port fetches with `gh` using
+  `PACKAGE_READ_TOKEN`. `python-dev` depends on it, so publish it before the
+  first Python set built from a yurt-ports commit with that dependency.
 - `perl` cross-builds with perl-cross, which needs a Linux runner (it does).
 - `tzdata`'s version is the IANA release as SemVer: 2026.6.0 is 2026f.
   `eudev` has `udevadm` and a static `libudev`, and no `udevd`.
