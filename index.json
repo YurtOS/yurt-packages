@@ -1,9 +1,14 @@
 {
   "schema": 1,
-  "index_version": 180,
-  "generated_at": "2026-12-26T17:45:43Z",
-  "expires_at": "2027-01-02T17:45:43Z",
+  "index_version": 181,
+  "generated_at": "2026-12-26T17:56:05Z",
+  "expires_at": "2027-01-02T17:56:05Z",
   "packages": {
+    "bash": {
+      "sha256": "22e5aab66a0d35ecaefcad75998a6a9147aaa850fc5b661e3903febf7361a63c",
+      "size": 520,
+      "url": "packages/by-hash/22e5aab66a0d35ecaefcad75998a6a9147aaa850fc5b661e3903febf7361a63c.json"
+    },
     "btop": {
       "sha256": "e7a594cff396aba43b327d153658223cef82ce43e6a9e67de62aa5cd29702cb6",
       "size": 1471,
