@@ -353,7 +353,7 @@ class PublishPackagePortsTest(unittest.TestCase):
 
     def test_the_cpython_chain_is_built_before_its_packages(self) -> None:
         deps = self.step("Build dependency stages")
-        self.assertEqual(deps["if"], """contains(fromJSON('["curl", "openssl-dev", "curl-dev", "mariadb-connector-c", "libpq", "git", "python-set", "perl", "pkg"]'), inputs.package)""")
+        self.assertEqual(deps["if"], """contains(fromJSON('["curl", "openssl-dev", "curl-dev", "mariadb-connector-c", "libpq", "git", "python-set", "perl", "pkg", "bash"]'), inputs.package)""")
         # The Python set builds the cpython chain, with the host Python it builds with, and
         # Reference LAPACK for numpy. Datasette, pip and setuptools compile their bytecode with it.
         self.assertEqual(
@@ -401,6 +401,20 @@ class PublishPackagePortsTest(unittest.TestCase):
         git_line = next(line for line in run.splitlines() if line.strip().startswith("git)"))
         self.assertNotIn("openssl", git_line)
         self.assertNotIn("curl", git_line)
+
+    def test_the_container_basics_have_what_their_builds_need(self) -> None:
+        # What Dockerfiles ask for first (yurt-ports#505). bash links ncurses' stage and stops
+        # without it; eudev's configure needs gperf, which it does not install itself.
+        trigger = self.wf.get("on", self.wf.get(True))
+        options = trigger["workflow_dispatch"]["inputs"]["package"]["options"]
+        for package in ["bash", "tini", "eudev", "tzdata"]:
+            self.assertIn(package, options)
+        self.assertIn('bash) ports="ncurses" ;;', self.step("Build dependency stages")["run"])
+        gperf = self.step("Install gperf")
+        self.assertEqual(gperf["if"], "inputs.package == 'eudev'")
+        self.assertIn("apt-get install -y -q gperf", gperf["run"])
+        names = [step.get("name") for step in self.steps]
+        self.assertLess(names.index("Install gperf"), names.index("Build package artifact"))
 
     def test_the_client_libraries_are_built_on_their_dependencies(self) -> None:
         # What pip compiles pycurl, mysqlclient and psycopg against (yurt-ports#439, #168).
