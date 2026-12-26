@@ -1,0 +1,27 @@
+{
+  "name": "curl-dev",
+  "versions": [
+    {
+      "version": "8.22.0",
+      "build": "yurt_0",
+      "url": "artifacts/curl-dev/8.22.0/curl-dev-8.22.0-yurt_0.yurtpkg",
+      "sha256": "56638e20e741dfd29d85a59ff410d914dd3ae3b7df7010b2ce2ea240b8716925",
+      "size": 438416,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [
+        {
+          "name": "openssl-dev",
+          "req": "^3.5.8"
+        },
+        {
+          "name": "zlib",
+          "req": "^1.3.1"
+        }
+      ],
+      "yanked": false
+    }
+  ]
+}
