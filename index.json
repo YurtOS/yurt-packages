@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "index_version": 165,
-  "generated_at": "2026-12-26T14:54:15Z",
-  "expires_at": "2027-01-02T14:54:15Z",
+  "index_version": 166,
+  "generated_at": "2026-12-26T15:06:51Z",
+  "expires_at": "2027-01-02T15:06:51Z",
   "packages": {
     "btop": {
       "sha256": "e7a594cff396aba43b327d153658223cef82ce43e6a9e67de62aa5cd29702cb6",
@@ -205,9 +205,9 @@
       "url": "packages/by-hash/75e3433a91d1fad5898c8128271b06b456c7eb823f5fa50d04ad5df8a074f5c5.json"
     },
     "zsh": {
-      "sha256": "a699e3a7323fa6f1467dd9190f1e401c10affdcf54d8ad809b90b432fb963952",
-      "size": 3362,
-      "url": "packages/by-hash/a699e3a7323fa6f1467dd9190f1e401c10affdcf54d8ad809b90b432fb963952.json"
+      "sha256": "de7a1007ad28652a404097c98b2d5921dd52428dc0dc235d68cedf22abceba48",
+      "size": 3916,
+      "url": "packages/by-hash/de7a1007ad28652a404097c98b2d5921dd52428dc0dc235d68cedf22abceba48.json"
     },
     "zstd": {
       "sha256": "fba63a83065a9c6820bb07c656a90f734bb797805771b24b18bade8e8a994cb7",
