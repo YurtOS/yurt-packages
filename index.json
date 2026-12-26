@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "index_version": 172,
-  "generated_at": "2026-12-26T15:57:36Z",
-  "expires_at": "2027-01-02T15:57:36Z",
+  "index_version": 173,
+  "generated_at": "2026-12-26T16:19:00Z",
+  "expires_at": "2027-01-02T16:19:00Z",
   "packages": {
     "btop": {
       "sha256": "e7a594cff396aba43b327d153658223cef82ce43e6a9e67de62aa5cd29702cb6",
@@ -75,9 +75,9 @@
       "url": "packages/by-hash/b8cb44c07c598c87cfaeb3298b1d1650856e67aec9a73318ba107728016c0455.json"
     },
     "jq": {
-      "sha256": "1a117c4825d7f01e19fcb9965ffbce16dc44e97c5a01fc1407e66c741579234d",
-      "size": 973,
-      "url": "packages/by-hash/1a117c4825d7f01e19fcb9965ffbce16dc44e97c5a01fc1407e66c741579234d.json"
+      "sha256": "7da8cb4467148b6d5441844fc92dc24b5800109c479e0fd865b7b6c45a654eef",
+      "size": 1445,
+      "url": "packages/by-hash/7da8cb4467148b6d5441844fc92dc24b5800109c479e0fd865b7b6c45a654eef.json"
     },
     "jupyter-kernel": {
       "sha256": "9ebe85cc1f28dcdb18049fea0ebce3b496c6a7b63328f4b0c4c2451c70b1b05d",
@@ -105,9 +105,9 @@
       "url": "packages/by-hash/8d3b04c28e7e3702c1c7d623eb44db0a3729bbde777b7da609a5c617cb5e8510.json"
     },
     "make": {
-      "sha256": "26ae0d39b4b9569ceb403ed793a9f14fb12ffc30afe4aba5fa131595250fb5ac",
-      "size": 1469,
-      "url": "packages/by-hash/26ae0d39b4b9569ceb403ed793a9f14fb12ffc30afe4aba5fa131595250fb5ac.json"
+      "sha256": "896952348eb01b48e5661bde77fe671d6231354f91660fd8828d37711fb8ae93",
+      "size": 1945,
+      "url": "packages/by-hash/896952348eb01b48e5661bde77fe671d6231354f91660fd8828d37711fb8ae93.json"
     },
     "mariadb-connector-c": {
       "sha256": "b8dfe138319d78dd74e0a53af0633f5e2a9f6902da4168a3b55e5ca71fb558ca",
