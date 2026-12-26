@@ -13,6 +13,8 @@ on:
           - ncurses
           - zsh
           - clang
+          - binaryen
+          - yurt-wasm-postlink
           - flang
           - ca-certificates
           - git
@@ -280,6 +282,19 @@ jobs:
           # git config.
           persist-credentials: false
 
+      - name: Check out yurt-toolchain
+        if: inputs.package == 'yurt-wasm-postlink'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: YurtOS/yurt-toolchain
+          path: sources/yurt-toolchain
+          # The port pins a yurt-toolchain commit and exports it with git archive.
+          fetch-depth: 0
+          token: ${{ secrets.PACKAGE_READ_TOKEN }}
+          # Read once here: no build step finds the token in a clone's
+          # git config.
+          persist-credentials: false
+
       - name: Set up bootstrap Go
         if: contains(fromJSON('["gh", "go", "glow", "lazygit"]'), inputs.package)
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -465,6 +480,7 @@ jobs:
           YURT_PKG_SOURCE: ${{ github.workspace }}/yurt-pkg
           YURT_GO_SOURCE: ${{ github.workspace }}/sources/yurt-go
           YURTOS_X86_SOURCE: ${{ github.workspace }}/sources/yurtos-x86
+          YURT_TOOLCHAIN_SOURCE: ${{ github.workspace }}/sources/yurt-toolchain
           HOST_PYTHON: ${{ steps.host-python.outputs.python-path }}
           # Node, Clang, Flang and python-build-tools fetch pinned releases from private producer
           # repositories with gh. Only these builds get the read token in their environment.
