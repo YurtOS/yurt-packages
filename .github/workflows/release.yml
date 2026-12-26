@@ -116,7 +116,13 @@ jobs:
           echo "signed $(wc -l < "$RUNNER_TEMP/to-sign") archives"
 
       - name: Sign index.json
-        run: cosign sign-blob --yes --bundle index.json.bundle index.json
+        run: |
+          set -euo pipefail
+          cosign sign-blob --yes --bundle index.json.bundle index.json
+          # Caches hold index.json and index.json.bundle apart, so a client can
+          # get them from different releases. This copy is named by its index.
+          mkdir -p index-bundles
+          cp index.json.bundle "index-bundles/$(sha256sum index.json | cut -d' ' -f1).bundle"
 
       - name: Verify every bundle
         # --strict: after signing, every bundle must be valid; no legacy
@@ -131,10 +137,11 @@ jobs:
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A -- index.json index.json.bundle tools/legacy_placeholder_bundles.txt 'artifacts/*.yurtpkg.bundle' packages/by-hash
-          # Only the index, bundles, the legacy list and new metadata copies. A
-          # deleted bundle shows as "D " and is unexpected, as is any unstaged change.
-          unexpected="$(git status --porcelain | grep -v -E '^M  index\.json(\.bundle)?$|^[AM]  artifacts/.*\.yurtpkg\.bundle$|^M  tools/legacy_placeholder_bundles\.txt$|^A  packages/by-hash/[0-9a-f]{64}\.json$' || true)"
+          git add -A -- index.json index.json.bundle tools/legacy_placeholder_bundles.txt 'artifacts/*.yurtpkg.bundle' packages/by-hash index-bundles
+          # Only the index, bundles, the legacy list, new metadata copies and the
+          # new index's bundle named by its hash. A deleted bundle shows as "D "
+          # and is unexpected, as is any unstaged change.
+          unexpected="$(git status --porcelain | grep -v -E '^M  index\.json(\.bundle)?$|^[AM]  artifacts/.*\.yurtpkg\.bundle$|^M  tools/legacy_placeholder_bundles\.txt$|^A  packages/by-hash/[0-9a-f]{64}\.json$|^A  index-bundles/[0-9a-f]{64}\.bundle$' || true)"
           if [ -n "$unexpected" ]; then
             echo "unexpected changes:" >&2
             echo "$unexpected" >&2
@@ -232,8 +239,17 @@ jobs:
                   exit 1
                 fi
                 ;;
+              "A index-bundles/"*)
+                # The new index's signature, named by the index's hash.
+                sha256="$(git cat-file blob "$commit:index.json" | sha256sum | cut -d' ' -f1)"
+                if [ "$path" != "index-bundles/$sha256.bundle" ] ||
+                  [ "$(git rev-parse "$commit:$path")" != "$(git rev-parse "$commit:index.json.bundle")" ]; then
+                  echo "::error::${path} is not the new index's bundle, named by the index's hash"
+                  exit 1
+                fi
+                ;;
               *)
-                echo "::error::the commit may change only index.json, its bundle, the legacy list, archive bundles and metadata copies; it changes: $status $path"
+                echo "::error::the commit may change only index.json, its bundle, the legacy list, archive bundles, metadata copies and the hash-named index bundle; it changes: $status $path"
                 exit 1
                 ;;
             esac
