@@ -93,7 +93,7 @@ read none of the new releases, its own upgrade included.
 **Tokens.** `build` reads the private repositories with `PACKAGE_READ_TOKEN`,
 a repository secret: a fine-grained token with Contents: read on yurt-ports,
 yurt-pkg, yurtos-kernel, yurt-toolchain and yurt-rust (the guest SDK
-installer fetches both releases), yurt-node, yurt-go, yurt-clang and
+installer fetches both releases), yurt-node, yurt-go, yurt-clang, yurt-pypi and
 yurt-sandbox (the pinned CLI for the Reference LAPACK build). `Publish
 Wheelhouse` reads yurt-pypi with the same token (see
 [Python wheels](#python-wheels)).
@@ -182,6 +182,10 @@ a sandbox picks up a new build with `pkg update` / `pkg upgrade`. Notes:
   `usr/share/doc/reference-lapack/yurt-ports-commit`; the publish job refuses
   an archive that records another one, and the Python set refuses a pin whose
   `ports_sha` is not the recorded commit or whose build inputs changed since.
+- `python-build-tools` packs the cmake, ninja and patchelf wheels of a release
+  of the private YurtOS/yurt-pypi, which its port fetches with `gh` using
+  `PACKAGE_READ_TOKEN`. `python-dev` depends on it, so publish it before the
+  first Python set built from a yurt-ports commit with that dependency.
 - `perl` cross-builds with perl-cross, which needs a Linux runner (it does).
 - `sudo` is not offered: the image's `sudo` is what `sudo pkg install` runs
   under, and replacing it from a package is not a supported upgrade.

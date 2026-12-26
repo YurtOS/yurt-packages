@@ -126,6 +126,24 @@
         }
       ],
       "yanked": false
+    },
+    {
+      "version": "1.28.0-rc1",
+      "build": "yurt_1",
+      "url": "artifacts/go/1.28.0-rc1/go-1.28.0-rc1-yurt_1.yurtpkg",
+      "sha256": "7d55b46a593be6c44b0a180d96d987ed3b9055ae486e78e656f4f7f71da6d45c",
+      "size": 58926200,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [
+        {
+          "name": "ca-certificates",
+          "req": "^2026.9.25"
+        }
+      ],
+      "yanked": false
     }
   ]
 }
