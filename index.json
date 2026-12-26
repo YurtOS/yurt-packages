@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "index_version": 169,
-  "generated_at": "2026-12-26T15:29:04Z",
-  "expires_at": "2027-01-02T15:29:04Z",
+  "index_version": 170,
+  "generated_at": "2026-12-26T15:41:31Z",
+  "expires_at": "2027-01-02T15:41:31Z",
   "packages": {
     "btop": {
       "sha256": "e7a594cff396aba43b327d153658223cef82ce43e6a9e67de62aa5cd29702cb6",
@@ -98,6 +98,11 @@
       "sha256": "336d8a057ce7f35de643fd02360e9fc2b645d52be5d9f2e59d093f1e26bd78c6",
       "size": 512,
       "url": "packages/by-hash/336d8a057ce7f35de643fd02360e9fc2b645d52be5d9f2e59d093f1e26bd78c6.json"
+    },
+    "libpq": {
+      "sha256": "8d3b04c28e7e3702c1c7d623eb44db0a3729bbde777b7da609a5c617cb5e8510",
+      "size": 524,
+      "url": "packages/by-hash/8d3b04c28e7e3702c1c7d623eb44db0a3729bbde777b7da609a5c617cb5e8510.json"
     },
     "make": {
       "sha256": "26ae0d39b4b9569ceb403ed793a9f14fb12ffc30afe4aba5fa131595250fb5ac",
