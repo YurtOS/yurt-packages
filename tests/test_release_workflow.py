@@ -461,7 +461,7 @@ class PublishPackagePortsTest(unittest.TestCase):
         # PyYAML reads the `on:` key as True.
         trigger = self.wf.get("on", self.wf.get(True))
         options = trigger["workflow_dispatch"]["inputs"]["package"]["options"]
-        for package in ["python-set", "reference-lapack", "pip", "setuptools", "datasette", "node", "gemini-cli", "perl", "make", "zstd", "pkgconf", "zlib", "btop", "file", "glow", "lazygit", "python-build-tools"]:
+        for package in ["python-set", "reference-lapack", "pip", "setuptools", "datasette", "node", "gemini-cli", "perl", "make", "zstd", "pkgconf", "zlib", "libjpeg-turbo", "btop", "file", "glow", "lazygit", "python-build-tools"]:
             self.assertIn(package, options)
         # The image's bootstrap: an install of sudo would replace the sudo it runs under.
         self.assertNotIn("sudo", options)
