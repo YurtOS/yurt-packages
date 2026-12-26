@@ -182,6 +182,11 @@ a sandbox picks up a new build with `pkg update` / `pkg upgrade`. Notes:
   `usr/share/doc/reference-lapack/yurt-ports-commit`; the publish job refuses
   an archive that records another one, and the Python set refuses a pin whose
   `ports_sha` is not the recorded commit or whose build inputs changed since.
+- `openssl-dev`, `curl-dev`, `mariadb-connector-c` and `libpq` are what pip
+  compiles pycurl, mysqlclient and psycopg against. `curl-dev` and
+  `mariadb-connector-c` depend on `openssl-dev` and `zlib`, and need `zlib`'s
+  `yurt_2` or newer (position independent, yurt-ports#478). Publish `zlib`
+  `yurt_2` (with `allow_new_build`) and `openssl-dev` before them.
 - `python-build-tools` packs the cmake, ninja and patchelf wheels of a release
   of the private YurtOS/yurt-pypi, which its port fetches with `gh` using
   `PACKAGE_READ_TOKEN`. `python-dev` depends on it, so publish it before the
