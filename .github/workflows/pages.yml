@@ -1,13 +1,14 @@
-name: Deploy rustup dist pages
+name: Deploy pages (rustup dist, wheels)
 
 # Triggered by the push of the manifests to main that publish-rustup-dist.yml makes
 # with the writer app's installation token. A push made with the default GITHUB_TOKEN
 # would not trigger this workflow, which is why that workflow pushes with the app token.
+# publish-wheelhouse.yml dispatches it after a release of wheels.
 # Pages must be enabled with source "GitHub Actions" (see README) before this can deploy.
 on:
   push:
     branches: [main]
-    paths: ["dist/**", ".github/workflows/pages.yml"]
+    paths: ["dist/**", ".github/workflows/pages.yml", "tools/wheelhouse.py"]
   workflow_dispatch:
 
 permissions:
@@ -34,6 +35,15 @@ jobs:
           mkdir _site
           printf '%s\n' '<!doctype html><title>Yurt rustup dist</title><h1>Yurt rustup dist</h1>' > _site/index.html
           [[ ! -d dist ]] || cp -R dist _site/
+      # The wheels are release assets; only their index is on Pages. Every deploy
+      # replaces the whole site, so each one writes it again.
+      - name: Index the wheels
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/pages.json"
+          jq 'add' "$RUNNER_TEMP/pages.json" > "$RUNNER_TEMP/releases.json"
+          python3 -I tools/wheelhouse.py index --releases "$RUNNER_TEMP/releases.json" --into _site/wheels
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
