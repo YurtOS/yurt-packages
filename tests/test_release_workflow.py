@@ -246,6 +246,7 @@ class ReleaseWorkflowTest(unittest.TestCase):
             "repo_signing.py regenerate-index --legacy tools/legacy_placeholder_bundles.txt",
             'cosign sign-blob --yes --bundle "${archive}.bundle" "$archive"',
             "cosign sign-blob --yes --bundle index.json.bundle index.json",
+            """cp index.json.bundle "index-bundles/$(sha256sum index.json | cut -d' ' -f1).bundle\"""",
             "repo_signing.py check --strict --cosign cosign",
             "repo_signing.py prune-legacy",
             "git commit",

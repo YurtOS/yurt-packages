@@ -304,6 +304,13 @@ class RepoTest(unittest.TestCase):
         payload = (self.root / rel).read_bytes()
         (self.root / f"{rel}.bundle").write_bytes(encode(bundle(payload, signer=signer)))
 
+    def name_index_bundle(self) -> Path:
+        """Copy index.json.bundle to the path named by the hash of index.json."""
+        path = self.root / f"index-bundles/{self.sha('index.json')}.bundle"
+        path.parent.mkdir(exist_ok=True)
+        path.write_bytes((self.root / "index.json.bundle").read_bytes())
+        return path
+
     def release(self, now: str = "2026-10-26T00:00:00Z") -> None:
         """What release.yml does, with the fake cosign."""
         to_sign = rs.plan(self.root, self.legacy(), self.cosign)
@@ -311,6 +318,7 @@ class RepoTest(unittest.TestCase):
         for rel in to_sign:
             self.sign(rel)
         self.sign("index.json")
+        self.name_index_bundle()
         result = rs.check(self.root, {}, self.cosign)
         self.assertEqual(result.problems, [])
         self.assertEqual((result.legacy, result.pending), (0, 0))
@@ -395,6 +403,38 @@ class RepoTest(unittest.TestCase):
         self.assertEqual(self.problems({}), [f"{self.A}.bundle: deleted after ('busybox', '1.37.0', 'yurt_0') was signed"])
         with self.assertRaises(rs.SigningError):
             rs.plan(self.root, {}, self.cosign)
+
+    def test_each_index_keeps_the_signature_named_by_its_hash(self) -> None:
+        self.release()
+        first = (self.root / "index.json").read_bytes()
+        self.publish("yurt_2", b"busybox 2")
+        self.release("2026-10-27T00:00:00Z")
+        self.assertNotEqual((self.root / "index.json").read_bytes(), first)
+        for index in [first, (self.root / "index.json").read_bytes()]:
+            named = self.root / f"index-bundles/{hashlib.sha256(index).hexdigest()}.bundle"
+            self.assertIsNone(rs.verify(named.read_bytes(), index, rs.open_cosign(self.cosign)))
+        self.assertEqual(self.problems({}), [])
+
+    def test_a_hash_named_bundle_that_is_not_its_index_s_signature_is_refused(self) -> None:
+        self.release()
+        first = self.root / f"index-bundles/{self.sha('index.json')}.bundle"
+        self.publish("yurt_2", b"busybox 2")
+        self.release("2026-10-27T00:00:00Z")
+        good = first.read_bytes()
+        first.write_bytes((self.root / "index.json.bundle").read_bytes())  # another index's signature
+        name = first.relative_to(self.root).as_posix()
+        self.assertEqual(self.problems({}), [f"{name}: not the signature of the signed index it is named after"])
+        first.unlink()
+        first.symlink_to("../index.json.bundle")
+        self.assertEqual(self.problems({}), [f"{name}: not the signature of the signed index it is named after"])
+        first.unlink()
+        self.assertEqual(self.problems({}), [])  # an old one may be deleted
+        for name in [f"index-bundles/{'0' * 64}.bundle", "index-bundles/notes.bundle", f"index-bundles/x/{first.name}"]:
+            with self.subTest(name=name):
+                (self.root / name).parent.mkdir(exist_ok=True)
+                (self.root / name).write_bytes(good)
+                self.assertEqual(self.problems({}), [f"{name}: not the signature of the signed index it is named after"])
+                (self.root / name).unlink()
 
     def test_moving_a_signed_archive_under_a_new_release_name_is_refused(self) -> None:
         self.release()
@@ -975,8 +1015,11 @@ class RepoTest(unittest.TestCase):
         run("regenerate-index", "--legacy", legacy, "--cosign", self.cosign, "--now", "2026-10-25T00:00:00Z")
         for rel in to_sign + ["index.json"]:
             subprocess.run([self.cosign, "sign-blob", "--yes", "--bundle", str(self.root / f"{rel}.bundle"), str(self.root / rel)], check=True)
+        self.assertIn("no signature named by the hash of index.json", run("check", "--strict", "--cosign", self.cosign, code=1))
+        named = self.name_index_bundle()
         self.assertIn("ok: 4 valid bundles, 0 legacy placeholders, 0 pending archives", run("check", "--strict", "--cosign", self.cosign))
         index = (self.root / "index.json").read_bytes()
+        named.unlink()  # index.json changes below
         copy = self.root / json.loads(index)["packages"]["zsh"]["url"]
         copy.rename(self.root / "moved")
         self.assertIn("names no metadata copy for zsh", run("check", "--strict", "--cosign", self.cosign, code=1))
