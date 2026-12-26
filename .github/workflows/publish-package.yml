@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       package:
-        description: "Package port to build and publish. python-set: the Python set (python, numpy, pyzmq, jupyter-kernel, python-seal, python-dev), built once and published in one commit"
+        description: "Package port to build and publish. python-set: the Python set (python, numpy, pyzmq, jupyter-kernel, python-seal, python-dev, python-browser), built once and published in one commit"
         required: true
         type: choice
         options:
@@ -93,12 +93,13 @@ concurrency:
 # The packages this run publishes: the chosen one, or for `python-set` the
 # Python set. python's interpreter links numpy's and pyzmq's C extensions,
 # python-seal runs python's standard library and python-dev holds python's
-# headers and libpython, so the set shares one yurt_N build and one cpython
-# build: the build job builds the chain once and packs all six, and one
+# headers and libpython, and python-browser holds python's interpreter built
+# for browsers, so the set shares one yurt_N build and one cpython build: the
+# build job builds the chain once and packs all seven, and one
 # commit publishes them together. Every job reads the list from the input,
 # never from another job's outputs.
 env:
-  PACKAGES: ${{ inputs.package == 'python-set' && 'python numpy pyzmq jupyter-kernel python-seal python-dev' || inputs.package }}
+  PACKAGES: ${{ inputs.package == 'python-set' && 'python numpy pyzmq jupyter-kernel python-seal python-dev python-browser' || inputs.package }}
 
 jobs:
   # Builds the port and hands over only the archive. Everything the build
@@ -424,7 +425,9 @@ jobs:
           # python package (ports/python) is composed from; python-dev packs
           # headers and libpython from that same cpython stage. cpython-seal
           # is the C-only sealable interpreter python-seal packs; its build
-          # checks the kernel would admit it. cpython's _ctypes links libffi,
+          # checks the kernel would admit it. cpython-browser makes
+          # python-browser's interpreter from the module the cpython step
+          # linked. cpython's _ctypes links libffi,
           # and cpython builds without _ctypes when libffi's stage is missing
           # (yurt-ports#225). perl links zlib and bzip2, bash ncurses.
           case "$PACKAGE" in
@@ -435,7 +438,7 @@ jobs:
             mariadb-connector-c) ports="zlib openssl" ;;
             libpq) ports="openssl" ;;
             git) ports="zlib gmp nettle libtasn1 gnutls" ;;
-            python-set) ports="zlib bzip2 xz openssl libzmq sqlite libffi cpython-base pyzmq numpy cpython cpython-seal" ;;
+            python-set) ports="zlib bzip2 xz openssl libzmq sqlite libffi cpython-base pyzmq numpy cpython cpython-seal cpython-browser" ;;
             perl) ports="zlib bzip2" ;;
             bash) ports="ncurses" ;;
             # rusqlite is not bundled on wasm32: pkg links the sqlite stage.
