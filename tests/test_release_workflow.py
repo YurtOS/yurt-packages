@@ -436,7 +436,7 @@ class PublishPackagePortsTest(unittest.TestCase):
 
     def test_what_clang_depends_on_is_publishable(self) -> None:
         # pkg skips a release whose dependencies the index lacks: without these two it
-        # installs an old clang and says nothing.
+        # installs an old clang and does not say why.
         trigger = self.wf.get("on", self.wf.get(True))
         options = trigger["workflow_dispatch"]["inputs"]["package"]["options"]
         for package in ["binaryen", "yurt-wasm-postlink"]:
@@ -446,6 +446,9 @@ class PublishPackagePortsTest(unittest.TestCase):
         self.assertEqual(checkout["if"], "inputs.package == 'yurt-wasm-postlink'")
         self.assertEqual(checkout["with"]["repository"], "YurtOS/yurt-toolchain")
         self.assertEqual(checkout["with"]["fetch-depth"], 0)
+        self.assertEqual(checkout["with"]["token"], "${{ secrets.PACKAGE_READ_TOKEN }}")
+        names = [step.get("name") for step in self.steps]
+        self.assertLess(names.index("Check out yurt-toolchain"), names.index("Build package artifact"))
         self.assertEqual(
             self.step("Build package artifact")["env"]["YURT_TOOLCHAIN_SOURCE"],
             "${{ github.workspace }}/" + checkout["with"]["path"],
