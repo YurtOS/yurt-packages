@@ -172,6 +172,9 @@ a sandbox picks up a new build with `pkg update` / `pkg upgrade`. Notes:
   it from the Python set's `yurt_5` on (yurt-ports#391), so publish `libffi`
   before that set. Its first build is `1`, which pkg ranks as 0: give a
   rebuild of 3.8.0 the build `yurt_1` (with `allow_new_build`).
+- `libjpeg-turbo` is the headers, a position-independent `libjpeg.a` and
+  `libjpeg.pc` that pip compiles Pillow against, together with `zlib`'s
+  `yurt_2` or newer. No package has to be published before it.
 - `reference-lapack` is the static Reference BLAS, CBLAS and LAPACK archives
   (with the Flang runtime they link) that NumPy links, built in Yurt from
   yurt-ports' `ports/reference-lapack` with the pinned Yurt CLI and image and
