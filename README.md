@@ -127,14 +127,16 @@ package publishes on its own: no image or playground release is involved, and
 a sandbox picks up a new build with `pkg update` / `pkg upgrade`. Notes:
 
 - **The Python set** (`python`, `numpy`, `pyzmq`, `jupyter-kernel`,
-  `python-seal`, `python-dev`) is the exception. `python`'s interpreter has
+  `python-seal`, `python-dev`, `python-browser`) is the exception. `python`'s interpreter has
   NumPy's and pyzmq's C extensions linked in, the `numpy` and `pyzmq` packages
   hold only the Python files that go with them, `python-seal` (the
   playground's Suspend/Resume interpreter) runs `python`'s standard library,
-  and `python-dev` holds the headers and static libpython of `python`'s
-  cpython build, for compiling extensions. So the six publish together: the
+  `python-dev` holds the headers and static libpython of `python`'s
+  cpython build, for compiling extensions, and `python-browser` is
+  `python`'s interpreter built for browsers, which the playground puts in its
+  place (needs guest SDK 0.0.62). So the seven publish together: the
   one `package: python-set` choice builds them in one run from one yurt-ports
-  commit (the same `ports_sha`) and publishes all six archives in one commit,
+  commit (the same `ports_sha`) and publishes all seven archives in one commit,
   with the one `yurt_N` build they share in yurt-ports, which marks the set;
   none of them can be dispatched alone. The playground installs
   the newest build the first four have, and a suspended notebook resumes only
@@ -152,11 +154,12 @@ a sandbox picks up a new build with `pkg update` / `pkg upgrade`. Notes:
     in (`cpython`) and the C-only sealable interpreter (`cpython-seal`),
     whose build fails if the kernel's checkpoint admission would refuse it.
     libffi needs yurt-ports#386 on the commit being built.
-  - It then packs the six from those stages: `python` the interpreter,
+  - It then packs the seven from those stages: `python` the interpreter,
     `numpy` and `pyzmq` their Python files (their stages are not rebuilt),
     `python-dev` the headers, `libpython3.14.a`,
     `config-3.14-wasm32-linux-musl` and pkg-config files of the cpython
-    stage, and `python-seal` the sealable interpreter.
+    stage, `python-seal` the sealable interpreter and `python-browser` the
+    one for browsers (`cpython-browser`).
 - `jupyter-kernel` fetches the pinned, public `jupyter-payload-v0.0.1`
   release of this repository; nothing is built.
 - `pip` (`26.1.0`, pip 26.1 spelled as SemVer) takes pip from that same
