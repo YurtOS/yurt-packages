@@ -130,6 +130,19 @@
       },
       "depends": [],
       "yanked": false
+    },
+    {
+      "version": "3.14.7",
+      "build": "yurt_10",
+      "url": "artifacts/python-seal/3.14.7/python-seal-3.14.7-yurt_10.yurtpkg",
+      "sha256": "e645b4759efa2c13bc22c5dd71106026b92aba383c1659e56be7ba5a106362f0",
+      "size": 15576415,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false
     }
   ]
 }
