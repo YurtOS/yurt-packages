@@ -366,7 +366,7 @@ class PublishPackagePortsTest(unittest.TestCase):
         # interpreter (without its stage cpython builds with _ctypes disabled and only
         # `import ctypes` would tell); numpy and pyzmq against cpython-base (their own build.sh
         # outside port-cache.sh would look for cpython's full stage); cpython, which links
-        # their extensions in and whose stage python and python-dev pack; and the C-only
+        # their extensions in and whose stage python and python-dev pack; and the
         # sealable interpreter python-seal packs, its admission check included.
         self.assertIn(
             'python-set) ports="zlib bzip2 xz openssl libzmq sqlite libffi cpython-base pyzmq numpy cpython cpython-seal" ;;',
