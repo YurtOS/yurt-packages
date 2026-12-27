@@ -1,0 +1,45 @@
+{
+  "name": "gemini-cli",
+  "versions": [
+    {
+      "version": "0.64.0",
+      "build": "yurt_0",
+      "url": "artifacts/gemini-cli/0.64.0/gemini-cli-0.64.0-yurt_0.yurtpkg",
+      "sha256": "37a2cab4ac930464ad9bb824a729189ab4c80a11569938cb0aceccbc56ac7e6c",
+      "size": 17026025,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [
+        {
+          "name": "node",
+          "req": "^22.23"
+        }
+      ],
+      "yanked": false
+    },
+    {
+      "version": "0.64.0",
+      "build": "yurt_1",
+      "url": "artifacts/gemini-cli/0.64.0/gemini-cli-0.64.0-yurt_1.yurtpkg",
+      "sha256": "e0c0b19619624440aa05d53dba3c5521ea9a784ca69cc842f67c533cba547a36",
+      "size": 17026036,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [
+        {
+          "name": "bash",
+          "req": "^5.3.20"
+        },
+        {
+          "name": "node",
+          "req": "^22.23"
+        }
+      ],
+      "yanked": false
+    }
+  ]
+}
