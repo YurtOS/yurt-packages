@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "index_version": 196,
-  "generated_at": "2026-12-26T22:36:04Z",
-  "expires_at": "2027-01-02T22:36:04Z",
+  "index_version": 197,
+  "generated_at": "2026-12-27T05:57:05Z",
+  "expires_at": "2027-01-03T05:57:05Z",
   "packages": {
     "bash": {
       "sha256": "22e5aab66a0d35ecaefcad75998a6a9147aaa850fc5b661e3903febf7361a63c",
@@ -90,9 +90,9 @@
       "url": "packages/by-hash/7da8cb4467148b6d5441844fc92dc24b5800109c479e0fd865b7b6c45a654eef.json"
     },
     "jupyter-kernel": {
-      "sha256": "9ebe85cc1f28dcdb18049fea0ebce3b496c6a7b63328f4b0c4c2451c70b1b05d",
-      "size": 6469,
-      "url": "packages/by-hash/9ebe85cc1f28dcdb18049fea0ebce3b496c6a7b63328f4b0c4c2451c70b1b05d.json"
+      "sha256": "9b06af82f5494dd78b8c4f1dd6133c3fbfafe8baadebb58cb9fec3a841e231c7",
+      "size": 7190,
+      "url": "packages/by-hash/9b06af82f5494dd78b8c4f1dd6133c3fbfafe8baadebb58cb9fec3a841e231c7.json"
     },
     "lazygit": {
       "sha256": "6eccf449c1dea2cbb48f67858c595386532d5ffd93ef53f67858a19c70d64596",
@@ -140,9 +140,9 @@
       "url": "packages/by-hash/cf6b833d6a2e0d0ef15368817e142fff94bd4710aca8edde2119177a4278058f.json"
     },
     "numpy": {
-      "sha256": "05210946b6fe53c3c95dada2f0bcc60bab91b76172deb984d0d0aa28130aacbe",
-      "size": 5073,
-      "url": "packages/by-hash/05210946b6fe53c3c95dada2f0bcc60bab91b76172deb984d0d0aa28130aacbe.json"
+      "sha256": "8cb33c56102fd2287a579bb25c5efc743edf7c3b5df241c3ac04c05ac430763f",
+      "size": 5632,
+      "url": "packages/by-hash/8cb33c56102fd2287a579bb25c5efc743edf7c3b5df241c3ac04c05ac430763f.json"
     },
     "openssl": {
       "sha256": "5b54fa6938be2f761fdf6465f20426f6701eb561eb608dfb290c2c9196ed9a7a",
@@ -175,9 +175,9 @@
       "url": "packages/by-hash/50ad4cfe87b8c4ac04d9b1a1a70eb53743a0b4fb7ed9b9a828e34c2bbb4fd0d3.json"
     },
     "python": {
-      "sha256": "1377dd96d713ab20bc566105285caa7a5de715fb982201ff5b954b16948fc223",
-      "size": 5822,
-      "url": "packages/by-hash/1377dd96d713ab20bc566105285caa7a5de715fb982201ff5b954b16948fc223.json"
+      "sha256": "ae07f55a3f71c74f81a30055f1540abb10a1744e02578d068d1ad721252ca44a",
+      "size": 6472,
+      "url": "packages/by-hash/ae07f55a3f71c74f81a30055f1540abb10a1744e02578d068d1ad721252ca44a.json"
     },
     "python-build-tools": {
       "sha256": "bd1fa0d852a80d8903600301dbda82d746f1e9d05f852b960bfe235786a1f7e6",
@@ -185,19 +185,19 @@
       "url": "packages/by-hash/bd1fa0d852a80d8903600301dbda82d746f1e9d05f852b960bfe235786a1f7e6.json"
     },
     "python-dev": {
-      "sha256": "ac190861049480fe4845360a3ede415a4fa3f0415485ce0ef4c33a1ede608ebc",
-      "size": 6125,
-      "url": "packages/by-hash/ac190861049480fe4845360a3ede415a4fa3f0415485ce0ef4c33a1ede608ebc.json"
+      "sha256": "0022c2a364d0accea9f8a211b296716ae6021bef4db3661d5e1e15cd7bad385b",
+      "size": 7009,
+      "url": "packages/by-hash/0022c2a364d0accea9f8a211b296716ae6021bef4db3661d5e1e15cd7bad385b.json"
     },
     "python-seal": {
-      "sha256": "a00888182a9e4402badec56b946f86d924e31a611e8906aed08af1b2fc741ac6",
-      "size": 4502,
-      "url": "packages/by-hash/a00888182a9e4402badec56b946f86d924e31a611e8906aed08af1b2fc741ac6.json"
+      "sha256": "387819dfa0b26e5193f36fdc78ca9305dca1bfe3a8bf5fa6f8ca5a21c08d6db1",
+      "size": 4997,
+      "url": "packages/by-hash/387819dfa0b26e5193f36fdc78ca9305dca1bfe3a8bf5fa6f8ca5a21c08d6db1.json"
     },
     "pyzmq": {
-      "sha256": "00f713a174876bf2b0d4c6163f9452ec49ce14bafbfce43622f86112641f9b87",
-      "size": 5082,
-      "url": "packages/by-hash/00f713a174876bf2b0d4c6163f9452ec49ce14bafbfce43622f86112641f9b87.json"
+      "sha256": "c5b68936f17fedd7f52179672a64106c038956e6a95dd6948fa2a686acb282d7",
+      "size": 5642,
+      "url": "packages/by-hash/c5b68936f17fedd7f52179672a64106c038956e6a95dd6948fa2a686acb282d7.json"
     },
     "reference-lapack": {
       "sha256": "75079abdbabd73aab809a09c197b7786b21eb7cb63cc94a12bd509bd880a531f",
