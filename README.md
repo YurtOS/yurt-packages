@@ -201,6 +201,10 @@ a sandbox picks up a new build with `pkg update` / `pkg upgrade`. Notes:
   of the private YurtOS/yurt-pypi, which its port fetches with `gh` using
   `PACKAGE_READ_TOKEN`. `python-dev` depends on it, so publish it before the
   first Python set built from a yurt-ports commit with that dependency.
+- `clang` depends on `yurt-wasm-postlink`, and both on `binaryen`. Publish
+  `binaryen`, then `yurt-wasm-postlink`, before a `clang` that needs new versions
+  of them: an unpinned `pkg install` passes over a release whose dependencies are
+  not in the index and installs an older one, without saying why.
 - `perl` cross-builds with perl-cross, which needs a Linux runner (it does).
 - `tzdata`'s version is the IANA release as SemVer: 2026.6.0 is 2026f.
   `eudev` has `udevadm` and a static `libudev`, and no `udevd`.
