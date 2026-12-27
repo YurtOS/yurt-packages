@@ -92,7 +92,8 @@ concurrency:
 
 # The packages this run publishes: the chosen one, or for `python-set` the
 # Python set. python's interpreter links numpy's and pyzmq's C extensions,
-# python-seal holds a copy of python's standard library and of NumPy, and
+# python-seal holds a copy of python's standard library, NumPy, pyzmq and
+# jupyter-kernel's Python files, and
 # python-dev holds python's headers and libpython, so the set shares one
 # yurt_N build and one cpython build: the build job builds the chain once and
 # packs all six, and one commit publishes them together. Every job reads the
@@ -423,9 +424,10 @@ jobs:
           # cpython step links their extensions into the interpreter the
           # python package (ports/python) is composed from; python-dev packs
           # headers and libpython from that same cpython stage. cpython-seal
-          # is the sealable interpreter, with NumPy but not pyzmq, that
-          # python-seal packs with cpython's standard library and numpy's
-          # Python files; its build checks the kernel would admit it.
+          # is the sealable interpreter, with NumPy and pyzmq, that
+          # python-seal packs with cpython's standard library and the Python
+          # files of numpy, pyzmq and jupyter-kernel; its build checks the
+          # kernel would admit it.
           # cpython's _ctypes links libffi, and cpython builds without _ctypes
           # when libffi's stage is missing (yurt-ports#225). perl links zlib
           # and bzip2, bash ncurses.

@@ -137,8 +137,9 @@ a sandbox picks up a new build with `pkg update` / `pkg upgrade`. Notes:
   `python-seal`, `python-dev`) is the exception. `python`'s interpreter has
   NumPy's and pyzmq's C extensions linked in, the `numpy` and `pyzmq` packages
   hold only the Python files that go with them, `python-seal` (the
-  playground's Suspend/Resume interpreter, from `yurt_9` on with NumPy) holds a
-  copy of `python`'s standard library and of NumPy's Python files, and
+  playground's Suspend/Resume interpreter, with NumPy from `yurt_9` on and with
+  pyzmq and ipykernel from `yurt_10` on) holds a copy of `python`'s standard
+  library and of the Python files of `numpy`, `pyzmq` and `jupyter-kernel`, and
   `python-dev` holds the headers and static libpython of `python`'s
   cpython build, for compiling extensions. So the six publish together: the
   one `package: python-set` choice builds them in one run from one yurt-ports
@@ -157,15 +158,15 @@ a sandbox picks up a new build with `pkg update` / `pkg upgrade`. Notes:
     extensions compile against (`cpython-base`), pyzmq, numpy (which links
     the `reference-lapack` release `pins/reference-lapack.json` names; see
     below), the interpreter with them linked
-    in (`cpython`) and the sealable interpreter, which has NumPy but not pyzmq
+    in (`cpython`) and the sealable interpreter, which has NumPy and pyzmq
     (`cpython-seal`), whose build fails if the kernel's checkpoint admission
     would refuse it. libffi needs yurt-ports#386 on the commit being built.
   - It then packs the six from those stages: `python` the interpreter,
     `numpy` and `pyzmq` their Python files (their stages are not rebuilt),
     `python-dev` the headers, `libpython3.14.a`,
     `config-3.14-wasm32-linux-musl` and pkg-config files of the cpython
-    stage, and `python-seal` the sealable interpreter with its standard library
-    and NumPy.
+    stage, and `python-seal` the sealable interpreter with its standard library,
+    NumPy, pyzmq and ipykernel.
 - `jupyter-kernel` fetches the pinned, public `jupyter-payload-v0.0.1`
   release of this repository; nothing is built.
 - `pip` (`26.1.0`, pip 26.1 spelled as SemVer) takes pip from that same
