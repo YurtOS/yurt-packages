@@ -60,8 +60,8 @@ publish of the same package, or its removal; dispatch the publish again on the
 new main if it should still go out.
 
 **Publish when the version changes.** Archives are committed to git, so every
-publish grows the repository for good (the Python set adds about 45 MB, and
-`python-dev` another 38 MB). Before
+publish grows the repository for good (the Python set adds about 59 MB, and
+`python-dev` another 21 MB). Before
 anything is built, the workflow's "Publish only a new version" step
 (`tools/publish_policy.py`) compares the port's `yurt-pack.toml` with
 `packages/<name>.json`:
