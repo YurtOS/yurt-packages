@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "index_version": 234,
-  "generated_at": "2026-12-28T06:45:48Z",
-  "expires_at": "2027-01-04T06:45:48Z",
+  "index_version": 235,
+  "generated_at": "2026-12-28T06:55:10Z",
+  "expires_at": "2027-01-04T06:55:10Z",
   "packages": {
     "bash": {
       "sha256": "770c4b0fefc6383010a91ecda2dbf5d010843d7a23a25ec4600e33db5c9fe351",
@@ -230,9 +230,9 @@
       "url": "packages/by-hash/3ee15cd5709ca88a59f6f655bb5e77839943e835f0bde511555da8fd65e80c06.json"
     },
     "tini": {
-      "sha256": "d96af145f57f2c51b04a395bfaca724e67f0116c3838abe5c33cc799a8787f94",
-      "size": 519,
-      "url": "packages/by-hash/d96af145f57f2c51b04a395bfaca724e67f0116c3838abe5c33cc799a8787f94.json"
+      "sha256": "b57adfed7d7404f0fb5128bef4c52bdd0a3a6721b7c69f24902bce0d1af8bdbc",
+      "size": 997,
+      "url": "packages/by-hash/b57adfed7d7404f0fb5128bef4c52bdd0a3a6721b7c69f24902bce0d1af8bdbc.json"
     },
     "tzdata": {
       "sha256": "57b7212ab772722366c7fc4b2435bf414e44edb39dae66725c3256fa814554aa",
