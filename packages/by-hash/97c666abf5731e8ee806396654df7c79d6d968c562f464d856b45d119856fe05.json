@@ -1,0 +1,41 @@
+{
+  "name": "yurt-wasm-postlink",
+  "versions": [
+    {
+      "version": "0.0.1",
+      "build": "yurt_0",
+      "url": "artifacts/yurt-wasm-postlink/0.0.1/yurt-wasm-postlink-0.0.1-yurt_0.yurtpkg",
+      "sha256": "7aa5a6f4a498ebb19fe035c22619bc123f72d73c41c1a0c1249d7c6658ff485e",
+      "size": 2334140,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [
+        {
+          "name": "binaryen",
+          "req": "^132.0.0"
+        }
+      ],
+      "yanked": false
+    },
+    {
+      "version": "0.0.1",
+      "build": "yurt_1",
+      "url": "artifacts/yurt-wasm-postlink/0.0.1/yurt-wasm-postlink-0.0.1-yurt_1.yurtpkg",
+      "sha256": "07e0affe8642bab015b371a4433ee1affd25050aad00d59896f7430da0d1967f",
+      "size": 2336978,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [
+        {
+          "name": "binaryen",
+          "req": "^132.0.0"
+        }
+      ],
+      "yanked": false
+    }
+  ]
+}

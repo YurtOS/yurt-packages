@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "index_version": 204,
-  "generated_at": "2026-12-27T19:32:48Z",
-  "expires_at": "2027-01-03T19:32:48Z",
+  "index_version": 208,
+  "generated_at": "2026-12-28T00:50:39Z",
+  "expires_at": "2027-01-04T00:50:39Z",
   "packages": {
     "bash": {
       "sha256": "22e5aab66a0d35ecaefcad75998a6a9147aaa850fc5b661e3903febf7361a63c",
@@ -10,9 +10,9 @@
       "url": "packages/by-hash/22e5aab66a0d35ecaefcad75998a6a9147aaa850fc5b661e3903febf7361a63c.json"
     },
     "binaryen": {
-      "sha256": "d16a2f5ed56191867f00b2db22b0cf566ce65bf2e7123b4aa5542f77cd135c1b",
-      "size": 536,
-      "url": "packages/by-hash/d16a2f5ed56191867f00b2db22b0cf566ce65bf2e7123b4aa5542f77cd135c1b.json"
+      "sha256": "7df2e2b47855670f2144db8e56872cae2ada67370d651fa3b0ae027044dd2442",
+      "size": 1027,
+      "url": "packages/by-hash/7df2e2b47855670f2144db8e56872cae2ada67370d651fa3b0ae027044dd2442.json"
     },
     "btop": {
       "sha256": "1089542539019861de00ccc5264ab4ad20aaa0e33c057ebcee77abe42884346c",
@@ -30,9 +30,9 @@
       "url": "packages/by-hash/8e40103771b64950b29d62cd7f238a606d6e3acbd590e110b086e2b9cac3aba0.json"
     },
     "clang": {
-      "sha256": "08ed2e8636dc25c836994746d9cb6e89f884738456370e6c3136e50d56f9d793",
-      "size": 3111,
-      "url": "packages/by-hash/08ed2e8636dc25c836994746d9cb6e89f884738456370e6c3136e50d56f9d793.json"
+      "sha256": "0e165e360c8f1d5e49041a15d82e3122e90e97f30ce57de3c07fa6f72f06977f",
+      "size": 3766,
+      "url": "packages/by-hash/0e165e360c8f1d5e49041a15d82e3122e90e97f30ce57de3c07fa6f72f06977f.json"
     },
     "curl-dev": {
       "sha256": "cea6c3e1225b3009727458397b50dfcbb1fda3349f581daf69a70dd9cea2a303",
@@ -55,9 +55,9 @@
       "url": "packages/by-hash/636c2fbeefc76480423bac7a5c8983d91dee0c0c9a4baed2886dfbb99d1b111e.json"
     },
     "flang": {
-      "sha256": "1c2c25b867cd55df9c337acd6e9e1345a7e9f8736e9b69d23e3cd02e716e5784",
-      "size": 2457,
-      "url": "packages/by-hash/1c2c25b867cd55df9c337acd6e9e1345a7e9f8736e9b69d23e3cd02e716e5784.json"
+      "sha256": "7880cf5888b29297b94c4aa35c2edfdac43ca14c12640bf4ae866554a83803e1",
+      "size": 2940,
+      "url": "packages/by-hash/7880cf5888b29297b94c4aa35c2edfdac43ca14c12640bf4ae866554a83803e1.json"
     },
     "gemini-cli": {
       "sha256": "3cbb55e784c84e4fb26c57fbfba61baf4e49ce3b5fe6c8073b4772089f668d0c",
@@ -240,9 +240,9 @@
       "url": "packages/by-hash/b73904189974f6c2fe5218729028d6abb30175bd3f41058f6d7d7ffcae41ead0.json"
     },
     "yurt-wasm-postlink": {
-      "sha256": "66f70052ccf81ab4ffe7e63ae89063c4296ee160e743f785fb8048cbfa480937",
-      "size": 645,
-      "url": "packages/by-hash/66f70052ccf81ab4ffe7e63ae89063c4296ee160e743f785fb8048cbfa480937.json"
+      "sha256": "97c666abf5731e8ee806396654df7c79d6d968c562f464d856b45d119856fe05",
+      "size": 1235,
+      "url": "packages/by-hash/97c666abf5731e8ee806396654df7c79d6d968c562f464d856b45d119856fe05.json"
     },
     "yurtos-x86": {
       "sha256": "106f8e939f5fa1b6d492d057e1a1886df20c9e8092cfd6d8f3dac1130952f513",

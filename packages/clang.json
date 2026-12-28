@@ -87,6 +87,28 @@
         }
       ],
       "yanked": false
+    },
+    {
+      "version": "23.1.7",
+      "build": "yurt_6",
+      "url": "artifacts/clang/23.1.7/clang-23.1.7-yurt_6.yurtpkg",
+      "sha256": "df23052029bc52fea9ba9056e67661e70212a32258107a364fb45a212dd339a6",
+      "size": 57197866,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [
+        {
+          "name": "binaryen",
+          "req": "^132.0.1"
+        },
+        {
+          "name": "yurt-wasm-postlink",
+          "req": "^0.0.1"
+        }
+      ],
+      "yanked": false
     }
   ]
 }
