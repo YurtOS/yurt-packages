@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "index_version": 231,
-  "generated_at": "2026-12-28T06:08:05Z",
-  "expires_at": "2027-01-04T06:08:05Z",
+  "index_version": 232,
+  "generated_at": "2026-12-28T06:20:52Z",
+  "expires_at": "2027-01-04T06:20:52Z",
   "packages": {
     "bash": {
       "sha256": "770c4b0fefc6383010a91ecda2dbf5d010843d7a23a25ec4600e33db5c9fe351",
@@ -170,9 +170,9 @@
       "url": "packages/by-hash/52c512c1953f519f0ede8e71eb14706e85a429dbb233e813d68dced0b90d36fb.json"
     },
     "pkg": {
-      "sha256": "8b13ff70c93b7d921765d0510f38714af6ecfe4d8e1715f99c39ce83f1f7e272",
-      "size": 4294,
-      "url": "packages/by-hash/8b13ff70c93b7d921765d0510f38714af6ecfe4d8e1715f99c39ce83f1f7e272.json"
+      "sha256": "ab04ea71068225c3498760b5840708ba0cf01e34a4fc6e05ef3c633e6d836cce",
+      "size": 4771,
+      "url": "packages/by-hash/ab04ea71068225c3498760b5840708ba0cf01e34a4fc6e05ef3c633e6d836cce.json"
     },
     "pkgconf": {
       "sha256": "b0a9811815460b55192d78a37e0da5ad26d06f242a16a491bac9933bb4d6d80a",
