@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "index_version": 218,
-  "generated_at": "2026-12-28T03:21:06Z",
-  "expires_at": "2027-01-04T03:21:06Z",
+  "index_version": 219,
+  "generated_at": "2026-12-28T03:34:43Z",
+  "expires_at": "2027-01-04T03:34:43Z",
   "packages": {
     "bash": {
       "sha256": "22e5aab66a0d35ecaefcad75998a6a9147aaa850fc5b661e3903febf7361a63c",
@@ -35,9 +35,9 @@
       "url": "packages/by-hash/0e165e360c8f1d5e49041a15d82e3122e90e97f30ce57de3c07fa6f72f06977f.json"
     },
     "curl-dev": {
-      "sha256": "cea6c3e1225b3009727458397b50dfcbb1fda3349f581daf69a70dd9cea2a303",
-      "size": 691,
-      "url": "packages/by-hash/cea6c3e1225b3009727458397b50dfcbb1fda3349f581daf69a70dd9cea2a303.json"
+      "sha256": "b0610290f67fabfcc7ddde07b2bdb31b22f66aefe9daf9a87deb4a92cd63f7bb",
+      "size": 1337,
+      "url": "packages/by-hash/b0610290f67fabfcc7ddde07b2bdb31b22f66aefe9daf9a87deb4a92cd63f7bb.json"
     },
     "datasette": {
       "sha256": "6fced87d0ff907a89907c91e327d7ef737b08bd806496be7c58e02ee8d765112",
