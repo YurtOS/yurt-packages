@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "index_version": 232,
-  "generated_at": "2026-12-28T06:20:52Z",
-  "expires_at": "2027-01-04T06:20:52Z",
+  "index_version": 233,
+  "generated_at": "2026-12-28T06:36:09Z",
+  "expires_at": "2027-01-04T06:36:09Z",
   "packages": {
     "bash": {
       "sha256": "770c4b0fefc6383010a91ecda2dbf5d010843d7a23a25ec4600e33db5c9fe351",
@@ -160,9 +160,9 @@
       "url": "packages/by-hash/935678d1f33cc9bfe5fb35185368331b70589e470bb5a1ab07f593073ab9c2bc.json"
     },
     "perl": {
-      "sha256": "44fc2f824e9a4bdeaba403ae644933776d97e3278a60e43a188d26a82de2d6d1",
-      "size": 1965,
-      "url": "packages/by-hash/44fc2f824e9a4bdeaba403ae644933776d97e3278a60e43a188d26a82de2d6d1.json"
+      "sha256": "2326f1b6cc0092505e200ae49020d5159d79071c67b7c6a1fb368f2858ba673f",
+      "size": 2446,
+      "url": "packages/by-hash/2326f1b6cc0092505e200ae49020d5159d79071c67b7c6a1fb368f2858ba673f.json"
     },
     "pip": {
       "sha256": "52c512c1953f519f0ede8e71eb14706e85a429dbb233e813d68dced0b90d36fb",
