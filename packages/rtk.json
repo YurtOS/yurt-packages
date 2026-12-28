@@ -26,6 +26,19 @@
       },
       "depends": [],
       "yanked": false
+    },
+    {
+      "version": "0.50.0",
+      "build": "yurt_3",
+      "url": "artifacts/rtk/0.50.0/rtk-0.50.0-yurt_3.yurtpkg",
+      "sha256": "7b3df05d4199d9ffe5a46fc9601a58fbed52e647521c53c19101b8727ce97335",
+      "size": 4360291,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false
     }
   ]
 }
