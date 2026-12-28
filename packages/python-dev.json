@@ -278,6 +278,40 @@
         }
       ],
       "yanked": false
+    },
+    {
+      "version": "3.14.7",
+      "build": "yurt_11",
+      "url": "artifacts/python-dev/3.14.7/python-dev-3.14.7-yurt_11.yurtpkg",
+      "sha256": "ba5c823a02b176e615c73b0823332c130e90723434b00499c9a06c90032d3d9a",
+      "size": 20809802,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [
+        {
+          "name": "clang",
+          "req": "^23.1"
+        },
+        {
+          "name": "libffi",
+          "req": "^3.8"
+        },
+        {
+          "name": "python",
+          "req": "=3.14.7"
+        },
+        {
+          "name": "python-build-tools",
+          "req": "^1.0"
+        },
+        {
+          "name": "setuptools",
+          "req": "^84.2"
+        }
+      ],
+      "yanked": false
     }
   ]
 }
