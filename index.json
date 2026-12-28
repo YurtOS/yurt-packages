@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "index_version": 229,
-  "generated_at": "2026-12-28T05:34:15Z",
-  "expires_at": "2027-01-04T05:34:15Z",
+  "index_version": 230,
+  "generated_at": "2026-12-28T05:48:46Z",
+  "expires_at": "2027-01-04T05:48:46Z",
   "packages": {
     "bash": {
       "sha256": "770c4b0fefc6383010a91ecda2dbf5d010843d7a23a25ec4600e33db5c9fe351",
@@ -75,9 +75,9 @@
       "url": "packages/by-hash/164fa039b041cabe461a5d0a2683d3b3cacc51f269256dc9da53762fb49b2db5.json"
     },
     "git": {
-      "sha256": "111a1969982e0db53c4edd47a4099e770c85d85f3d20b6850e1731cfc83cb152",
-      "size": 1759,
-      "url": "packages/by-hash/111a1969982e0db53c4edd47a4099e770c85d85f3d20b6850e1731cfc83cb152.json"
+      "sha256": "45a4b691eaf23f96e452b1548f7982e91388eb3310df8ff77e31ddfbf706fe9f",
+      "size": 2332,
+      "url": "packages/by-hash/45a4b691eaf23f96e452b1548f7982e91388eb3310df8ff77e31ddfbf706fe9f.json"
     },
     "glow": {
       "sha256": "6dad5f395b542cda0d188eda65424b1e0bf5f262a9c7051b27294af43c78d490",
