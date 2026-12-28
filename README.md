@@ -406,15 +406,17 @@ The owner does this once:
 1. Create the bucket `yurt-packages`, connect `packages.yurtos.com` to it, and allow
    `GET` and `HEAD` from any origin in its CORS policy.
 2. Create an R2 API token with "Object Read & Write" for this bucket only.
-3. Set the repository secrets `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID` and
-   `R2_SECRET_ACCESS_KEY`. Until all three are set, a run ends green with the notice
-   "The mirror is not set up".
+3. Under Settings > Environments, create `r2-mirror`, with deployment branches set
+   to `main` only, and set these secrets in it: `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`
+   and `R2_SECRET_ACCESS_KEY`. Keep no copy of them among the repository's secrets.
+   Until all three are set, a run ends green with the notice "The mirror is not set
+   up".
 4. Dispatch `Mirror to R2` on `main`. The first run uploads everything (about
    2.8 GB). Then compare `https://packages.yurtos.com/index.json` with the one here.
 
-The workflow uses the secrets on `main` only. As with any repository secret, someone
-who can push a branch here could write a workflow that reads them; the token's
-narrow scope limits what that gives, and the signatures still protect clients.
+The environment is what keeps the key on `main`: any branch's workflow can read a
+repository secret, but not one in `r2-mirror`. The token's narrow scope limits what a
+leaked key gives, and the signatures still protect clients.
 
 ### When a mirror run fails
 

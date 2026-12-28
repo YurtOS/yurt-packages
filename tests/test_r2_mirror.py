@@ -375,7 +375,10 @@ class WorkflowTest(unittest.TestCase):
             "github.event.workflow_run.head_repository.full_name == 'YurtOS/yurt-packages'",
         ):
             self.assertIn(condition, self.job["if"])
-        self.assertEqual(self.workflow["concurrency"], {"group": "r2-mirror", "cancel-in-progress": False})
+        # On the job: a skipped run must not take a waiting one's place.
+        self.assertNotIn("concurrency", self.workflow)
+        self.assertEqual(self.job["concurrency"], {"group": "r2-mirror", "cancel-in-progress": False})
+        self.assertEqual(self.job["environment"], "r2-mirror")
         checkout = next(step for step in self.steps if "actions/checkout" in step.get("uses", ""))
         self.assertEqual(checkout["with"], {"ref": "main", "persist-credentials": False})
 
