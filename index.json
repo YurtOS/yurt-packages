@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "index_version": 226,
-  "generated_at": "2026-12-28T04:49:14Z",
-  "expires_at": "2027-01-04T04:49:14Z",
+  "index_version": 227,
+  "generated_at": "2026-12-28T04:59:31Z",
+  "expires_at": "2027-01-04T04:59:31Z",
   "packages": {
     "bash": {
       "sha256": "770c4b0fefc6383010a91ecda2dbf5d010843d7a23a25ec4600e33db5c9fe351",
@@ -90,9 +90,9 @@
       "url": "packages/by-hash/b8cb44c07c598c87cfaeb3298b1d1650856e67aec9a73318ba107728016c0455.json"
     },
     "jq": {
-      "sha256": "7da8cb4467148b6d5441844fc92dc24b5800109c479e0fd865b7b6c45a654eef",
-      "size": 1445,
-      "url": "packages/by-hash/7da8cb4467148b6d5441844fc92dc24b5800109c479e0fd865b7b6c45a654eef.json"
+      "sha256": "0a77a78f744eddf9e5d1fdc2bd030c268712a4084dc079e35c96404208afb454",
+      "size": 1917,
+      "url": "packages/by-hash/0a77a78f744eddf9e5d1fdc2bd030c268712a4084dc079e35c96404208afb454.json"
     },
     "jupyter-kernel": {
       "sha256": "7de5d385741553243ed2a7934ee0a4a10bf8c58bb186c9e7664ef6601ca929e4",
