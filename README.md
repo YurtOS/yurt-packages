@@ -362,6 +362,86 @@ Python, no pip, no cosign and no code from this repository.
 A push made with an app token triggers other workflows, so CI runs on
 `Release` commits too.
 
+## The mirror
+
+`https://packages.yurtos.com` serves a copy of this repository from the Cloudflare
+R2 bucket `yurt-packages`. GitHub stays the source: the mirror signs nothing, and
+a client checks the same signatures on both.
+
+`Mirror to R2` (`.github/workflows/mirror.yml`) runs `tools/r2_mirror.py` on the
+current `main` after each successful `Release`, every day at 06:43 UTC, and by
+manual dispatch on `main`. One run at a time. The script:
+
+- lists the bucket (one request per 1000 files) and uploads only files that are
+  missing or whose size or MD5 differs;
+- uploads in this order: archives, their bundles, `packages/by-hash/`,
+  `index-bundles/`, `packages/*.json`, `index.json.bundle`, and `index.json` last.
+  So every file an index names is there before the index is;
+- tries a short failure again, and stops at any other error;
+- refuses to replace an `index.json` whose `index_version` is the same or higher.
+  Each upload also succeeds only if the object is still the one that was listed;
+- refuses to replace an archive or a hash-named file: browsers keep those for a
+  year (`Cache-Control: public, max-age=31536000, immutable`). Everything else,
+  archive bundles included, gets `no-cache`;
+- deletes nothing. A file removed here stays on the mirror until the owner deletes
+  it in the bucket. If it has to go, for example for its license, delete it there
+  too.
+
+`dist/` and the wheels are not mirrored.
+
+**A half-updated index.** `index.json.bundle` and `index.json` are two uploads, so
+for a moment (or until the next run, if the second one fails) the mirror has the new
+signature with the old index. Nothing unsigned can get in. What a client sees:
+
+- `pkg` built from yurt-pkg `960e07e` (2026-12-26) or later, and the playground,
+  take the signature from `index-bundles/<sha256 of index.json>.bundle`. That file is
+  uploaded before the index and never changes, so they are not affected.
+- An older `pkg` reads `index.json.bundle`, and the signature does not match:
+  `pkg update` fails, installs nothing, and works again after the second upload.
+
+### Mirror setup
+
+The owner does this once:
+
+1. Create the bucket `yurt-packages`, connect `packages.yurtos.com` to it, and allow
+   `GET` and `HEAD` from any origin in its CORS policy.
+2. Create an R2 API token with "Object Read & Write" for this bucket only.
+3. Under Settings > Environments, create `r2-mirror`, with deployment branches set
+   to `main` only, and set these secrets in it: `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`
+   and `R2_SECRET_ACCESS_KEY`. Keep no copy of them among the repository's secrets.
+   Until all three are set, a run ends green with the notice "The mirror is not set
+   up".
+4. Dispatch `Mirror to R2` on `main`. The first run uploads everything (about
+   2.8 GB). Then compare `https://packages.yurtos.com/index.json` with the one here.
+
+The environment is what keeps the key on `main`: any branch's workflow can read a
+repository secret, but not one in `r2-mirror`. The token's narrow scope limits what a
+leaked key gives, and the signatures still protect clients.
+
+### When a mirror run fails
+
+Clients can still use GitHub, and the mirror keeps serving what it has. Nothing has
+to be undone: run the workflow again, or wait for the daily run. It continues where
+the failed one stopped. If it fails again, the last line of the log says why:
+
+- `403` or `401`: the token is wrong, expired, or not for this bucket. Make a new
+  one and set the two key secrets again.
+- `has other bytes in the bucket`: someone changed an archive or a hash-named file.
+  Find out which copy is right first. If it is the one here, delete the object in the
+  bucket, purge its URL from Cloudflare's cache, and run again.
+- `the mirror already has another index.json`: the bucket's index is as new as
+  `main`'s or newer. This should not happen, so find out who wrote it. If `main` is
+  right, delete `index.json` in the bucket and run again.
+- `changed in the bucket during this run`: something else wrote to the bucket. Run
+  again.
+- `index.json.bundle is not the signature`, `is missing`, `is not a regular file`
+  or `does not have the sha256`: `main` itself is damaged. Fix it here; `CI` should
+  be failing too.
+
+The index expires if the mirror stops being updated: clients reject one more than
+37 days old. GitHub can disable the daily schedule of a quiet repository (see
+[Signing](#signing)); check with `gh workflow view mirror.yml`.
+
 ## Python wheels
 
 pip in a Yurt sandbox finds `linux_wasm32` wheels here, because PyPI has none:
