@@ -366,10 +366,11 @@ class PublishPackagePortsTest(unittest.TestCase):
         # interpreter (without its stage cpython builds with _ctypes disabled and only
         # `import ctypes` would tell); numpy and pyzmq against cpython-base (their own build.sh
         # outside port-cache.sh would look for cpython's full stage); cpython, which links
-        # their extensions in and whose stage python and python-dev pack; and the
-        # sealable interpreter python-seal packs, its admission check included.
+        # their extensions in and whose stage python and python-dev pack; the
+        # sealable interpreter python-seal packs, its admission check included; and last
+        # cpython-browser: python's interpreter for browsers, from what the cpython step linked.
         self.assertIn(
-            'python-set) ports="zlib bzip2 xz openssl libzmq sqlite libffi cpython-base pyzmq numpy cpython cpython-seal" ;;',
+            'python-set) ports="zlib bzip2 xz openssl libzmq sqlite libffi cpython-base pyzmq numpy cpython cpython-seal cpython-browser" ;;',
             run,
         )
         self.assertEqual(deps["env"]["YURT_PORT_CACHE"], "off")
@@ -381,16 +382,16 @@ class PublishPackagePortsTest(unittest.TestCase):
         self.assertNotIn("YURT_PACKAGE_SKIP_BUILD", self.step("Build package artifact")["env"])
 
     def test_the_python_set_is_one_choice(self) -> None:
-        # The six share one yurt_N build and one cpython build, so one run publishes them.
+        # The seven share one yurt_N build and one cpython build, so one run publishes them.
         trigger = self.wf.get("on", self.wf.get(True))
         options = trigger["workflow_dispatch"]["inputs"]["package"]["options"]
         self.assertIn("python-set", options)
-        for package in ["python", "numpy", "pyzmq", "jupyter-kernel", "python-seal", "python-dev"]:
+        for package in ["python", "numpy", "pyzmq", "jupyter-kernel", "python-seal", "python-dev", "python-browser"]:
             self.assertNotIn(package, options)
         self.assertEqual(
             self.wf["env"],
             {
-                "PACKAGES": "${{ inputs.package == 'python-set' && 'python numpy pyzmq jupyter-kernel python-seal python-dev' || inputs.package }}"
+                "PACKAGES": "${{ inputs.package == 'python-set' && 'python numpy pyzmq jupyter-kernel python-seal python-dev python-browser' || inputs.package }}"
             },
         )
 

@@ -32,7 +32,7 @@ REAL_GIT = shutil.which("git")
 ARCHIVE = "artifacts/zstd/1.5.7/zstd-1.5.7-1.yurtpkg"
 ARCHIVE_TEXT = "zstd archive\n"
 ARCHIVE_SHA256 = hashlib.sha256(ARCHIVE_TEXT.encode()).hexdigest()
-# A second package in the same run (the Python set publishes six): a new build of zlib, whose
+# A second package in the same run (the Python set publishes seven): a new build of zlib, whose
 # metadata main already has, so the commit modifies packages/zlib.json instead of adding it.
 ZLIB_ARCHIVE = "artifacts/zlib/1.3.1/zlib-1.3.1-2.yurtpkg"
 ZLIB_TEXT = "zlib build 2\n"

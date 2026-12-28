@@ -418,7 +418,7 @@ class PolicyWorkflowTest(unittest.TestCase):
             )
             self.assertNotIn("${{", step["run"])
             self.assertIn('python3 yurt-packages/tools/publish_policy.py check', step["run"])
-            # Every package of the run, the Python set's six included.
+            # Every package of the run, the Python set's seven included.
             self.assertIn("for port in $PACKAGES; do", step["run"])
             self.assertIn('--manifest "yurt-ports/ports/${port}/yurt-pack.toml"', step["run"])
             self.assertIn('--allow-new-build "$ALLOW_NEW_BUILD"', step["run"])
