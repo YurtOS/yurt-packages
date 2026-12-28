@@ -52,6 +52,19 @@
       },
       "depends": [],
       "yanked": false
+    },
+    {
+      "version": "5.44.0",
+      "build": "yurt_4",
+      "url": "artifacts/perl/5.44.0/perl-5.44.0-yurt_4.yurtpkg",
+      "sha256": "9e2244167e810359a5ce0cc69a440495c4aad46b27d2b58c75043ccc0cdfdd6b",
+      "size": 22464736,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false
     }
   ]
 }
