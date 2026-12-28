@@ -65,6 +65,19 @@
       },
       "depends": [],
       "yanked": false
+    },
+    {
+      "version": "0.3.0",
+      "build": "yurt_3",
+      "url": "artifacts/mkpdf/0.3.0/mkpdf-0.3.0-yurt_3.yurtpkg",
+      "sha256": "db2443f42e9a77f4243515db10ed9e7be6c9a4e7999723a3f828f74429c6cc51",
+      "size": 72624,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false
     }
   ]
 }
