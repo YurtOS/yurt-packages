@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "index_version": 237,
-  "generated_at": "2026-12-28T07:25:43Z",
-  "expires_at": "2027-01-04T07:25:43Z",
+  "index_version": 238,
+  "generated_at": "2026-12-28T07:33:46Z",
+  "expires_at": "2027-01-04T07:33:46Z",
   "packages": {
     "bash": {
       "sha256": "770c4b0fefc6383010a91ecda2dbf5d010843d7a23a25ec4600e33db5c9fe351",
@@ -130,9 +130,9 @@
       "url": "packages/by-hash/12639c9e06ca3d15c881c7775e8f7906c119b7efa0d57ba199ebd7a69bc4f403.json"
     },
     "mkpdf": {
-      "sha256": "7a69a7e91740090b71486afa92ea860ac39b46a57f14006f6354b6e226c9ae92",
-      "size": 2425,
-      "url": "packages/by-hash/7a69a7e91740090b71486afa92ea860ac39b46a57f14006f6354b6e226c9ae92.json"
+      "sha256": "36e9840f504c58c55a774e9661124b69bd0a9e06f045d2859a89b99c48a62f90",
+      "size": 2902,
+      "url": "packages/by-hash/36e9840f504c58c55a774e9661124b69bd0a9e06f045d2859a89b99c48a62f90.json"
     },
     "ncurses": {
       "sha256": "1525788e4b01068060924159a693b73c3ed1f4e280bb03cee1dbc18dbc9d64f8",
