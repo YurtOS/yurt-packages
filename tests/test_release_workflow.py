@@ -366,11 +366,12 @@ class PublishPackagePortsTest(unittest.TestCase):
         # interpreter (without its stage cpython builds with _ctypes disabled and only
         # `import ctypes` would tell); numpy and pyzmq against cpython-base (their own build.sh
         # outside port-cache.sh would look for cpython's full stage); cpython, which links
-        # their extensions in and whose stage python and python-dev pack; the
+        # their extensions in and whose stage python and python-dev pack; matplotlib, which only
+        # the next one links; the
         # sealable interpreter python-seal packs, its admission check included; and last
         # cpython-browser: python's interpreter for browsers, from what the cpython step linked.
         self.assertIn(
-            'python-set) ports="zlib bzip2 xz openssl libzmq sqlite libffi cpython-base pyzmq numpy cpython cpython-seal cpython-browser" ;;',
+            'python-set) ports="zlib bzip2 xz openssl libzmq sqlite libffi cpython-base pyzmq numpy cpython matplotlib cpython-seal cpython-browser" ;;',
             run,
         )
         self.assertEqual(deps["env"]["YURT_PORT_CACHE"], "off")
@@ -490,7 +491,7 @@ class PublishPackagePortsTest(unittest.TestCase):
         env = self.step("Build package artifact")["env"]
         self.assertEqual(
             env["GH_TOKEN"],
-            """${{ contains(fromJSON('["node", "clang", "flang", "python-build-tools"]'), inputs.package) && secrets.PACKAGE_READ_TOKEN || '' }}""",
+            """${{ contains(fromJSON('["node", "clang", "flang", "python-build-tools", "rust"]'), inputs.package) && secrets.PACKAGE_READ_TOKEN || '' }}""",
         )
 
     def test_new_packages_are_choices_and_sudo_is_not(self) -> None:

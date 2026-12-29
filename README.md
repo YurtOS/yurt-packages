@@ -160,16 +160,18 @@ a sandbox picks up a new build with `pkg update` / `pkg upgrade`. Notes:
     extensions compile against (`cpython-base`), pyzmq, numpy (which links
     the `reference-lapack` release `pins/reference-lapack.json` names; see
     below), the interpreter with them linked
-    in (`cpython`), the sealable interpreter, which has NumPy and pyzmq
+    in (`cpython`), matplotlib with Pillow, contourpy and kiwisolver
+    (`matplotlib`), the sealable interpreter, which has those, NumPy and pyzmq
     (`cpython-seal`), whose build fails if the kernel's checkpoint admission
     would refuse it, and `python`'s interpreter for browsers
-    (`cpython-browser`). libffi needs yurt-ports#386 on the commit being built.
+    (`cpython-browser`). libffi needs yurt-ports#386 on the commit being built,
+    and matplotlib yurt-ports#553.
   - It then packs the seven from those stages: `python` the interpreter,
     `numpy` and `pyzmq` their Python files (their stages are not rebuilt),
     `python-dev` the headers, `libpython3.14.a`,
     `config-3.14-wasm32-linux-musl` and pkg-config files of the cpython
     stage, `python-seal` the sealable interpreter with its standard library,
-    NumPy, pyzmq and ipykernel, and `python-browser` the one for browsers
+    NumPy, matplotlib, pyzmq and ipykernel, and `python-browser` the one for browsers
     (`cpython-browser`).
 - `jupyter-kernel` fetches the pinned, public `jupyter-payload-v0.0.1`
   release of this repository; nothing is built.
@@ -201,6 +203,9 @@ a sandbox picks up a new build with `pkg update` / `pkg upgrade`. Notes:
   `mariadb-connector-c` depend on `openssl-dev` and `zlib`, and need `zlib`'s
   `yurt_2` or newer (position independent, yurt-ports#478). Publish `zlib`
   `yurt_2` (with `allow_new_build`) and `openssl-dev` before them.
+- `rust` packs the pinned yurt-rust release of the Rust that runs inside Yurt
+  (`rust-native-v…`): rustc, Cargo and std. Nothing is compiled. It depends on
+  `clang`, so publish that first.
 - `python-build-tools` packs the cmake, ninja and patchelf wheels of a release
   of the private YurtOS/yurt-pypi, which its port fetches with `gh` using
   `PACKAGE_READ_TOKEN`. `python-dev` depends on it, so publish it before the
