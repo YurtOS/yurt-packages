@@ -26,6 +26,19 @@
       },
       "depends": [],
       "yanked": false
+    },
+    {
+      "version": "3.8.0",
+      "build": "yurt_3",
+      "url": "artifacts/libffi/3.8.0/libffi-3.8.0-yurt_3.yurtpkg",
+      "sha256": "ecd3aaf23f6a02eb6bd3c057c16d0c126287304baa1a132bd53476ca157a545e",
+      "size": 88094,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false
     }
   ]
 }
