@@ -91,6 +91,19 @@
       },
       "depends": [],
       "yanked": false
+    },
+    {
+      "version": "3.12.0",
+      "build": "yurt_7",
+      "url": "artifacts/reference-lapack/3.12.0/reference-lapack-3.12.0-yurt_7.yurtpkg",
+      "sha256": "8254a661cc6d6037c44e285cb3875e0c75af697d4c024207e44cbe9aef2bda7d",
+      "size": 3546590,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false
     }
   ]
 }
