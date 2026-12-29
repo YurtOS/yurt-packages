@@ -8,7 +8,8 @@
 against its own manifest and the release tag, and leaves its wheels in DIR.
 `index` writes, for each yurt_N that has a release of that tag here,
 DIR/yurt_N/index.html: links to the wheels of the newest M, with their
-sha256, in the form `pip --find-links` reads.
+sha256, in the form `pip --find-links` reads. DIR/3.14 is the same page for the
+newest of those builds, and so is the page of each build in SAME_WHEELS.
 """
 
 import argparse
@@ -26,6 +27,11 @@ TAG = re.compile(r"wheelhouse-(yurt_[0-9]+)-([1-9][0-9]*)")
 WHEEL = re.compile(r"\w+-[0-9][\w.+!]*(-[0-9]\w*)?-[a-z0-9_.]+-[a-z0-9_.]+-(linux_wasm32|any)\.whl", re.ASCII)
 DIGEST = re.compile(r"sha256:([0-9a-f]{64})")
 SCHEMA = 1
+PYTHON = "3.14"
+# Builds of the python package that take the wheels of an earlier build: the
+# earlier wheels were installed and used on them, so none was built again.
+# A release of the build's own replaces its entry.
+SAME_WHEELS = {"yurt_12": "yurt_11"}
 
 
 def unpack(archive: Path, tag: str, into: Path) -> list[str]:
@@ -74,6 +80,7 @@ def index(releases: list[dict], into: Path) -> list[str]:
         if build not in newest or number > newest[build][0]:
             newest[build] = (number, release)
     builds = sorted(newest, key=lambda build: int(build.removeprefix("yurt_")))
+    pages: list[str] = []
     for build in builds:
         release = newest[build][1]
         links = []
@@ -86,12 +93,17 @@ def index(releases: list[dict], into: Path) -> list[str]:
             links.append((f"{asset['browser_download_url']}#sha256={digest[1]}", asset["name"]))
         if not links:
             raise SystemExit(f"wheelhouse: {release['tag_name']} has no wheel")
-        (into / build).mkdir(parents=True)
-        (into / build / "index.html").write_text(page(f"Yurt wheels for python {build}", links))
+        folders = [build, *(new for new, old in SAME_WHEELS.items() if old == build and new not in newest)]
+        if build == builds[-1]:
+            folders.append(PYTHON)
+        for folder in folders:
+            (into / folder).mkdir(parents=True)
+            (into / folder / "index.html").write_text(page(f"Yurt wheels for python {folder}", links))
+            pages.append(folder)
     into.mkdir(parents=True, exist_ok=True)
-    top = [(f"{urllib.parse.quote(build)}/", build) for build in builds]
+    top = [(f"{urllib.parse.quote(folder)}/", folder) for folder in pages]
     (into / "index.html").write_text(page("Yurt wheels, by build of the python package", top))
-    return builds
+    return pages
 
 
 def main() -> None:

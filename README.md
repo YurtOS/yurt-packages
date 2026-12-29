@@ -457,6 +457,13 @@ Each such page links to the wheels, with their sha256, of the newest release
 `wheelhouse-yurt_N-M` in this repository. pip downloads a wheel only when it
 installs it, and ignores a page that does not exist yet.
 
+A new build of the python package does not need new wheels while the ones there
+still work on it. Install and use them on it; then name both builds in
+`SAME_WHEELS` (`tools/wheelhouse.py`), and the new build's page links to the same
+files. Do that, or release its wheels, before the build is published: without a
+page, pip compiles from source, and that fails for most packages. `wheels/3.14/`
+always links to the wheels of the newest build.
+
 To publish, run the manual `Publish Wheelhouse` workflow on `main` with the tag
 of a YurtOS/yurt-pypi release. It checks that release's archive against its
 manifest, creates the release of the same tag here with the wheels as assets,

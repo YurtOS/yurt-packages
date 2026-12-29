@@ -4,6 +4,7 @@ import hashlib
 import io
 import json
 import re
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -86,11 +87,23 @@ class WheelhouseTest(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         site = self.dir / "site"
-        self.assertEqual(sorted(p.name for p in site.iterdir()), ["index.html", "yurt_10", "yurt_9"])
+        self.assertEqual(sorted(p.name for p in site.iterdir()), ["3.14", "index.html", "yurt_10", "yurt_9"])
         links = re.findall(r'href="([^"]+)"', (site / "yurt_9/index.html").read_text())
         url = f"https://github.com/YurtOS/yurt-packages/releases/download/wheelhouse-yurt_9-10/{WHEEL}"
         self.assertEqual(links, [f"{url}#sha256={'a' * 64}"])
-        self.assertEqual(re.findall(r'href="([^"]+)"', (site / "index.html").read_text()), ["yurt_9/", "yurt_10/"])
+        self.assertEqual(re.findall(r'href="([^"]+)"', (site / "index.html").read_text()), ["yurt_9/", "yurt_10/", "3.14/"])
+        self.assertIn("wheelhouse-yurt_10-1/", (site / "3.14/index.html").read_text())
+
+    def test_index_gives_a_build_the_wheels_of_an_earlier_one_until_it_has_its_own(self):
+        self.assertEqual(self.index(release("wheelhouse-yurt_11-1", WHEEL)).returncode, 0)
+        site = self.dir / "site"
+        for folder in ("yurt_11", "yurt_12", "3.14"):
+            self.assertIn("wheelhouse-yurt_11-1/", (site / folder / "index.html").read_text())
+        shutil.rmtree(site)
+        both = release("wheelhouse-yurt_11-1", WHEEL), release("wheelhouse-yurt_12-1", WHEEL)
+        self.assertEqual(self.index(*both).returncode, 0)
+        for folder in ("yurt_12", "3.14"):
+            self.assertIn("wheelhouse-yurt_12-1/", (site / folder / "index.html").read_text())
 
     def test_index_with_no_wheelhouse_yet_still_deploys(self):
         self.assertEqual(self.index(release("yurt-cli-v0.1.4", "yurt.tar.zst")).returncode, 0)
