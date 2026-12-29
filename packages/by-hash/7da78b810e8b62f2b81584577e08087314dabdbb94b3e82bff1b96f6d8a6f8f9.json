@@ -1,0 +1,44 @@
+{
+  "name": "bash",
+  "versions": [
+    {
+      "version": "5.3.20",
+      "build": "yurt_0",
+      "url": "artifacts/bash/5.3.20/bash-5.3.20-yurt_0.yurtpkg",
+      "sha256": "3dbd4fcb8c00d87a84fb5965e8f1ee908ce359053753f897a5035f60fa62c303",
+      "size": 967019,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false
+    },
+    {
+      "version": "5.3.20",
+      "build": "yurt_1",
+      "url": "artifacts/bash/5.3.20/bash-5.3.20-yurt_1.yurtpkg",
+      "sha256": "259b8f3e7efe6c49332c33a40af1b878f09cb8f4588ea588ac1df3f3364a8efd",
+      "size": 931776,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false
+    },
+    {
+      "version": "5.3.20",
+      "build": "yurt_2",
+      "url": "artifacts/bash/5.3.20/bash-5.3.20-yurt_2.yurtpkg",
+      "sha256": "82f096b74283885ba4a466a2b59fc5f3868e162abc3ea79d3b0c35c7ba51fb29",
+      "size": 931722,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false
+    }
+  ]
+}
