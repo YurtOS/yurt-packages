@@ -55,6 +55,7 @@ on:
           - eudev
           - tzdata
           - python-build-tools
+          - rust
       ports_sha:
         description: "yurt-ports commit to build from (full 40-hex SHA, in yurt-ports main's history); empty: main's head."
         required: false
@@ -440,9 +441,10 @@ jobs:
           # cpython step links their extensions into the interpreter the
           # python package (ports/python) is composed from; python-dev packs
           # headers and libpython from that same cpython stage. cpython-seal
-          # is the sealable interpreter, with NumPy and pyzmq, that
-          # python-seal packs with cpython's standard library and the Python
-          # files of numpy, pyzmq and jupyter-kernel; its build checks the
+          # is the sealable interpreter, with NumPy, pyzmq and matplotlib (the
+          # matplotlib step: it, Pillow, contourpy and kiwisolver as static
+          # archives), that python-seal packs with cpython's standard library
+          # and their Python files and jupyter-kernel's; its build checks the
           # kernel would admit it. cpython-browser makes python-browser's
           # interpreter from the module the cpython step linked.
           # cpython's _ctypes links libffi, and cpython builds without _ctypes
@@ -456,7 +458,7 @@ jobs:
             mariadb-connector-c) ports="zlib openssl" ;;
             libpq) ports="openssl" ;;
             git) ports="zlib gmp nettle libtasn1 gnutls" ;;
-            python-set) ports="zlib bzip2 xz openssl libzmq sqlite libffi cpython-base pyzmq numpy cpython cpython-seal cpython-browser" ;;
+            python-set) ports="zlib bzip2 xz openssl libzmq sqlite libffi cpython-base pyzmq numpy cpython matplotlib cpython-seal cpython-browser" ;;
             perl) ports="zlib bzip2" ;;
             bash) ports="ncurses" ;;
             # rusqlite is not bundled on wasm32: pkg links the sqlite stage.
@@ -488,9 +490,9 @@ jobs:
           YURTOS_X86_SOURCE: ${{ github.workspace }}/sources/yurtos-x86
           YURT_TOOLCHAIN_SOURCE: ${{ github.workspace }}/sources/yurt-toolchain
           HOST_PYTHON: ${{ steps.host-python.outputs.python-path }}
-          # Node, Clang, Flang and python-build-tools fetch pinned releases from private producer
+          # Node, Clang, Flang, Rust and python-build-tools fetch pinned releases from private producer
           # repositories with gh. Only these builds get the read token in their environment.
-          GH_TOKEN: ${{ contains(fromJSON('["node", "clang", "flang", "python-build-tools"]'), inputs.package) && secrets.PACKAGE_READ_TOKEN || '' }}
+          GH_TOKEN: ${{ contains(fromJSON('["node", "clang", "flang", "python-build-tools", "rust"]'), inputs.package) && secrets.PACKAGE_READ_TOKEN || '' }}
         run: |
           set -euxo pipefail
           for port in $PACKAGES; do
