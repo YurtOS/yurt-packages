@@ -52,6 +52,19 @@
       },
       "depends": [],
       "yanked": false
+    },
+    {
+      "version": "3.0.7",
+      "build": "yurt_4",
+      "url": "artifacts/pkgconf/3.0.7/pkgconf-3.0.7-yurt_4.yurtpkg",
+      "sha256": "22cd74a9de4d7c6cdfbf4acda47bbf586bac54e0a778fae692b8edefc26961c3",
+      "size": 128154,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false
     }
   ]
 }
