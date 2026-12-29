@@ -95,8 +95,8 @@ concurrency:
 
 # The packages this run publishes: the chosen one, or for `python-set` the
 # Python set. python's interpreter links numpy's and pyzmq's C extensions,
-# python-seal holds a copy of python's standard library, NumPy, pyzmq and
-# jupyter-kernel's Python files,
+# python-seal holds a copy of python's standard library, NumPy, matplotlib,
+# pyzmq and jupyter-kernel's Python files,
 # python-dev holds python's headers and libpython, and python-browser holds
 # python's interpreter built for browsers, so the set shares one yurt_N build
 # and one cpython build: the build job builds the chain once and

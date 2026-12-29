@@ -164,7 +164,8 @@ a sandbox picks up a new build with `pkg update` / `pkg upgrade`. Notes:
     (`matplotlib`), the sealable interpreter, which has those, NumPy and pyzmq
     (`cpython-seal`), whose build fails if the kernel's checkpoint admission
     would refuse it, and `python`'s interpreter for browsers
-    (`cpython-browser`). libffi needs yurt-ports#386 on the commit being built.
+    (`cpython-browser`). libffi needs yurt-ports#386 on the commit being built,
+    and matplotlib yurt-ports#553.
   - It then packs the seven from those stages: `python` the interpreter,
     `numpy` and `pyzmq` their Python files (their stages are not rebuilt),
     `python-dev` the headers, `libpython3.14.a`,
