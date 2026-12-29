@@ -26,6 +26,19 @@
       },
       "depends": [],
       "yanked": false
+    },
+    {
+      "version": "3.5.8",
+      "build": "yurt_2",
+      "url": "artifacts/openssl-dev/3.5.8/openssl-dev-3.5.8-yurt_2.yurtpkg",
+      "sha256": "fc0957c28b1d6078ba519271fa16b848aef29582f00180c4222f55e554123991",
+      "size": 2976020,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false
     }
   ]
 }
