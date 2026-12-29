@@ -65,6 +65,19 @@
       },
       "depends": [],
       "yanked": false
+    },
+    {
+      "version": "1.4.8",
+      "build": "yurt_5",
+      "url": "artifacts/btop/1.4.8/btop-1.4.8-yurt_5.yurtpkg",
+      "sha256": "452677a083d2010edf38fb2275865862002c62be4e59e8ab50f8c5b1bfad2a7d",
+      "size": 1151217,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false
     }
   ]
 }
