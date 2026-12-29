@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "index_version": 251,
-  "generated_at": "2026-12-29T18:31:00Z",
-  "expires_at": "2027-01-05T18:31:00Z",
+  "index_version": 252,
+  "generated_at": "2026-12-29T18:44:24Z",
+  "expires_at": "2027-01-05T18:44:24Z",
   "packages": {
     "bash": {
       "sha256": "7da78b810e8b62f2b81584577e08087314dabdbb94b3e82bff1b96f6d8a6f8f9",
@@ -55,9 +55,9 @@
       "url": "packages/by-hash/6e4c4dbacdef2160858602a6eaa12a8c9f347f85c57fadb3ada99999bc6f428a.json"
     },
     "flang": {
-      "sha256": "7880cf5888b29297b94c4aa35c2edfdac43ca14c12640bf4ae866554a83803e1",
-      "size": 2940,
-      "url": "packages/by-hash/7880cf5888b29297b94c4aa35c2edfdac43ca14c12640bf4ae866554a83803e1.json"
+      "sha256": "a0b7461fc0e37c8d1241446f3bf6409bdea472ec7dde05f9b41cecb5af1d7845",
+      "size": 3423,
+      "url": "packages/by-hash/a0b7461fc0e37c8d1241446f3bf6409bdea472ec7dde05f9b41cecb5af1d7845.json"
     },
     "gemini-cli": {
       "sha256": "3cbb55e784c84e4fb26c57fbfba61baf4e49ce3b5fe6c8073b4772089f668d0c",
