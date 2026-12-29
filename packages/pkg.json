@@ -130,6 +130,19 @@
       },
       "depends": [],
       "yanked": false
+    },
+    {
+      "version": "0.2.0",
+      "build": "yurt_12",
+      "url": "artifacts/pkg/0.2.0/pkg-0.2.0-yurt_12.yurtpkg",
+      "sha256": "d73d1487bcdc151ae83ca081d2087ed172aa605e8421a8c34b5288273e879190",
+      "size": 4129307,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false
     }
   ]
 }
