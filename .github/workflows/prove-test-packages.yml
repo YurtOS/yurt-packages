@@ -34,7 +34,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        package: [jq, zlib]
+        package: [jq]
     uses: ./.github/workflows/test-packages.yml
     with:
       packages: ${{ matrix.package }}

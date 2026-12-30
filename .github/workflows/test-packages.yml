@@ -57,7 +57,6 @@ jobs:
           persist-credentials: false
 
       - name: Install the pinned Yurt CLI and slim image
-        id: yurt
         env:
           GH_TOKEN: ${{ secrets.PACKAGE_READ_TOKEN }}
         run: |
@@ -68,8 +67,6 @@ jobs:
           # The script checks the image's digest.
           echo "$YURT_CLI_SHA256  $RUNNER_TEMP/$YURT_CLI_ASSET" | sha256sum -c -
           sudo apt-get install -y -q "$RUNNER_TEMP/$YURT_CLI_ASSET"
-          cpu=$(grep -m1 '^flags' /proc/cpuinfo | sha256sum | cut -c1-16)
-          echo "cache=yurt-compiled-${YURT_CLI_SHA256:0:16}-$cpu" >> "$GITHUB_OUTPUT"
 
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@59a558e8c538bf4a23bbffa19e5a278b703f2920 # 1.97.1
@@ -84,16 +81,6 @@ jobs:
           shared-key: test-packages
           workspaces: yurt-pkg -> ../yurt-ports/build/host-tools
 
-      # What the sandboxes compiled, which only this CLI on this kind of CPU
-      # can use. An entry is never changed, so each package has its own and
-      # starts from the newest one of any package.
-      - name: Cache compiled programs
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/compiled
-          key: ${{ steps.yurt.outputs.cache }}-${{ inputs.packages }}
-          restore-keys: ${{ steps.yurt.outputs.cache }}-
-
       - name: Download the archives
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -104,30 +91,8 @@ jobs:
         env:
           PACKAGES: ${{ inputs.packages }}
           YURT_IMAGE: ${{ runner.temp }}/playground-slim.yurtimg
-          YURT_CLI: ${{ runner.temp }}/yurt-cached
           YURT_PKG_SOURCE: ${{ github.workspace }}/yurt-pkg
-          COMPILED: ${{ runner.temp }}/compiled
         run: |
           set -euo pipefail
-          # The script makes a YURT_HOME of its own, and at its end stops the
-          # daemon and removes that. This gives it the cached directory before
-          # the first command, and takes it back after the last. With a link
-          # to the directory instead, nothing was kept.
-          install -d -m 700 "$COMPILED"
-          cat > "$YURT_CLI" <<'SH'
-          #!/bin/sh -e
-          shared="$YURT_HOME/state/shared"
-          if [ -n "$YURT_HOME" ] && [ -d "$COMPILED" ]; then
-            (umask 077; mkdir -p "$shared")
-            mv "$COMPILED" "$shared/compiled"
-          fi
-          yurt "$@"
-          if [ "$*" = "daemon stop" ]; then
-            du -m -d 3 "$YURT_HOME/state" | sort -rn | head -20 # temporary
-            mv "$shared/compiled" "$COMPILED"
-          fi
-          SH
-          chmod +x "$YURT_CLI"
           # shellcheck disable=SC2086 # one argument per package
           yurt-ports/scripts/test-built-packages.sh "$RUNNER_TEMP/package" $PACKAGES
-          du -sh "$COMPILED"

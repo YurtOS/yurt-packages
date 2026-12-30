@@ -589,9 +589,8 @@ with the same app: `Release`'s `push` (see [Signing](#signing)), and
 - Tooling code in `emit` and `check` runs on the runner as the runner user.
   It can act with that job's Actions runtime token, and a dispatch on `main`
   writes cache entries scoped to `main`.
-- `test-packages.yml` caches its host tools (key `test-packages`) and what its
-  sandboxes compiled (`yurt-compiled-<CLI>-<CPU>-<packages>`), which no other
-  workflow reads.
+- `test-packages.yml` caches its host tools (key `test-packages`), which no
+  other workflow reads.
 - `publish-package.yml`'s `build` job restores and saves its own cache
   (`Swatinem/rust-cache`, key `publish-package-build`), with read-only
   credentials. Its `publish` job restores no cache and runs yurt-repo-ci from
