@@ -40,7 +40,7 @@ jobs:
       - name: Tests that read the committed package data
         run: python3 tools/ci_tests.py data
       - name: Publication script and workflow tests
-        if: steps.scope.outputs.tests != 'data'
+        if: ${{ !cancelled() && steps.scope.outputs.tests != 'data' }}
         run: python3 tools/ci_tests.py rest
 
   # Every committed bundle must be a valid Sigstore bundle from release.yml on main,

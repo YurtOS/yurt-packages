@@ -2,8 +2,8 @@
 """Run the tests that a CI run needs.
 
 Publishing makes two commits on main that only add package data. The tests of the scripts
-already passed on the scripts those commits hold, so only the tests that read the committed
-data have to run again.
+already ran on the scripts those commits hold, so only the tests that read the committed data
+have to run again. If the scripts failed there, that commit's run is the red one.
 
   scope  print `tests=data` for the first run of a push to main that changed nothing but
          package data, and `tests=all` for everything else, every doubt included

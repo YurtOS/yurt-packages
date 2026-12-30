@@ -241,7 +241,10 @@ class CiWorkflowTest(unittest.TestCase):
     def test_only_the_rest_of_the_tests_is_conditional(self) -> None:
         # Any answer but "data" runs everything, a missing one included.
         conditions = {step["run"]: step["if"] for step in self.steps if "if" in step}
-        self.assertEqual(conditions, {"python3 tools/ci_tests.py rest": "steps.scope.outputs.tests != 'data'"})
+        self.assertEqual(conditions, {
+            # Also after a failure in the data, so a pull request shows both.
+            "python3 tools/ci_tests.py rest": "${{ !cancelled() && steps.scope.outputs.tests != 'data' }}",
+        })
         self.assertIn("python3 tools/ci_tests.py data", [step.get("run") for step in self.steps])
         for step in self.steps:
             self.assertNotIn("continue-on-error", step)
