@@ -1,7 +1,7 @@
-"""Publish Package runs as five jobs with least-privilege tokens.
+"""Publish Package runs as six jobs with least-privilege tokens.
 
 `build` runs the port's build with a read-only token and a GITHUB_TOKEN that cannot write, and
-hands over only the archive. `publish` runs on a fresh runner, runs no port or build code, checks
+hands over only the archive. `test` (test-packages.yml) uses the archive in a sandbox. `publish` runs on a fresh runner, runs no port or build code, checks
 the archive as data, commits only that package's files, and hands over only a bundle of that
 commit. `sources` makes the copyleft packages' source archives with a read-only token;
 `source-release` publishes them, and runs only gh. `push`, on another fresh runner, runs nothing but git: it verifies the commit and holds
@@ -48,8 +48,10 @@ class JobSplitTest(unittest.TestCase):
         return [step.get("name") for step in job["steps"]]
 
     def test_the_jobs_and_their_order(self) -> None:
-        self.assertEqual(list(self.wf["jobs"]), ["build", "publish", "sources", "source-release", "push"])
-        self.assertEqual(self.publish["needs"], "build")
+        self.assertEqual(list(self.wf["jobs"]), ["build", "test", "publish", "sources", "source-release", "push"])
+        self.assertEqual(self.publish["needs"], ["build", "test"])
+        # No condition of its own: a failed or skipped test skips publish, and with it the rest.
+        self.assertNotIn("if", self.publish)
         self.assertEqual(self.sources["needs"], ["build", "publish"])
         self.assertEqual(self.source_release["needs"], "sources")
         # No push without the source: a failed or skipped source-release skips the push job.
@@ -78,6 +80,56 @@ class JobSplitTest(unittest.TestCase):
         self.assertEqual(PUBLISH.read_text().count("github.token"), 1)
         self.assertNotIn("secrets.", yaml.safe_dump(self.source_release))
         self.assertIn("--latest=false", last["run"])
+
+    def test_the_built_archives_are_tested_before_they_are_published(self) -> None:
+        test = self.wf["jobs"]["test"]
+        self.assertEqual(set(test), {"needs", "permissions", "uses", "with", "secrets"})
+        self.assertEqual(test["needs"], "build")
+        self.assertEqual(test["permissions"], {})
+        self.assertEqual(test["uses"], "./.github/workflows/test-packages.yml")
+        # The same packages, commits and artifact that the publish job reads.
+        self.assertEqual(test["with"], {
+            "packages": self.wf["env"]["PACKAGES"],
+            "ports_sha": "${{ needs.build.outputs.ports_sha }}",
+            "pkg_sha": "${{ needs.build.outputs.pkg_sha }}",
+            "artifact_id": "${{ needs.build.outputs.artifact_id }}",
+        })
+        self.assertEqual(test["secrets"], {"PACKAGE_READ_TOKEN": "${{ secrets.PACKAGE_READ_TOKEN }}"})
+
+    def test_the_test_job_uses_the_packages_without_a_token(self) -> None:
+        wf = yaml.safe_load((PUBLISH.parent / "test-packages.yml").read_text())
+        # Only another workflow starts it (`on` is YAML's True).
+        self.assertEqual(list(wf[True]), ["workflow_call"])
+        self.assertEqual(wf["permissions"], {})
+        self.assertEqual(list(wf["jobs"]), ["test"])
+        job = wf["jobs"]["test"]
+        self.assertFalse({"permissions", "environment", "continue-on-error", "if", "env"} & set(job))
+        for step in job["steps"]:
+            self.assertFalse({"continue-on-error", "if"} & set(step), step["name"])
+            if step.get("uses", "").startswith("actions/checkout@"):
+                self.assertIs(step["with"]["persist-credentials"], False)
+        # Both commits come from the build job. Nothing of them runs, with the token or without,
+        # before they are found on main.
+        names = [step["name"] for step in job["steps"]]
+        self.assertEqual(names[:4], [
+            "Check out yurt-ports", "Check out yurt-pkg", "Both commits are on main",
+            "Install the pinned Yurt CLI and slim image",
+        ])
+        on_main = job["steps"][2]
+        self.assertIn("for repo in yurt-ports yurt-pkg; do", on_main["run"])
+        self.assertIn('git -C "$repo" merge-base --is-ancestor HEAD origin/main', on_main["run"])
+        self.assertNotIn("env", on_main)
+        for step in job["steps"][:2]:
+            self.assertEqual(step["with"]["fetch-depth"], 0)
+        # The read token fetches private sources and releases; the steps after that have none.
+        with_token = [step["name"] for step in job["steps"] if "secrets." in yaml.safe_dump(step)]
+        self.assertEqual(
+            with_token, ["Check out yurt-ports", "Check out yurt-pkg", "Install the pinned Yurt CLI and slim image"]
+        )
+        last = job["steps"][-1]
+        self.assertEqual(last["name"], "Use the packages in a sandbox")
+        self.assertIn('yurt-ports/scripts/test-built-packages.sh "$RUNNER_TEMP/package" $PACKAGES', last["run"])
+        self.assertNotIn("TOKEN", yaml.safe_dump(last))
 
     def test_the_build_job_checks_out_only_what_it_reads(self) -> None:
         # publish_policy.py check reads packages/<name>.json; reference_lapack_pin.py stage, for
@@ -202,7 +254,9 @@ class JobSplitTest(unittest.TestCase):
 
     def test_every_action_is_pinned_by_sha_with_its_version_in_a_comment(self) -> None:
         # A tag or branch can move; a SHA cannot. The comment names the version the SHA is.
-        lines = [line for line in PUBLISH.read_text().splitlines() if re.match(r"^\s*(-\s+)?uses:", line)]
+        # This repository's own workflow runs at the commit of the one that calls it.
+        text = PUBLISH.read_text() + (PUBLISH.parent / "test-packages.yml").read_text()
+        lines = [line for line in text.splitlines() if re.match(r"^\s*(-\s+)?uses: (?!\./)", line)]
         self.assertTrue(lines)
         for line in lines:
             with self.subTest(line=line.strip()):
@@ -319,7 +373,9 @@ class JobSplitTest(unittest.TestCase):
         self.assertLess(run.index('allowed="$('), run.index("git commit"))
 
     def test_every_job_refuses_a_real_publish_off_main(self) -> None:
-        for job in self.wf["jobs"].values():
+        for name, job in self.wf["jobs"].items():
+            if name == "test":  # Publishes nothing, and runs only after build.
+                continue
             step = job["steps"][0]
             self.assertEqual(step["name"], "Runs on main only")
             self.assertEqual(step["env"], {"REF": "${{ github.ref }}", "DRY_RUN": "${{ inputs.dry_run }}"})

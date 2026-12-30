@@ -561,6 +561,21 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  # Uses the archives as a user would. If a check fails, or a package has
+  # none, this job fails and nothing is published.
+  test:
+    needs: build
+    permissions: {}
+    uses: ./.github/workflows/test-packages.yml
+    with:
+      # The same as env.PACKAGES, which `with` cannot read.
+      packages: ${{ inputs.package == 'python-set' && 'python numpy pyzmq jupyter-kernel python-seal python-dev python-browser' || inputs.package }}
+      ports_sha: ${{ needs.build.outputs.ports_sha }}
+      pkg_sha: ${{ needs.build.outputs.pkg_sha }}
+      artifact_id: ${{ needs.build.outputs.artifact_id }}
+    secrets:
+      PACKAGE_READ_TOKEN: ${{ secrets.PACKAGE_READ_TOKEN }}
+
   # Writes the archive and its metadata to this repository. A fresh runner
   # that runs no port or build code: it reads the archive as data, checks
   # it, and commits only that package's files. It builds and runs
@@ -568,7 +583,7 @@ jobs:
   # token: it hands over only a bundle of its commit, which the push job
   # verifies.
   publish:
-    needs: build
+    needs: [build, test]
     runs-on: ubuntu-latest
     permissions:
       contents: read

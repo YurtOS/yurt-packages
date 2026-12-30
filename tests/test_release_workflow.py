@@ -190,13 +190,14 @@ class ReleaseWorkflowTest(unittest.TestCase):
             self.assertRegex(value, PINNED)
 
     def test_every_workflow_pins_its_actions_by_sha(self) -> None:
-        # A tag can be moved; a commit id cannot. Every workflow, not only this one.
+        # A tag can be moved; a commit id cannot. Every workflow, not only this one. A workflow
+        # of this repository (./) runs at the commit of the one that calls it.
         paths = sorted([*WORKFLOWS.glob("*.yml"), *WORKFLOWS.glob("*.yaml")])
         self.assertGreaterEqual(len(paths), 5)
         for path in paths:
             for name, job in load(path)["jobs"].items():
                 for value in [job.get("uses")] + [step.get("uses") for step in job.get("steps", [])]:
-                    if value is not None:
+                    if value is not None and not value.startswith("./.github/workflows/"):
                         with self.subTest(workflow=path.name, job=name, uses=value):
                             self.assertRegex(value, PINNED)
 

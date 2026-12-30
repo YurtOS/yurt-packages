@@ -31,9 +31,17 @@ file always belongs to the index the client has. `index.json.bundle` stays for
 clients that do not ask for it.
 
 Publishing is owned by the manual `Publish Package` GitHub Actions workflow in
-this repository. It runs five jobs, each on a fresh runner:
+this repository. It runs six jobs, each on a fresh runner:
 - `build` checks out the source-light port from `YurtOS/yurt-ports`, builds it,
   and uploads only the `.yurtpkg` (with its sha256).
+- `test` (`test-packages.yml`) installs the archive over the released slim image
+  and uses it in a sandbox of the released CLI, with yurt-ports'
+  `scripts/test-built-packages.sh`. If that fails, nothing is published. A
+  package without a check in that script fails too: add one there first. For
+  python-seal and python-browser, which the released CLI cannot run, the check
+  is only that they install. Both
+  releases are pinned in yurt-ports' `.github/ci-pins.env`, so a package that
+  needs a newer kernel waits until a release with it is pinned.
 - `publish` checks that archive against the port's manifest at the same
   yurt-ports commit, runs `yurt-repo-ci publish-local --reject-existing` from
   the yurt-pkg commit the build used (which must be on yurt-pkg main), commits
@@ -103,8 +111,10 @@ yurt-pkg validate each new archive, then refuses to commit (`publish_policy.py
 readable`) unless every unyanked release has the newest published `pkg`'s format.
 So a format change is refused whichever goes first, `pkg` or the packages, and no
 input overrides that: it needs a pull request that says how the index moves over.
-One way leaves the check alone: let running publishes finish, yank every release,
-publish `pkg` in the new format, then republish the rest. Start no other publish
+One way leaves that check alone: let running publishes finish, yank every release,
+publish `pkg` in the new format, then republish the rest. The `test` job installs
+published packages, which are then all yanked, so the pull request must also say
+how the first ones are tested. Start no other publish
 until the new `pkg` is published. From the first `Release` after the yank, a
 package cannot be installed until it is republished, and an installed `pkg` can
 read none of the new releases, its own upgrade included.
@@ -116,7 +126,9 @@ installer fetches both releases), yurt-node, yurt-go, yurt-clang, yurt-pypi and
 yurt-sandbox (the pinned CLI for the Reference LAPACK build). `Publish
 Wheelhouse` reads yurt-pypi with the same token (see
 [Python wheels](#python-wheels)).
-`publish` reads yurt-ports and yurt-pkg with it. The push to `main` uses an
+`publish` reads yurt-ports and yurt-pkg with it. `test` fetches those two, the
+CLI and the image with it, in steps before the one that uses the packages; its
+`GITHUB_TOKEN` has no permissions. The push to `main` uses an
 installation token of the writer app (see [Writing to main](#writing-to-main)):
 only `push` runs in the `main-writer` environment that holds the app's key,
 its next-to-last step mints the token, and only its last step gets it.
@@ -592,6 +604,8 @@ with the same app: `Release`'s `push` (see [Signing](#signing)), and
 - Tooling code in `emit` and `check` runs on the runner as the runner user.
   It can act with that job's Actions runtime token, and a dispatch on `main`
   writes cache entries scoped to `main`.
+- `test-packages.yml` caches its host tools (key `test-packages`), which no
+  other workflow reads.
 - `publish-package.yml`'s `build` job restores and saves its own cache
   (`Swatinem/rust-cache`, key `publish-package-build`), with read-only
   credentials. Its `publish` job restores no cache and runs yurt-repo-ci from
