@@ -186,6 +186,13 @@ jobs:
           # The sign job's start must be in main's history.
           fetch-depth: 0
           persist-credentials: false
+          # All commits, but no archive: this job runs only git, which carries
+          # the rest of the tree over by hash. Git fetches a missing file
+          # itself if it needs one; this repository is public, so that works
+          # without a credential.
+          sparse-checkout: |
+            packages
+            tools
 
       - name: Check the handover
         id: handover

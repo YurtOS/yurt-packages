@@ -51,6 +51,29 @@ class JobSplitTest(unittest.TestCase):
         # Nothing to push when the publish job committed nothing.
         self.assertEqual(self.push["if"], "${{ needs.publish.outputs.commit_artifact_id != '' }}")
 
+    def test_the_build_job_checks_out_only_what_it_reads(self) -> None:
+        # publish_policy.py check reads packages/<name>.json; reference_lapack_pin.py stage, for
+        # the Python set, also the pin and the pinned archive. A path the job reads from
+        # yurt-packages outside these directories is not there.
+        checkout = next(step for step in self.build["steps"] if step.get("name") == "Check out yurt-packages")
+        self.assertEqual(set(checkout["with"]), {"path", "persist-credentials", "sparse-checkout"})
+        self.assertEqual(
+            checkout["with"]["sparse-checkout"].splitlines(),
+            ["packages", "pins", "tools", "${{ inputs.package == 'python-set' && 'artifacts/reference-lapack' || '' }}"],
+        )
+        scripts = "\n".join(step.get("run", "") for step in self.build["steps"])
+        self.assertEqual(
+            sorted(set(re.findall(r"yurt-packages/[\w./-]+", scripts))),
+            ["yurt-packages/tools/publish_policy.py", "yurt-packages/tools/reference_lapack_pin.py"],
+        )
+        lapack = next(step for step in self.build["steps"] if "reference_lapack_pin.py stage" in step.get("run", ""))
+        self.assertEqual(lapack["if"], "inputs.package == 'python-set'")
+
+    def test_the_publish_job_checks_out_every_archive(self) -> None:
+        # publish_policy.py readable opens every archive that is not yanked.
+        checkout = next(step for step in self.publish["steps"] if step.get("name") == "Check out yurt-packages")
+        self.assertEqual(checkout["with"], {"path": "yurt-packages", "persist-credentials": False})
+
     def test_no_token_the_workflow_hands_out_can_write(self) -> None:
         self.assertEqual(self.wf["permissions"], {})
         self.assertEqual(self.build["permissions"], {"contents": "read"})
@@ -105,7 +128,9 @@ class JobSplitTest(unittest.TestCase):
             self.assertNotIn(foreign, dumped, foreign)
         checkouts = [step for step in self.push["steps"] if step.get("uses", "").startswith("actions/checkout@")]
         self.assertEqual(len(checkouts), 1)
-        self.assertEqual(checkouts[0]["with"], {"path": "yurt-packages", "persist-credentials": False})
+        self.assertEqual(
+            checkouts[0]["with"], {"path": "yurt-packages", "persist-credentials": False, "sparse-checkout": "packages"}
+        )
         self.assertEqual(self.push["steps"][0]["name"], "Runs on main only")
 
     def test_the_publish_job_hands_over_only_a_bundle_of_its_commit(self) -> None:

@@ -154,6 +154,14 @@ jobs:
         with:
           path: yurt-packages
           persist-credentials: false
+          # Only what this job reads: artifacts/ is 3 GB. publish_policy.py
+          # reads packages/; reference_lapack_pin.py, for the Python set, also
+          # pins/ and the pinned archive (an empty line is ignored).
+          sparse-checkout: |
+            packages
+            pins
+            tools
+            ${{ inputs.package == 'python-set' && 'artifacts/reference-lapack' || '' }}
 
       - name: The yurt-ports commit is well-formed
         env:
@@ -573,6 +581,7 @@ jobs:
       - name: Check out yurt-packages
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # Every archive: publish_policy.py opens each one that is not yanked.
           path: yurt-packages
           persist-credentials: false
 
@@ -826,6 +835,11 @@ jobs:
         with:
           path: yurt-packages
           persist-credentials: false
+          # This job runs only git, which needs no other archive on disk: the
+          # commit's own is in the bundle, and the rest of the tree is carried
+          # over by hash. Git fetches a missing file itself if it needs one;
+          # this repository is public, so that works without a credential.
+          sparse-checkout: packages
 
       - name: Check the handover
         id: handover
