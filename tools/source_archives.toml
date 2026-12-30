@@ -1,0 +1,148 @@
+# The copyleft parts of each package that Publish Package can publish.
+#
+#   ports       yurt-ports ports whose upstream source and recipe go in the archive
+#   files       other upstream sources, unmodified: url and sha256
+#   made_for    text the package's recipe must contain. When the recipe moves on,
+#               look the files up again and change this with them.
+#   git         a commit that the package's build record names: repo, and the pattern
+#               that finds the commit in the file `record` of the package
+#   contains    text that a file of the package must contain
+#   unmodified  lines of `record` that say where unmodified source is, too large to
+#               copy; the archive's README repeats them
+#   in_package  the package carries this source itself, at these paths
+
+no_copyleft = [
+  "binaryen", "btop", "curl", "curl-dev", "file", "flang", "glow", "go", "jq", "lazygit",
+  "libffi", "libpq", "mkpdf", "ncurses", "numpy", "openssl", "openssl-dev", "pkg", "pkgconf", "python-dev",
+  "reference-lapack", "sqlite", "tini", "tzdata", "xz", "yurt-wasm-postlink", "zlib", "zsh", "zstd",
+]
+
+[bash]
+ports = ["bash", "ncurses"]
+
+[busybox]
+ports = ["busybox"]
+
+[ca-certificates]
+ports = ["ca-certificates"]
+
+[eudev]
+ports = ["eudev"]
+
+[gettext]
+ports = ["gettext"]
+
+# git links all of these statically.
+[git]
+ports = ["git", "curl", "zlib", "gmp", "nettle", "libtasn1", "gnutls"]
+
+[make]
+ports = ["make"]
+
+[mariadb-connector-c]
+ports = ["mariadb-connector-c"]
+
+# perl-cross configures the build.
+[perl]
+ports = ["perl", "zlib", "bzip2"]
+made_for = "81130cd4b8c6d9eb2a1959f37d44391a46ad6a6794fc41fed5441f74e85e3dd0"
+files = [
+  { url = "https://github.com/arsv/perl-cross/releases/download/1.6.5/perl-cross-1.6.5.tar.gz", sha256 = "81130cd4b8c6d9eb2a1959f37d44391a46ad6a6794fc41fed5441f74e85e3dd0" },
+]
+
+# libzmq (MPL-2.0) is linked into the interpreter.
+[python]
+ports = ["libzmq"]
+
+[python-browser]
+ports = ["libzmq"]
+
+# zmq/ssh/forward.py is LGPL.
+[pyzmq]
+ports = ["pyzmq"]
+
+[python-seal]
+ports = ["libzmq", "pyzmq"]
+
+# Its bundled chrome-devtools-mcp has axe-core 4.11.0 and a table made from the Public
+# Suffix List (by tldts 7.0.17), both MPL-2.0.
+[gemini-cli]
+made_for = "891a794e55c8319b6b78f6f8f13d6b8b2782a4709dfd2fcabf3a1f63ae8365e6"
+files = [
+  { url = "https://github.com/dequelabs/axe-core/archive/7dc4242c8cc6a321a97af22e5bb819f64fd86e16.tar.gz", sha256 = "f9fd644ec4c6482d6ec8ecb98064a7653eb18304098620ce1466bde2e9f7fea9" },
+  { url = "https://raw.githubusercontent.com/publicsuffix/list/ee7dec4a99602baaf51879dd8469b6642881a494/public_suffix_list.dat", sha256 = "c3c6053df4475a8441cdc9e671bd73b21805b289065ef038c24dabcce9a3ef77" },
+]
+
+# jupyter_client/ssh/forward.py is LGPL.
+# debugpy's pydevd is EPL-1.0; the package carries its source.
+[jupyter-kernel]
+in_package = ["usr/local/lib/python3.14/site-packages/debugpy/_vendored/pydevd/"]
+made_for = "6b8ab659c3e686d286aca48f74546be84a88604ff17e83ae07050ea6f671c332"
+files = [
+  { url = "https://files.pythonhosted.org/packages/05/e4/ba649102a3bc3fbca54e7239fb924fd434c766f855693d86de0b1f2bec81/jupyter_client-8.8.0.tar.gz", sha256 = "d556811419a4f2d96c869af34e854e3f059b7cc2d6d01a9cd9c85c267691be3e" },
+]
+
+# Its vendored certifi is MPL-2.0.
+[pip]
+made_for = "PIP_VERSION=26.1\n"
+files = [
+  { url = "https://files.pythonhosted.org/packages/73/7e/d2b04004e1068ad4fdfa2f227b839b5d03e602e47cdbbf49de71137c9546/pip-26.1.tar.gz", sha256 = "81e13ebcca3ffa8cc85e4deff5c27e1ee26dea0aa7fc2f294a073ac208806ff3" },
+]
+
+# Its vendored autocommand is LGPL-3.0-only, the validate-pyproject files are MPL-2.0.
+[setuptools]
+made_for = "ca140b45d5325a9478f880e351484f62fef15f336462e449ca0c03c873d589c2"
+files = [
+  { url = "https://files.pythonhosted.org/packages/70/b3/c19426f783614d625699a4b247faf628ea9ab1db228674491767b417f9e1/setuptools-84.2.1.tar.gz", sha256 = "3ff8b3b5492a0aa66960f4419365a86b84e013070d4313e4d4a6894f5d64d6bc" },
+]
+
+[datasette]
+made_for = "certifi==2026.7.22 "
+files = [
+  { url = "https://files.pythonhosted.org/packages/a3/c2/24167ea9858356b47a87a50d39908bfdb72ceeefe0041586e704e5376b3a/certifi-2026.7.22.tar.gz", sha256 = "741e2c3b351ddf169a738da9f2c048608ff7f2c5cc02f1ebc6b118bb090d5d55" },
+]
+
+[gh]
+made_for = "08bf0ef8b4409893889175e0f5279d30d6edd96465816042c0d7c72eac598158"
+files = [
+  { url = "https://proxy.golang.org/github.com/hashicorp/go-version/@v/v1.9.0.zip", sha256 = "b6c05489bf11a28c81cf38119782284c859d6c2d193b811d3f0117592eb31fcb" },
+]
+
+[rtk]
+made_for = "428702395b6593268df073e7724a548fdc98be4a3cdf61656a6678e304a690a8"
+files = [
+  { url = "https://static.crates.io/crates/colored/colored-3.1.1.crate", sha256 = "faf9468729b8cbcea668e36183cb69d317348c2e08e994829fb56ebfdfbaac34" },
+]
+
+# Cargo's libgit2 is GPL-2.0-only with a linking exception; the other crates are MPL-2.0.
+[rust]
+made_for = "160c9924a4a419bf5cefa362755b375d40029cec8a35f88c8eaf240422fc2bfa"
+files = [
+  { url = "https://static.crates.io/crates/libgit2-sys/libgit2-sys-0.18.7+1.9.6.crate", sha256 = "23c7391e4b9f4ffab1a624223cc1d7385ff9a678f490768add717de7ea2f4d89" },
+  { url = "https://static.crates.io/crates/fortanix-sgx-abi/fortanix-sgx-abi-0.6.1.crate", sha256 = "5efc85edd5b83e8394f4371dd0da6859dff63dd387dab8568fece6af4cde6f84" },
+  { url = "https://static.crates.io/crates/bitmaps/bitmaps-2.1.0.crate", sha256 = "031043d04099746d8db04daf1fa424b2bc8bd69d92b25962dcde24da39ab64a2" },
+  { url = "https://static.crates.io/crates/sized-chunks/sized-chunks-0.6.5.crate", sha256 = "16d69225bde7a69b235da73377861095455d298f2b970996eec25ddbb42b3d1e" },
+  { url = "https://static.crates.io/crates/im-rc/im-rc-15.1.0.crate", sha256 = "af1955a75fa080c677d3972822ec4bad316169ab1cfc6c257a942c2265dbe5fe" },
+]
+
+# SpiderMonkey, two files of NightMonkey, StarlingMonkey's crates/rust-hooks and Mozilla's
+# CA certificates are MPL-2.0.
+[node]
+ports = ["ca-certificates"]
+contains = { "usr/share/licenses/node/MANIFEST.tsv" = "Mozilla CA certificates\t2026-09-25 " }
+record = "usr/lib/node/BUILD-INFO"
+git = [
+  { repo = "https://github.com/YurtOS/yurt-firefox", commit = 'engine_queue=\S+@([0-9a-f]{40})' },
+  { repo = "https://github.com/YurtOS/nightmonkey", commit = 'nightmonkey=([0-9a-f]{40})' },
+  { repo = "https://github.com/bytecodealliance/StarlingMonkey", commit = '(?m)^starling=([0-9a-f]{40})' },
+]
+unmodified = ["firefox_repo", "firefox_tag", "firefox"]
+
+[clang]
+in_package = ["usr/lib/yurt-sdk/yurt-include/linux/types.h"]
+
+[python-build-tools]
+in_package = ["usr/share/python-build-tools/patchelf-source/"]
+
+[yurtos-x86]
+in_package = ["usr/share/doc/yurtos-x86/source/"]

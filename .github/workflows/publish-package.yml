@@ -77,7 +77,8 @@ on:
         type: boolean
         default: false
 
-# Each job sets its own. No job's GITHUB_TOKEN can write: the push to main
+# Each job sets its own. Only source-release's GITHUB_TOKEN can write, to
+# create the release that holds the source archives: the push to main
 # uses the writer app's token, minted from the main-writer environment's key
 # in the push job's last two steps only.
 permissions: {}
@@ -214,6 +215,11 @@ jobs:
               --allow-new-build "$ALLOW_NEW_BUILD" \
               --allow-downgrade "$ALLOW_DOWNGRADE"
           done
+
+      # A copyleft package is published with its source. If the table of the
+      # sources no longer matches the recipe, stop before the build.
+      - name: The table of source archives matches the recipes
+        run: python3 yurt-packages/tools/source_archives.py check --ports yurt-ports $PACKAGES
 
       # Before any build code runs: the push job accepts only archives at
       # these versions and builds, the ones the policy just checked.
@@ -804,6 +810,108 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  # Makes the source archives of the run's copyleft packages, with a
+  # read-only token. It runs only tools/source_archives.py; the packages, the
+  # recipes and the upstream files are data to it. After publish, which has
+  # checked the archives and that the yurt-ports commit is on main.
+  sources:
+    needs: [build, publish]
+    if: ${{ needs.publish.outputs.commit_artifact_id != '' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 20
+    steps:
+      - name: Runs on main only
+        env:
+          REF: ${{ github.ref }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          [ "$REF" = refs/heads/main ] || [ "$DRY_RUN" = true ] ||
+            { echo "::error::Publish Package runs from main only (this run is on $REF)"; exit 1; }
+
+      - name: Check out yurt-packages
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: yurt-packages
+          persist-credentials: false
+          sparse-checkout: tools
+
+      - name: Check out yurt-ports
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: YurtOS/yurt-ports
+          path: yurt-ports
+          ref: ${{ needs.build.outputs.ports_sha }}
+          token: ${{ secrets.PACKAGE_READ_TOKEN }}
+          persist-credentials: false
+
+      # By id, so it is the artifact this run's build job uploaded; the
+      # publish job checked that the id is a number.
+      - name: Download the archive
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact_id }}
+          path: ${{ runner.temp }}/package
+
+      - name: Make the source archives
+        run: |
+          python3 yurt-packages/tools/source_archives.py make --ports yurt-ports \
+            --packages "$RUNNER_TEMP/package" --out "$RUNNER_TEMP/sources" $PACKAGES
+
+      - name: Upload the source archives
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sources
+          path: ${{ runner.temp }}/sources/
+          if-no-files-found: error
+          retention-days: 7
+
+  # Publishes the source archives as a release, before the push: a copyleft
+  # package never reaches main without its source. The only job whose
+  # GITHUB_TOKEN can write, so it checks out nothing and runs only gh. It also
+  # runs, and publishes nothing, on a dry run and for packages with no source
+  # archive: the push job needs it to succeed.
+  source-release:
+    needs: sources
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    timeout-minutes: 10
+    steps:
+      - name: Runs on main only
+        env:
+          REF: ${{ github.ref }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          [ "$REF" = refs/heads/main ] || [ "$DRY_RUN" = true ] ||
+            { echo "::error::Publish Package runs from main only (this run is on $REF)"; exit 1; }
+
+      - name: Download the source archives
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sources
+          path: ${{ runner.temp }}/sources
+
+      # --latest=false: the latest release is the yurt CLI's.
+      - name: Publish the source archives
+        if: ${{ !inputs.dry_run }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: gpl-sources-${{ inputs.package }}-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          cd "$RUNNER_TEMP/sources"
+          archives=(*-source.tar.gz)
+          if [ "${#archives[@]}" -eq 0 ]; then
+            echo "no source archive to publish:"
+            cat notes.md
+            exit 0
+          fi
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false \
+            --title "Source of the copyleft packages: $TAG" --notes-file notes.md -- "${archives[@]}"
+
   # Pushes the publish job's commit to main. Another fresh runner that runs
   # nothing but git (and, for a real publish, the pinned action that mints
   # the push token) on a credential-less checkout of this run's commit: no
@@ -811,7 +919,7 @@ jobs:
   # trusts only what it verifies in the hand-over bundle. A dry run verifies
   # and stops before the push.
   push:
-    needs: [build, publish]
+    needs: [build, publish, source-release]
     if: ${{ needs.publish.outputs.commit_artifact_id != '' }}
     runs-on: ubuntu-latest
     # A real publish runs in the main-writer environment (deployment

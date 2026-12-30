@@ -31,7 +31,7 @@ file always belongs to the index the client has. `index.json.bundle` stays for
 clients that do not ask for it.
 
 Publishing is owned by the manual `Publish Package` GitHub Actions workflow in
-this repository. It runs three jobs, each on a fresh runner:
+this repository. It runs five jobs, each on a fresh runner:
 - `build` checks out the source-light port from `YurtOS/yurt-ports`, builds it,
   and uploads only the `.yurtpkg` (with its sha256).
 - `publish` checks that archive against the port's manifest at the same
@@ -39,6 +39,13 @@ this repository. It runs three jobs, each on a fresh runner:
   the yurt-pkg commit the build used (which must be on yurt-pkg main), commits
   the archive and its `packages/<name>.json` (nothing else may be staged), and
   uploads only a git bundle of that commit.
+- `sources` makes a source archive for each package with a copyleft part, from
+  `tools/source_archives.toml`, which names those parts. A package that carries
+  its source itself is only checked for it.
+- `source-release` publishes the archives as a release named
+  `gpl-sources-<package>-<run id>-<attempt>`. `push` waits for it, so a copyleft
+  package is never published without its source. If the table no longer matches
+  a recipe, the run stops before the build and names the line to update.
 - `push` runs nothing but git (and, for a real publish, the pinned action that
   mints the push token) on a checkout of the run's commit. It pushes the
   bundle's commit only if it is one commit on that checkout that adds the
