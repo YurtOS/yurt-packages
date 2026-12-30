@@ -31,9 +31,15 @@ file always belongs to the index the client has. `index.json.bundle` stays for
 clients that do not ask for it.
 
 Publishing is owned by the manual `Publish Package` GitHub Actions workflow in
-this repository. It runs three jobs, each on a fresh runner:
+this repository. It runs four jobs, each on a fresh runner:
 - `build` checks out the source-light port from `YurtOS/yurt-ports`, builds it,
   and uploads only the `.yurtpkg` (with its sha256).
+- `test` (`test-packages.yml`) installs the archive over the released slim image
+  and uses it in a sandbox of the released CLI, with yurt-ports'
+  `scripts/test-built-packages.sh`. If that fails, nothing is published. A
+  package without a check in that script fails too: add one there first. Both
+  releases are pinned in yurt-ports' `.github/ci-pins.env`, so a package that
+  needs a newer kernel waits until a release with it is pinned.
 - `publish` checks that archive against the port's manifest at the same
   yurt-ports commit, runs `yurt-repo-ci publish-local --reject-existing` from
   the yurt-pkg commit the build used (which must be on yurt-pkg main), commits
@@ -109,7 +115,9 @@ installer fetches both releases), yurt-node, yurt-go, yurt-clang, yurt-pypi and
 yurt-sandbox (the pinned CLI for the Reference LAPACK build). `Publish
 Wheelhouse` reads yurt-pypi with the same token (see
 [Python wheels](#python-wheels)).
-`publish` reads yurt-ports and yurt-pkg with it. The push to `main` uses an
+`publish` reads yurt-ports and yurt-pkg with it. `test` fetches those two, the
+CLI and the image with it, in steps before the one that uses the packages; its
+`GITHUB_TOKEN` has no permissions. The push to `main` uses an
 installation token of the writer app (see [Writing to main](#writing-to-main)):
 only `push` runs in the `main-writer` environment that holds the app's key,
 its next-to-last step mints the token, and only its last step gets it.
@@ -581,6 +589,9 @@ with the same app: `Release`'s `push` (see [Signing](#signing)), and
 - Tooling code in `emit` and `check` runs on the runner as the runner user.
   It can act with that job's Actions runtime token, and a dispatch on `main`
   writes cache entries scoped to `main`.
+- `test-packages.yml` caches its host tools (key `test-packages`) and what its
+  sandboxes compiled (`yurt-compiled-<CLI>-<CPU>-<packages>`), which no other
+  workflow reads.
 - `publish-package.yml`'s `build` job restores and saves its own cache
   (`Swatinem/rust-cache`, key `publish-package-build`), with read-only
   credentials. Its `publish` job restores no cache and runs yurt-repo-ci from

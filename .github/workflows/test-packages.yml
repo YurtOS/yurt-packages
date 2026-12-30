@@ -69,12 +69,20 @@ jobs:
           echo "$YURT_CLI_SHA256  $RUNNER_TEMP/$YURT_CLI_ASSET" | sha256sum -c -
           sudo apt-get install -y -q "$RUNNER_TEMP/$YURT_CLI_ASSET"
           cpu=$(grep -m1 '^flags' /proc/cpuinfo | sha256sum | cut -c1-16)
-          echo "cache=compiled-${YURT_CLI_SHA256:0:16}-$cpu" >> "$GITHUB_OUTPUT"
+          echo "cache=yurt-compiled-${YURT_CLI_SHA256:0:16}-$cpu" >> "$GITHUB_OUTPUT"
 
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@59a558e8c538bf4a23bbffa19e5a278b703f2920 # 1.97.1
         with:
           toolchain: 1.97.1
+
+      # The script builds its host tools from yurt-pkg. The publish job, which
+      # builds one of them too, restores no cache.
+      - name: Cache Rust builds
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: test-packages
+          workspaces: yurt-pkg -> ../yurt-ports/build/host-tools
 
       # What the sandboxes compiled, which only this CLI on this kind of CPU
       # can use. An entry is never changed, so each package has its own and
@@ -101,16 +109,22 @@ jobs:
           COMPILED: ${{ runner.temp }}/compiled
         run: |
           set -euo pipefail
-          # The script makes a YURT_HOME and removes it at the end. This puts
-          # the cached directory in it before the first command that uses it.
+          # The script makes a YURT_HOME of its own, and at its end stops the
+          # daemon and removes that. This gives it the cached directory before
+          # the first command, and takes it back after the last. With a link
+          # to the directory instead, nothing was kept.
           install -d -m 700 "$COMPILED"
           cat > "$YURT_CLI" <<'SH'
           #!/bin/sh -e
-          if [ -n "$YURT_HOME" ] && [ ! -e "$YURT_HOME/state/shared/compiled" ]; then
-            (umask 077; mkdir -p "$YURT_HOME/state/shared")
-            ln -s "$COMPILED" "$YURT_HOME/state/shared/compiled"
+          shared="$YURT_HOME/state/shared"
+          if [ -n "$YURT_HOME" ] && [ -d "$COMPILED" ]; then
+            (umask 077; mkdir -p "$shared")
+            mv "$COMPILED" "$shared/compiled"
           fi
-          exec yurt "$@"
+          yurt "$@"
+          if [ "$*" = "daemon stop" ]; then
+            mv "$shared/compiled" "$COMPILED"
+          fi
           SH
           chmod +x "$YURT_CLI"
           # shellcheck disable=SC2086 # one argument per package
