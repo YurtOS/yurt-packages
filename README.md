@@ -46,6 +46,10 @@ this repository. It runs three jobs, each on a fresh runner:
   before it builds; a regular file with the build's sha256) and adds or changes `packages/<name>.json` (a regular file),
   and nothing else.
 
+`artifacts/` is about 3 GB, so only `publish`, which opens every archive, checks
+out all of it. `build` and `push` (and `Release`'s `push`) name the directories
+they read in `sparse-checkout`; a step there that reads another one must add it.
+
 Re-publishing the same package
 `version`/`build` is expected to fail before repository files are modified.
 It never commits `index.json` or a bundle: `Release` does that (below).

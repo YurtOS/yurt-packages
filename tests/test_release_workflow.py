@@ -126,7 +126,10 @@ class ReleaseWorkflowTest(unittest.TestCase):
         for word in [r"python", r"\bpip3?\b", r"cosign", r"setup-", r"repo_signing", r"\.py\b", r"\.sh\b", r"cache"]:
             self.assertNotRegex(dumped, word)
         checkout = self.push_steps[0]
-        self.assertEqual(checkout["with"], {"ref": "main", "fetch-depth": 0, "persist-credentials": False})
+        self.assertEqual(
+            checkout["with"],
+            {"ref": "main", "fetch-depth": 0, "persist-credentials": False, "sparse-checkout": "packages\ntools\n"},
+        )
         download = self.step(self.push_steps, "Download the commit")
         self.assertEqual(download["with"]["artifact-ids"], "${{ steps.handover.outputs.artifact_id }}")
         handover = self.step(self.push_steps, "Check the handover")

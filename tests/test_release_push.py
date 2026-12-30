@@ -16,6 +16,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import textwrap
 import unittest
@@ -25,6 +26,9 @@ try:
     import yaml
 except ImportError as error:  # fail loudly: the workflow tests must never be skipped
     raise ImportError("PyYAML is required for the workflow tests: pip install pyyaml==6.0.2") from error
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from support_checkout import checkout_like_actions, missing_objects  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 RELEASE = ROOT / ".github" / "workflows" / "release.yml"
@@ -173,7 +177,11 @@ class ReleasePushTest(unittest.TestCase):
         work = self.tmp / "push"
         if work.exists():
             shutil.rmtree(work)
-        self.git("clone", "-q", f"file://{self.origin}", str(work))
+        checkout_like_actions(self.git, self.origin, work, step("push", "Check out main")["with"], self.head())
+        # The archives: neither on disk nor fetched.
+        self.assertFalse((work / "artifacts").exists())
+        archive = self.git("rev-parse", "main:artifacts/zlib/1.3.1/zlib-1.3.1-1.yurtpkg", cwd=self.origin)
+        self.assertIn(archive, missing_objects(self.git, work))
         temp = self.tmp / "push-temp"
         if temp.exists():
             shutil.rmtree(temp)

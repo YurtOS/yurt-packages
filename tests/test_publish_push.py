@@ -16,6 +16,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import textwrap
 import unittest
@@ -26,11 +27,15 @@ try:
 except ImportError as error:  # fail loudly: the workflow tests must never be skipped
     raise ImportError("PyYAML is required for the workflow tests: pip install pyyaml==6.0.2") from error
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from support_checkout import checkout_like_actions, missing_objects  # noqa: E402
+
 ROOT = Path(__file__).resolve().parent.parent
 PUBLISH = ROOT / ".github" / "workflows" / "publish-package.yml"
 REAL_GIT = shutil.which("git")
 ARCHIVE = "artifacts/zstd/1.5.7/zstd-1.5.7-1.yurtpkg"
 ARCHIVE_TEXT = "zstd archive\n"
+OLD_ARCHIVE = "artifacts/zlib/1.3.1/zlib-1.3.1-1.yurtpkg"
 ARCHIVE_SHA256 = hashlib.sha256(ARCHIVE_TEXT.encode()).hexdigest()
 # A second package in the same run (the Python set publishes seven): a new build of zlib, whose
 # metadata main already has, so the commit modifies packages/zlib.json instead of adding it.
@@ -233,10 +238,10 @@ class PublishPushTest(unittest.TestCase):
         clone = self.tmp / "push-clone"
         if clone.exists():
             shutil.rmtree(clone)
-        self.git("init", "-q", str(clone))
-        self.git("remote", "add", "origin", f"file://{self.origin}", cwd=clone)
-        self.git("fetch", "-q", "--depth", "1", "origin", self.start, cwd=clone)
-        self.git("checkout", "-q", "-B", "main", "FETCH_HEAD", cwd=clone)
+        checkout_like_actions(self.git, self.origin, clone, step("Check out yurt-packages", "push")["with"], self.start)
+        # The archives already published: neither on disk nor fetched.
+        self.assertFalse((clone / "artifacts").exists())
+        self.assertIn(self.git("rev-parse", f"{self.start}:{OLD_ARCHIVE}", cwd=self.origin), missing_objects(self.git, clone))
         env = {**base, "RUNNER_TEMP": str(push_temp)}
         verify = self.run_script(
             verify_step(), {**env, "PACKAGES": packages, "RELEASES": releases, "SHA256S": sha256s}, clone
@@ -272,6 +277,13 @@ class PublishPushTest(unittest.TestCase):
         self.assertEqual(self.git("--git-dir", str(self.origin), "rev-parse", f"{head}^"), parent)
         changed = self.git("--git-dir", str(self.origin), "diff", "--name-only", parent, head).splitlines()
         self.assertEqual(sorted(changed), sorted(files))
+        # Every other file is still there, unchanged, although the push job checks out few.
+        self.assertEqual(self.listing(head, files), self.listing(parent, files))
+
+    def listing(self, commit: str, without: tuple[str, ...]) -> list[str]:
+        """Mode, blob and path of every file of a commit on origin, but the ones named."""
+        lines = self.git("ls-tree", "-r", commit, cwd=self.origin).splitlines()
+        return [line for line in lines if line.split("\t")[1] not in without]
 
     def assert_refused(self, head: str, result: subprocess.CompletedProcess[str], path: str) -> None:
         self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -416,6 +428,17 @@ class PublishPushTest(unittest.TestCase):
                 "README.md": "docs\n",
                 "index.json": json.dumps({"index_version": 40}) + "\n",
                 "artifacts/zlib/1.3.1/zlib-1.3.1-1.yurtpkg.bundle": "re-signed zlib\n",
+            }
+        )
+        self.assert_published_on(moved, self.run_step())
+
+    def test_rebases_onto_a_main_that_replaced_another_package_s_archive(self) -> None:
+        moved = self.move_main(
+            {
+                OLD_ARCHIVE: None,
+                f"{OLD_ARCHIVE}.bundle": None,
+                "artifacts/zlib/1.3.2/zlib-1.3.2-1.yurtpkg": "zlib 1.3.2\n",
+                "packages/zlib.json": '{"name": "zlib", "versions": ["1.3.2-1"]}\n',
             }
         )
         self.assert_published_on(moved, self.run_step())
