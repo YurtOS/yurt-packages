@@ -1,9 +1,10 @@
-"""Publish Package runs as three jobs with least-privilege tokens.
+"""Publish Package runs as five jobs with least-privilege tokens.
 
 `build` runs the port's build with a read-only token and a GITHUB_TOKEN that cannot write, and
 hands over only the archive. `publish` runs on a fresh runner, runs no port or build code, checks
 the archive as data, commits only that package's files, and hands over only a bundle of that
-commit. `push`, on another fresh runner, runs nothing but git: it verifies the commit and holds
+commit. `sources` makes the copyleft packages' source archives with a read-only token;
+`source-release` publishes them, and runs only gh. `push`, on another fresh runner, runs nothing but git: it verifies the commit and holds
 the push token in its last step only, minted by the step right before it from the writer app's
 key in the main-writer environment. This file pins those properties, and runs the publish job's archive check against
 local fixtures.
@@ -39,17 +40,44 @@ class JobSplitTest(unittest.TestCase):
         self.wf = load()
         self.build = self.wf["jobs"]["build"]
         self.publish = self.wf["jobs"]["publish"]
+        self.sources = self.wf["jobs"]["sources"]
+        self.source_release = self.wf["jobs"]["source-release"]
         self.push = self.wf["jobs"]["push"]
 
     def names(self, job: dict) -> list[str]:
         return [step.get("name") for step in job["steps"]]
 
-    def test_three_jobs_build_publish_push(self) -> None:
-        self.assertEqual(list(self.wf["jobs"]), ["build", "publish", "push"])
+    def test_the_jobs_and_their_order(self) -> None:
+        self.assertEqual(list(self.wf["jobs"]), ["build", "publish", "sources", "source-release", "push"])
         self.assertEqual(self.publish["needs"], "build")
-        self.assertEqual(self.push["needs"], ["build", "publish"])
+        self.assertEqual(self.sources["needs"], ["build", "publish"])
+        self.assertEqual(self.source_release["needs"], "sources")
+        # No push without the source: a failed or skipped source-release skips the push job.
+        self.assertEqual(self.push["needs"], ["build", "publish", "source-release"])
+        self.assertNotIn("if", self.source_release)
         # Nothing to push when the publish job committed nothing.
-        self.assertEqual(self.push["if"], "${{ needs.publish.outputs.commit_artifact_id != '' }}")
+        for job in (self.sources, self.push):
+            self.assertEqual(job["if"], "${{ needs.publish.outputs.commit_artifact_id != '' }}")
+        for job in self.wf["jobs"].values():
+            self.assertNotIn("continue-on-error", yaml.safe_dump(job))
+
+    def test_the_table_of_sources_is_checked_before_the_build(self) -> None:
+        names = self.names(self.build)
+        check = names.index("The table of source archives matches the recipes")
+        self.assertIn("source_archives.py check --ports yurt-ports $PACKAGES", self.build["steps"][check]["run"])
+        self.assertGreater(check, names.index("The yurt-ports commit is on main"))
+        self.assertLess(check, names.index("Build dependency stages"))
+
+    def test_only_the_source_release_step_gets_the_token_that_can_write(self) -> None:
+        # The job checks out nothing and runs nothing but gh.
+        uses = [step["uses"].split("@")[0] for step in self.source_release["steps"] if "uses" in step]
+        self.assertEqual(uses, ["actions/download-artifact"])
+        last = self.source_release["steps"][-1]
+        self.assertEqual(last["if"], "${{ !inputs.dry_run }}")
+        self.assertEqual(last["env"]["GH_TOKEN"], "${{ github.token }}")
+        self.assertEqual(PUBLISH.read_text().count("github.token"), 1)
+        self.assertNotIn("secrets.", yaml.safe_dump(self.source_release))
+        self.assertIn("--latest=false", last["run"])
 
     def test_the_build_job_checks_out_only_what_it_reads(self) -> None:
         # publish_policy.py check reads packages/<name>.json; reference_lapack_pin.py stage, for
@@ -64,7 +92,11 @@ class JobSplitTest(unittest.TestCase):
         scripts = "\n".join(step.get("run", "") for step in self.build["steps"])
         self.assertEqual(
             sorted(set(re.findall(r"yurt-packages/[\w./-]+", scripts))),
-            ["yurt-packages/tools/publish_policy.py", "yurt-packages/tools/reference_lapack_pin.py"],
+            [
+                "yurt-packages/tools/publish_policy.py",
+                "yurt-packages/tools/reference_lapack_pin.py",
+                "yurt-packages/tools/source_archives.py",
+            ],
         )
         lapack = next(step for step in self.build["steps"] if "reference_lapack_pin.py stage" in step.get("run", ""))
         self.assertEqual(lapack["if"], "inputs.package == 'python-set'")
@@ -74,10 +106,12 @@ class JobSplitTest(unittest.TestCase):
         checkout = next(step for step in self.publish["steps"] if step.get("name") == "Check out yurt-packages")
         self.assertEqual(checkout["with"], {"path": "yurt-packages", "persist-credentials": False})
 
-    def test_no_token_the_workflow_hands_out_can_write(self) -> None:
+    def test_only_the_source_release_job_s_token_can_write(self) -> None:
         self.assertEqual(self.wf["permissions"], {})
         self.assertEqual(self.build["permissions"], {"contents": "read"})
         self.assertEqual(self.publish["permissions"], {"contents": "read"})
+        self.assertEqual(self.sources["permissions"], {"contents": "read"})
+        self.assertEqual(self.source_release["permissions"], {"contents": "write"})
         self.assertEqual(self.push["permissions"], {"contents": "read"})
 
     def test_the_push_token_is_in_the_last_push_step_only(self) -> None:
@@ -106,7 +140,7 @@ class JobSplitTest(unittest.TestCase):
         self.assertEqual(last["name"], "Push to main")
         self.assertEqual(last["if"], mint["if"])
         self.assertEqual(last["env"], {"PUSH_TOKEN": "${{ steps.writer.outputs.token }}"})
-        for job in (self.build, self.publish):
+        for job in (self.build, self.publish, self.sources, self.source_release):
             self.assertNotIn("WRITER_APP", yaml.safe_dump(job))
             self.assertNotIn("steps.writer", yaml.safe_dump(job))
 
@@ -116,6 +150,8 @@ class JobSplitTest(unittest.TestCase):
         self.assertEqual(self.push["environment"], "${{ !inputs.dry_run && 'main-writer' || '' }}")
         self.assertNotIn("environment", self.build)
         self.assertNotIn("environment", self.publish)
+        self.assertNotIn("environment", self.sources)
+        self.assertNotIn("environment", self.source_release)
         self.assertNotIn("main-writer", yaml.safe_dump(self.build) + yaml.safe_dump(self.publish))
 
     def test_the_push_job_runs_nothing_but_git(self) -> None:
@@ -283,7 +319,7 @@ class JobSplitTest(unittest.TestCase):
         self.assertLess(run.index('allowed="$('), run.index("git commit"))
 
     def test_every_job_refuses_a_real_publish_off_main(self) -> None:
-        for job in [self.build, self.publish, self.push]:
+        for job in self.wf["jobs"].values():
             step = job["steps"][0]
             self.assertEqual(step["name"], "Runs on main only")
             self.assertEqual(step["env"], {"REF": "${{ github.ref }}", "DRY_RUN": "${{ inputs.dry_run }}"})
@@ -450,6 +486,43 @@ class CheckArchiveTest(unittest.TestCase):
         self.assertIn("records no yurt-ports commit", out)
         self.assertEqual(outputs, {})
 
+
+
+class SourceReleaseStepTest(unittest.TestCase):
+    """The "Publish the source archives" step, run with bash and a stand-in for gh."""
+
+    def run_step(self, *files: str) -> tuple[int, str]:
+        steps = load()["jobs"]["source-release"]["steps"]
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        work = Path(tmp.name)
+        (work / "sources").mkdir()
+        for name in files:
+            (work / "sources" / name).write_text(name)
+        gh = work / "bin/gh"
+        gh.parent.mkdir()
+        gh.write_text('#!/bin/sh\necho "gh $*"\n')
+        gh.chmod(0o755)
+        env = {
+            "PATH": f"{gh.parent}:{os.environ['PATH']}", "RUNNER_TEMP": str(work), "TAG": "gpl-sources-make-1-1",
+            "GITHUB_REPOSITORY": "o/r", "GITHUB_SHA": "a" * 40,
+        }
+        result = subprocess.run(
+            ["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", steps[-1]["run"]],
+            env=env, capture_output=True, text=True,
+        )
+        return result.returncode, result.stdout + result.stderr
+
+    def test_it_publishes_every_archive(self) -> None:
+        code, out = self.run_step("notes.md", "a-1-1-source.tar.gz", "b-1-1-source.tar.gz")
+        self.assertEqual(code, 0, out)
+        self.assertIn("gh release create gpl-sources-make-1-1 --repo o/r --target " + "a" * 40, out)
+        self.assertIn("-- a-1-1-source.tar.gz b-1-1-source.tar.gz", out)
+
+    def test_no_archive_means_no_release(self) -> None:
+        code, out = self.run_step("notes.md")
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("gh ", out)
 
 
 class BuildPackageStepTest(unittest.TestCase):

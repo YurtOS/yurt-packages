@@ -27,6 +27,9 @@ class JobTimeoutTest(unittest.TestCase):
         )
         # The publish job builds yurt-repo-ci from cold and commits.
         self.assertEqual(jobs["publish"]["timeout-minutes"], 20)
+        # Downloads of a few hundred MB at most, and their upload.
+        self.assertEqual(jobs["sources"]["timeout-minutes"], 20)
+        self.assertEqual(jobs["source-release"]["timeout-minutes"], 10)
         # The push job runs git only.
         self.assertEqual(jobs["push"]["timeout-minutes"], 10)
         for name, job in yaml.safe_load((WORKFLOWS / "ci.yml").read_text())["jobs"].items():
