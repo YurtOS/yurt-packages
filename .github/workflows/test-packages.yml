@@ -123,6 +123,7 @@ jobs:
           fi
           yurt "$@"
           if [ "$*" = "daemon stop" ]; then
+            du -m -d 3 "$YURT_HOME/state" | sort -rn | head -20 # temporary
             mv "$shared/compiled" "$COMPILED"
           fi
           SH
