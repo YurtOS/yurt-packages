@@ -64,7 +64,6 @@ ports = ["pyzmq"]
 [python-seal]
 ports = ["libzmq", "pyzmq"]
 
-# jupyter_client/ssh/forward.py is LGPL.
 # Its bundled chrome-devtools-mcp has axe-core 4.11.0 and a table made from the Public
 # Suffix List (by tldts 7.0.17), both MPL-2.0.
 [gemini-cli]
@@ -74,6 +73,7 @@ files = [
   { url = "https://raw.githubusercontent.com/publicsuffix/list/ee7dec4a99602baaf51879dd8469b6642881a494/public_suffix_list.dat", sha256 = "c3c6053df4475a8441cdc9e671bd73b21805b289065ef038c24dabcce9a3ef77" },
 ]
 
+# jupyter_client/ssh/forward.py is LGPL.
 # debugpy's pydevd is EPL-1.0; the package carries its source.
 [jupyter-kernel]
 in_package = ["usr/local/lib/python3.14/site-packages/debugpy/_vendored/pydevd/"]
