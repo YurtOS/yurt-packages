@@ -472,10 +472,11 @@ links to the same wheels as the page of the newest build that has a release.
 
 A new build of the python package does not need new wheels while the ones there
 still work on it: it reads them from `wheels/3.14/`. Install and use them on it
-before it is published; if they do not work, release new wheels first. A build
-that reads its own `wheels/yurt_N/` also needs that page, from its own release or
-from an entry in `SAME_WHEELS` (`tools/wheelhouse.py`), as `yurt_12` has: without
-a page, pip compiles from source, and that fails for most packages.
+before it is published; if they do not work, do not publish it, because new
+wheels are built with the published package. A build that reads its own
+`wheels/yurt_N/` also needs that page, from its own release or from an entry in
+`SAME_WHEELS` (`tools/wheelhouse.py`): without a page, pip compiles from source,
+and that fails for most packages.
 
 To publish, run the manual `Publish Wheelhouse` workflow on `main` with the tag
 of a YurtOS/yurt-pypi release. It checks that release's archive against its
