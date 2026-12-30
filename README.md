@@ -213,11 +213,14 @@ a sandbox picks up a new build with `pkg update` / `pkg upgrade`. Notes:
   before that set. Its first build is `1`, which pkg ranks as 0: give a
   rebuild of 3.8.0 the build `yurt_1` (with `allow_new_build`).
 - `yurt-sdk-libs` is the guest SDK's headers and libraries, which `clang` and
-  `flang` use as their sysroot. A fix in them needs a new `yurt-sdk-libs` only.
-  When more than one of the three changes, `package: compiler-set` publishes them
-  in one commit: each is tested with the other two. Their first releases without
-  their own copies (`clang` 23.1.7 `yurt_8`, `flang` 23.1.3 `yurt_9`) must go
-  this way.
+  `flang` use as their sysroot. A fix in them needs no new compilers, only a new
+  `yurt-sdk-libs`; the next Python set then needs a new `reference-lapack` and
+  its pin, because LAPACK is built with it. `package: compiler-set` publishes
+  the three in one commit, each tested with the other two; all three need a new
+  version or build. Their first releases without their own copies (`clang` 23.1.7
+  `yurt_8`, `flang` 23.1.3 `yurt_9`) must go this way, with `allow_new_build`.
+  A `clang` up to `yurt_7` has the same files as `yurt-sdk-libs`: a user who has
+  it removes that `clang` first.
 - `reference-lapack` is the static Reference BLAS, CBLAS and LAPACK archives
   (with the Flang runtime they link) that NumPy links, built in Yurt from
   yurt-ports' `ports/reference-lapack` with the pinned Yurt CLI and image and

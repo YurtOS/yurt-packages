@@ -7,7 +7,10 @@ run proves (the Fulcio certificate's identity, the push) is listed in the README
 
 from __future__ import annotations
 
+import os
 import re
+import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -393,6 +396,30 @@ class PublishPackagePortsTest(unittest.TestCase):
         options = trigger["workflow_dispatch"]["inputs"]["package"]["options"]
         for package in ["compiler-set", "yurt-sdk-libs", "clang", "flang"]:
             self.assertIn(package, options)
+
+    def test_the_sdk_libraries_are_packed_from_the_sdk_that_yurt_ports_pins(self) -> None:
+        # yurt-sdk-libs refuses any SDK but its own version. The installed SDK is the one
+        # that the yurtos-kernel checkout names, so that is yurt-ports' KERNEL_REV.
+        pin = self.step("Read yurt-ports' yurtos-kernel commit")
+        self.assertEqual(pin["id"], "kernel_pin")
+        self.assertEqual(
+            pin["if"], """contains(fromJSON('["yurt-sdk-libs", "compiler-set", "reference-lapack"]'), inputs.package)"""
+        )
+        self.assertEqual(self.step("Check out yurtos-kernel")["with"]["ref"], "${{ steps.kernel_pin.outputs.rev }}")
+        names = [step.get("name") for step in self.steps]
+        self.assertLess(names.index("The yurt-ports commit is on main"), names.index(pin["name"]))
+        self.assertLess(names.index(pin["name"]), names.index("Check out yurtos-kernel"))
+        for text, rev in {"KERNEL_REV=" + "a" * 40: "a" * 40, "KERNEL_REV=main": None, "": None}.items():
+            with self.subTest(text=text), tempfile.TemporaryDirectory() as directory:
+                pins = Path(directory, "yurt-ports/.github/ci-pins.env")
+                pins.parent.mkdir(parents=True)
+                pins.write_text(f"# pins\n{text}\nIMAGE_RELEASE=x\n")
+                output = Path(directory, "output")
+                output.touch()
+                done = subprocess.run(["bash", "-c", pin["run"]], cwd=directory, capture_output=True, text=True,
+                                      env={**os.environ, "GITHUB_OUTPUT": str(output)})
+                self.assertEqual(done.returncode == 0, rev is not None, done.stdout + done.stderr)
+                self.assertEqual(output.read_text(), f"rev={rev}\n" if rev else "")
 
     def test_the_python_set_is_one_choice(self) -> None:
         # The seven share one yurt_N build and one cpython build, so one run publishes them.

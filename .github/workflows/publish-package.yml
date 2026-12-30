@@ -338,10 +338,22 @@ jobs:
         with:
           shared-key: publish-package-build
 
+      # yurt-sdk-libs is the guest SDK that yurt-ports pins, and its port refuses any
+      # other version; every other package uses the SDK of yurtos-kernel's main.
+      - name: Read yurt-ports' yurtos-kernel commit
+        id: kernel_pin
+        if: contains(fromJSON('["yurt-sdk-libs", "compiler-set", "reference-lapack"]'), inputs.package)
+        run: |
+          set -euo pipefail
+          rev=$(sed -n 's/^KERNEL_REV=//p' yurt-ports/.github/ci-pins.env)
+          [[ "$rev" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::yurt-ports' ci-pins.env has KERNEL_REV '$rev', not a commit"; exit 1; }
+          echo "rev=$rev" >> "$GITHUB_OUTPUT"
+
       - name: Check out yurtos-kernel
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: YurtOS/yurtos-kernel
+          ref: ${{ steps.kernel_pin.outputs.rev }}
           path: yurtos-kernel
           token: ${{ secrets.PACKAGE_READ_TOKEN }}
           # Read once here: no build step finds the token in a clone's
