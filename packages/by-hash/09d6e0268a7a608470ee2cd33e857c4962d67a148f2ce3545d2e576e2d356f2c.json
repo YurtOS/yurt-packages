@@ -1,0 +1,27 @@
+{
+  "name": "rust",
+  "versions": [
+    {
+      "version": "1.100.1",
+      "build": "yurt_0",
+      "url": "artifacts/rust/1.100.1/rust-1.100.1-yurt_0.yurtpkg",
+      "sha256": "79864104efbb1de99451249207c7d5f6ec08b9d0a89a673c558be57e8986f9de",
+      "size": 80340304,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [
+        {
+          "name": "ca-certificates",
+          "req": "^2026.9.25"
+        },
+        {
+          "name": "clang",
+          "req": "^23.1.7"
+        }
+      ],
+      "yanked": false
+    }
+  ]
+}
