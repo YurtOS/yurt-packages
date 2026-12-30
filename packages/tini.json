@@ -26,6 +26,19 @@
       },
       "depends": [],
       "yanked": false
+    },
+    {
+      "version": "0.19.0",
+      "build": "yurt_2",
+      "url": "artifacts/tini/0.19.0/tini-0.19.0-yurt_2.yurtpkg",
+      "sha256": "ec05d14be940fbf9b53b1f7d8e8c621ea37b12a019e709eace7ec6a9254e7280",
+      "size": 75714,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false
     }
   ]
 }
