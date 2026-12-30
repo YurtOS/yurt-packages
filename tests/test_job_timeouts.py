@@ -25,6 +25,9 @@ class JobTimeoutTest(unittest.TestCase):
             jobs["build"]["timeout-minutes"],
             "${{ inputs.package == 'python-set' && 90 || inputs.package == 'reference-lapack' && 90 || 45 }}",
         )
+        # The Python set's seven checks took about 23 minutes on a Mac; Ubuntu runners are slower.
+        test = yaml.safe_load((WORKFLOWS / "test-packages.yml").read_text())["jobs"]["test"]
+        self.assertEqual(test["timeout-minutes"], 120)
         # The publish job builds yurt-repo-ci from cold and commits.
         self.assertEqual(jobs["publish"]["timeout-minutes"], 20)
         # The push job runs git only.

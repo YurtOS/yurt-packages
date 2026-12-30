@@ -1,0 +1,118 @@
+name: Test packages
+
+# Uses built packages in a sandbox, as a user would. Publish Package calls it
+# between its build and publish jobs. The checks are in yurt-ports'
+# scripts/test-built-packages.sh; a package without a check fails here, with a
+# message that says so. It publishes nothing.
+on:
+  workflow_call:
+    inputs:
+      packages:
+        description: "Package names, separated by spaces"
+        required: true
+        type: string
+      ports_sha:
+        description: "The yurt-ports commit the packages were built from"
+        required: true
+        type: string
+      pkg_sha:
+        description: "The yurt-pkg commit they were packed with"
+        required: true
+        type: string
+      artifact_id:
+        description: "This run's artifact that holds their archives"
+        required: true
+        type: string
+    secrets:
+      PACKAGE_READ_TOKEN:
+        required: true
+
+permissions: {}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    # The Python set's seven checks took about 23 minutes on a Mac, one after
+    # the other. Lower this once a run of them here is measured.
+    timeout-minutes: 120
+    steps:
+      # yurt-ports, yurt-pkg and the releases are private, so three steps read
+      # them with the read token. No later step has it.
+      - name: Check out yurt-ports
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: YurtOS/yurt-ports
+          path: yurt-ports
+          ref: ${{ inputs.ports_sha }}
+          token: ${{ secrets.PACKAGE_READ_TOKEN }}
+          persist-credentials: false
+
+      - name: Check out yurt-pkg
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: YurtOS/yurt-pkg
+          path: yurt-pkg
+          ref: ${{ inputs.pkg_sha }}
+          token: ${{ secrets.PACKAGE_READ_TOKEN }}
+          persist-credentials: false
+
+      - name: Install the pinned Yurt CLI and slim image
+        id: yurt
+        env:
+          GH_TOKEN: ${{ secrets.PACKAGE_READ_TOKEN }}
+        run: |
+          set -euo pipefail
+          source yurt-ports/.github/ci-pins.env
+          gh release download "$YURT_CLI_RELEASE" --repo "$YURT_CLI_REPO" --pattern "$YURT_CLI_ASSET" --dir "$RUNNER_TEMP"
+          gh release download "$IMAGE_RELEASE" --repo "$IMAGE_REPO" --pattern playground-slim.yurtimg --dir "$RUNNER_TEMP"
+          # The script checks the image's digest.
+          echo "$YURT_CLI_SHA256  $RUNNER_TEMP/$YURT_CLI_ASSET" | sha256sum -c -
+          sudo apt-get install -y -q "$RUNNER_TEMP/$YURT_CLI_ASSET"
+          cpu=$(grep -m1 '^flags' /proc/cpuinfo | sha256sum | cut -c1-16)
+          echo "cache=compiled-${YURT_CLI_SHA256:0:16}-$cpu" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@59a558e8c538bf4a23bbffa19e5a278b703f2920 # 1.97.1
+        with:
+          toolchain: 1.97.1
+
+      # What the sandboxes compiled, which only this CLI on this kind of CPU
+      # can use. An entry is never changed, so each package has its own and
+      # starts from the newest one of any package.
+      - name: Cache compiled programs
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/compiled
+          key: ${{ steps.yurt.outputs.cache }}-${{ inputs.packages }}
+          restore-keys: ${{ steps.yurt.outputs.cache }}-
+
+      - name: Download the archives
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ inputs.artifact_id }}
+          path: ${{ runner.temp }}/package
+
+      - name: Use the packages in a sandbox
+        env:
+          PACKAGES: ${{ inputs.packages }}
+          YURT_IMAGE: ${{ runner.temp }}/playground-slim.yurtimg
+          YURT_CLI: ${{ runner.temp }}/yurt-cached
+          YURT_PKG_SOURCE: ${{ github.workspace }}/yurt-pkg
+          COMPILED: ${{ runner.temp }}/compiled
+        run: |
+          set -euo pipefail
+          # The script makes a YURT_HOME and removes it at the end. This puts
+          # the cached directory in it before the first command that uses it.
+          install -d -m 700 "$COMPILED"
+          cat > "$YURT_CLI" <<'SH'
+          #!/bin/sh -e
+          if [ -n "$YURT_HOME" ] && [ ! -e "$YURT_HOME/state/shared/compiled" ]; then
+            (umask 077; mkdir -p "$YURT_HOME/state/shared")
+            ln -s "$COMPILED" "$YURT_HOME/state/shared/compiled"
+          fi
+          exec yurt "$@"
+          SH
+          chmod +x "$YURT_CLI"
+          # shellcheck disable=SC2086 # one argument per package
+          yurt-ports/scripts/test-built-packages.sh "$RUNNER_TEMP/package" $PACKAGES
+          du -sh "$COMPILED"
