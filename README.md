@@ -31,7 +31,7 @@ file always belongs to the index the client has. `index.json.bundle` stays for
 clients that do not ask for it.
 
 Publishing is owned by the manual `Publish Package` GitHub Actions workflow in
-this repository. It runs four jobs, each on a fresh runner:
+this repository. It runs six jobs, each on a fresh runner:
 - `build` checks out the source-light port from `YurtOS/yurt-ports`, builds it,
   and uploads only the `.yurtpkg` (with its sha256).
 - `test` (`test-packages.yml`) installs the archive over the released slim image
@@ -45,6 +45,13 @@ this repository. It runs four jobs, each on a fresh runner:
   the yurt-pkg commit the build used (which must be on yurt-pkg main), commits
   the archive and its `packages/<name>.json` (nothing else may be staged), and
   uploads only a git bundle of that commit.
+- `sources` makes a source archive for each package with a copyleft part, from
+  `tools/source_archives.toml`, which names those parts. A package that carries
+  its source itself is only checked for it.
+- `source-release` publishes the archives as a release named
+  `gpl-sources-<package>-<run id>-<attempt>`. `push` waits for it, so a copyleft
+  package is never published without its source. If the table no longer matches
+  a recipe, the run stops before the build and names the line to update.
 - `push` runs nothing but git (and, for a real publish, the pinned action that
   mints the push token) on a checkout of the run's commit. It pushes the
   bundle's commit only if it is one commit on that checkout that adds the
@@ -468,19 +475,23 @@ The index expires if the mirror stops being updated: clients reject one more tha
 ## Python wheels
 
 pip in a Yurt sandbox finds `linux_wasm32` wheels here, because PyPI has none:
-the python package's `/etc/pip.conf` (from the first build after `yurt_8` on) names
-`https://yurtos.github.io/yurt-packages/wheels/yurt_N/` in `find-links`, with
-its own build as `yurt_N` (extensions link against that build's interpreter).
-Each such page links to the wheels, with their sha256, of the newest release
+the python package's `/etc/pip.conf` names a page of this site in `find-links`.
+In the published builds `yurt_8` to `yurt_12` that is
+`https://yurtos.github.io/yurt-packages/wheels/yurt_N/`, with the build's own
+number. The recipe in yurt-ports now names `wheels/3.14/`, the folder of the
+Python version, so the builds after `yurt_12` read that one.
+Each `yurt_N` page links to the wheels, with their sha256, of the newest release
 `wheelhouse-yurt_N-M` in this repository. pip downloads a wheel only when it
-installs it, and ignores a page that does not exist yet.
+installs it, and ignores a page that does not exist yet. `wheels/3.14/` always
+links to the same wheels as the page of the newest build that has a release.
 
 A new build of the python package does not need new wheels while the ones there
-still work on it. Install and use them on it; then name both builds in
-`SAME_WHEELS` (`tools/wheelhouse.py`), and the new build's page links to the same
-files. Do that, or release its wheels, before the build is published: without a
-page, pip compiles from source, and that fails for most packages. `wheels/3.14/`
-always links to the wheels of the newest build.
+still work on it: it reads them from `wheels/3.14/`. Install and use them on it
+before it is published; if they do not work, do not publish it, because new
+wheels are built with the published package. A build that reads its own
+`wheels/yurt_N/` also needs that page, from its own release or from an entry in
+`SAME_WHEELS` (`tools/wheelhouse.py`): without a page, pip compiles from source,
+and that fails for most packages.
 
 To publish, run the manual `Publish Wheelhouse` workflow on `main` with the tag
 of a YurtOS/yurt-pypi release. It checks that release's archive against its
