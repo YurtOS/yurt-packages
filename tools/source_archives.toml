@@ -40,8 +40,13 @@ ports = ["make"]
 [mariadb-connector-c]
 ports = ["mariadb-connector-c"]
 
+# perl-cross configures the build.
 [perl]
 ports = ["perl", "zlib", "bzip2"]
+made_for = "81130cd4b8c6d9eb2a1959f37d44391a46ad6a6794fc41fed5441f74e85e3dd0"
+files = [
+  { url = "https://github.com/arsv/perl-cross/releases/download/1.6.5/perl-cross-1.6.5.tar.gz", sha256 = "81130cd4b8c6d9eb2a1959f37d44391a46ad6a6794fc41fed5441f74e85e3dd0" },
+]
 
 # libzmq (MPL-2.0) is linked into the interpreter.
 [python]
