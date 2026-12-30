@@ -44,6 +44,7 @@ jobs:
           repository: YurtOS/yurt-ports
           path: yurt-ports
           ref: ${{ inputs.ports_sha }}
+          fetch-depth: 0
           token: ${{ secrets.PACKAGE_READ_TOKEN }}
           persist-credentials: false
 
@@ -53,8 +54,18 @@ jobs:
           repository: YurtOS/yurt-pkg
           path: yurt-pkg
           ref: ${{ inputs.pkg_sha }}
+          fetch-depth: 0
           token: ${{ secrets.PACKAGE_READ_TOKEN }}
           persist-credentials: false
+
+      # They come from the build job, whose code could forge them.
+      - name: Both commits are on main
+        run: |
+          set -euo pipefail
+          for repo in yurt-ports yurt-pkg; do
+            git -C "$repo" merge-base --is-ancestor HEAD origin/main ||
+              { echo "::error::$repo $(git -C "$repo" rev-parse HEAD) is not in main's history"; exit 1; }
+          done
 
       - name: Install the pinned Yurt CLI and slim image
         env:

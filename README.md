@@ -37,7 +37,9 @@ this repository. It runs six jobs, each on a fresh runner:
 - `test` (`test-packages.yml`) installs the archive over the released slim image
   and uses it in a sandbox of the released CLI, with yurt-ports'
   `scripts/test-built-packages.sh`. If that fails, nothing is published. A
-  package without a check in that script fails too: add one there first. Both
+  package without a check in that script fails too: add one there first. For
+  python-seal and python-browser, which the released CLI cannot run, the check
+  is only that they install. Both
   releases are pinned in yurt-ports' `.github/ci-pins.env`, so a package that
   needs a newer kernel waits until a release with it is pinned.
 - `publish` checks that archive against the port's manifest at the same
@@ -109,8 +111,10 @@ yurt-pkg validate each new archive, then refuses to commit (`publish_policy.py
 readable`) unless every unyanked release has the newest published `pkg`'s format.
 So a format change is refused whichever goes first, `pkg` or the packages, and no
 input overrides that: it needs a pull request that says how the index moves over.
-One way leaves the check alone: let running publishes finish, yank every release,
-publish `pkg` in the new format, then republish the rest. Start no other publish
+One way leaves that check alone: let running publishes finish, yank every release,
+publish `pkg` in the new format, then republish the rest. The `test` job installs
+published packages, which are then all yanked, so the pull request must also say
+how the first ones are tested. Start no other publish
 until the new `pkg` is published. From the first `Release` after the yank, a
 package cannot be installed until it is republished, and an installed `pkg` can
 read none of the new releases, its own upgrade included.

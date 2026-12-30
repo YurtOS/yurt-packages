@@ -108,6 +108,19 @@ class JobSplitTest(unittest.TestCase):
             self.assertFalse({"continue-on-error", "if"} & set(step), step["name"])
             if step.get("uses", "").startswith("actions/checkout@"):
                 self.assertIs(step["with"]["persist-credentials"], False)
+        # Both commits come from the build job. Nothing of them runs, with the token or without,
+        # before they are found on main.
+        names = [step["name"] for step in job["steps"]]
+        self.assertEqual(names[:4], [
+            "Check out yurt-ports", "Check out yurt-pkg", "Both commits are on main",
+            "Install the pinned Yurt CLI and slim image",
+        ])
+        on_main = job["steps"][2]
+        self.assertIn("for repo in yurt-ports yurt-pkg; do", on_main["run"])
+        self.assertIn('git -C "$repo" merge-base --is-ancestor HEAD origin/main', on_main["run"])
+        self.assertNotIn("env", on_main)
+        for step in job["steps"][:2]:
+            self.assertEqual(step["with"]["fetch-depth"], 0)
         # The read token fetches private sources and releases; the steps after that have none.
         with_token = [step["name"] for step in job["steps"] if "secrets." in yaml.safe_dump(step)]
         self.assertEqual(
