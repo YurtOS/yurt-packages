@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       package:
-        description: "Package port to build and publish. python-set: the Python set (python, numpy, pyzmq, jupyter-kernel, python-seal, python-dev, python-browser), built once and published in one commit"
+        description: "Package port to build and publish. python-set: the Python set (python, numpy, pyzmq, jupyter-kernel, python-seal, python-dev, python-browser), built once and published in one commit. compiler-set: yurt-sdk-libs, clang and flang in one commit"
         required: true
         type: choice
         options:
@@ -12,6 +12,7 @@ on:
           - busybox
           - ncurses
           - zsh
+          - yurt-sdk-libs
           - clang
           - binaryen
           - yurt-wasm-postlink
@@ -32,6 +33,7 @@ on:
           - gh
           - go
           - python-set
+          - compiler-set
           - reference-lapack
           - pip
           - setuptools
@@ -102,9 +104,11 @@ concurrency:
 # python's interpreter built for browsers, so the set shares one yurt_N build
 # and one cpython build: the build job builds the chain once and
 # packs all seven, and one commit publishes them together. Every job reads the
-# list from the input, never from another job's outputs.
+# list from the input, never from another job's outputs. `compiler-set` is
+# yurt-sdk-libs, clang and flang: each is tested with the other two, so a change
+# that needs new builds of more than one of them publishes them together.
 env:
-  PACKAGES: ${{ inputs.package == 'python-set' && 'python numpy pyzmq jupyter-kernel python-seal python-dev python-browser' || inputs.package }}
+  PACKAGES: ${{ inputs.package == 'python-set' && 'python numpy pyzmq jupyter-kernel python-seal python-dev python-browser' || inputs.package == 'compiler-set' && 'yurt-sdk-libs clang flang' || inputs.package }}
 
 jobs:
   # Builds the port and hands over only the archive. Everything the build
@@ -395,7 +399,7 @@ jobs:
       # pins/reference-lapack.json names instead of building it (#56):
       # tools/reference_lapack_pin.py checks it is published with the pinned
       # sha256, records the pin's yurt-ports commit and holds what numpy
-      # links, and that ports/reference-lapack, ports/clang, ports/flang and
+      # links, and that ports/reference-lapack, its compiler ports and
       # the Yurt CLI and image pins have not changed since that commit, then
       # unpacks it where numpy's build reads it. A stale or mismatched pin
       # fails the run.
@@ -432,6 +436,7 @@ jobs:
           GH_TOKEN: ${{ secrets.PACKAGE_READ_TOKEN }}
         run: |
           set -euo pipefail
+          yurt-ports/ports/yurt-sdk-libs/scripts/build.sh
           yurt-ports/ports/clang/scripts/build.sh
           yurt-ports/ports/flang/scripts/build.sh
 
@@ -504,9 +509,9 @@ jobs:
           YURTOS_X86_SOURCE: ${{ github.workspace }}/sources/yurtos-x86
           YURT_TOOLCHAIN_SOURCE: ${{ github.workspace }}/sources/yurt-toolchain
           HOST_PYTHON: ${{ steps.host-python.outputs.python-path }}
-          # Node, Clang, Flang, Rust and python-build-tools fetch pinned releases from private producer
+          # Node, yurt-sdk-libs, Clang, Flang, Rust and python-build-tools fetch pinned releases from private producer
           # repositories with gh. Only these builds get the read token in their environment.
-          GH_TOKEN: ${{ contains(fromJSON('["node", "clang", "flang", "python-build-tools", "rust"]'), inputs.package) && secrets.PACKAGE_READ_TOKEN || '' }}
+          GH_TOKEN: ${{ contains(fromJSON('["node", "yurt-sdk-libs", "clang", "flang", "compiler-set", "python-build-tools", "rust"]'), inputs.package) && secrets.PACKAGE_READ_TOKEN || '' }}
         run: |
           set -euxo pipefail
           for port in $PACKAGES; do
@@ -569,7 +574,7 @@ jobs:
     uses: ./.github/workflows/test-packages.yml
     with:
       # The same as env.PACKAGES, which `with` cannot read.
-      packages: ${{ inputs.package == 'python-set' && 'python numpy pyzmq jupyter-kernel python-seal python-dev python-browser' || inputs.package }}
+      packages: ${{ inputs.package == 'python-set' && 'python numpy pyzmq jupyter-kernel python-seal python-dev python-browser' || inputs.package == 'compiler-set' && 'yurt-sdk-libs clang flang' || inputs.package }}
       ports_sha: ${{ needs.build.outputs.ports_sha }}
       pkg_sha: ${{ needs.build.outputs.pkg_sha }}
       artifact_id: ${{ needs.build.outputs.artifact_id }}

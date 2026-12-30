@@ -349,6 +349,7 @@ class PublishPackagePortsTest(unittest.TestCase):
         native = self.step("Stage the native compilers for Reference LAPACK")
         self.assertIn("ports/flang/scripts/build.sh", native["run"])
         self.assertIn("ports/clang/scripts/build.sh", native["run"])
+        self.assertIn("ports/yurt-sdk-libs/scripts/build.sh", native["run"])
         self.assertIn("PACKAGE_READ_TOKEN", native["env"]["GH_TOKEN"])
         deps = self.step("Build dependency stages")
         self.assertNotIn("PACKAGE_READ_TOKEN", str(deps))
@@ -386,6 +387,13 @@ class PublishPackagePortsTest(unittest.TestCase):
         self.assertIn('YURT_PACKAGE_SKIP_BUILD=$skip "yurt-ports/ports/${port}/scripts/package.sh"', package)
         self.assertNotIn("YURT_PACKAGE_SKIP_BUILD", self.step("Build package artifact")["env"])
 
+    def test_the_compiler_set_is_a_choice_and_so_is_each_of_its_packages(self) -> None:
+        # Each of the three is tested with the other two, so their first releases go together.
+        trigger = self.wf.get("on", self.wf.get(True))
+        options = trigger["workflow_dispatch"]["inputs"]["package"]["options"]
+        for package in ["compiler-set", "yurt-sdk-libs", "clang", "flang"]:
+            self.assertIn(package, options)
+
     def test_the_python_set_is_one_choice(self) -> None:
         # The seven share one yurt_N build and one cpython build, so one run publishes them.
         trigger = self.wf.get("on", self.wf.get(True))
@@ -396,7 +404,7 @@ class PublishPackagePortsTest(unittest.TestCase):
         self.assertEqual(
             self.wf["env"],
             {
-                "PACKAGES": "${{ inputs.package == 'python-set' && 'python numpy pyzmq jupyter-kernel python-seal python-dev python-browser' || inputs.package }}"
+                "PACKAGES": "${{ inputs.package == 'python-set' && 'python numpy pyzmq jupyter-kernel python-seal python-dev python-browser' || inputs.package == 'compiler-set' && 'yurt-sdk-libs clang flang' || inputs.package }}"
             },
         )
 
@@ -495,7 +503,7 @@ class PublishPackagePortsTest(unittest.TestCase):
         env = self.step("Build package artifact")["env"]
         self.assertEqual(
             env["GH_TOKEN"],
-            """${{ contains(fromJSON('["node", "clang", "flang", "python-build-tools", "rust"]'), inputs.package) && secrets.PACKAGE_READ_TOKEN || '' }}""",
+            """${{ contains(fromJSON('["node", "yurt-sdk-libs", "clang", "flang", "compiler-set", "python-build-tools", "rust"]'), inputs.package) && secrets.PACKAGE_READ_TOKEN || '' }}""",
         )
 
     def test_new_packages_are_choices_and_sudo_is_not(self) -> None:
