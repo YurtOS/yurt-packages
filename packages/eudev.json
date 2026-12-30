@@ -26,6 +26,19 @@
       },
       "depends": [],
       "yanked": false
+    },
+    {
+      "version": "3.2.14",
+      "build": "yurt_2",
+      "url": "artifacts/eudev/3.2.14/eudev-3.2.14-yurt_2.yurtpkg",
+      "sha256": "b3525831ca390b5c14732daf19513884f714a14ee47fbea47f7b150a862f9adc",
+      "size": 317406,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false
     }
   ]
 }
