@@ -12,9 +12,9 @@ run rather than build or skip anything:
 - the archive in artifacts/ has the pinned sha256 (it is hashed, then unpacked from the same
   bytes), records the pin's `ports_sha` as the yurt-ports commit it was built from (the publish
   writes it to PROVENANCE), and holds the archives and CBLAS headers numpy links;
-- ports/reference-lapack, the compiler ports its build uses (ports/clang, ports/flang) and the
-  Yurt CLI and image pins it builds in (.github/ci-pins.env) are the same at the pin's
-  `ports_sha` as at the commit being built. When one changed, the pinned release is stale:
+- ports/reference-lapack, the compiler ports its build uses (ports/yurt-sdk-libs, ports/clang,
+  ports/flang) and the Yurt CLI and image pins it builds in (.github/ci-pins.env) are the same at
+  the pin's `ports_sha` as at the commit being built. When one changed, the pinned release is stale:
   publish reference-lapack from the new commit, then pin it.
 
 Standard library only, plus the `zstd` and `git` commands.
@@ -34,9 +34,9 @@ from pathlib import Path
 
 PACKAGE = "reference-lapack"
 PORT = f"ports/{PACKAGE}"
-# The ports the release is built from: its own and the compilers its build stages (ports/clang,
-# ports/flang; yurt-ports scripts/lib/port-graph.sh's port_dependencies).
-BUILT_FROM = (PORT, "ports/clang", "ports/flang")
+# The ports the release is built from: its own and the compilers its build stages
+# (ports/yurt-sdk-libs, ports/clang, ports/flang; yurt-ports scripts/lib/port-graph.sh's port_dependencies).
+BUILT_FROM = (PORT, "ports/yurt-sdk-libs", "ports/clang", "ports/flang")
 # The Yurt CLI and image the build runs in: the lines of yurt-ports' ci-pins.env that
 # publish-package.yml's LAPACK build environment step reads (YURT_CLI_*, IMAGE_*).
 CI_PINS = ".github/ci-pins.env"

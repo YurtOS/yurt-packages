@@ -81,7 +81,7 @@ class PinCase(unittest.TestCase):
         base = Path(tmp.name)
         # yurt-ports: the release is built from `built`; `later` changes another port only.
         self.ports = base / "yurt-ports"
-        for port in ("reference-lapack", "clang", "flang", "numpy"):
+        for port in ("reference-lapack", "yurt-sdk-libs", "clang", "flang", "numpy"):
             (self.ports / "ports" / port).mkdir(parents=True)
             (self.ports / "ports" / port / "port.toml").write_text('version = "1"\n')
         (self.ports / ".github").mkdir()
@@ -151,7 +151,7 @@ class StageTest(PinCase):
         self.assert_refused("ports/reference-lapack changed", self.built, "stale", "Publish reference-lapack")
 
     def test_refuses_a_stale_pin_when_a_compiler_port_changed(self) -> None:
-        for port in ("clang", "flang"):
+        for port in ("yurt-sdk-libs", "clang", "flang"):
             with self.subTest(port=port):
                 (self.ports / "ports" / port / "build.sh").write_text("# changed\n")
                 git(self.ports, "add", ".")

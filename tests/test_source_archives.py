@@ -269,7 +269,7 @@ class TableTest(unittest.TestCase):
         self.assertIn("python-seal", python_set)
         table = tomllib.loads(TABLE.read_text())
         plain = table.pop("no_copyleft")
-        self.assertEqual(sorted([*plain, *table]), sorted(options - {"python-set"} | set(python_set)))
+        self.assertEqual(sorted([*plain, *table]), sorted(options - {"python-set", "compiler-set"} | set(python_set)))
 
 
 if __name__ == "__main__":

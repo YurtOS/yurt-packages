@@ -12,7 +12,7 @@
 #   in_package  the package carries this source itself, at these paths
 
 no_copyleft = [
-  "binaryen", "btop", "curl", "curl-dev", "file", "flang", "glow", "go", "jq", "lazygit",
+  "binaryen", "btop", "clang", "curl", "curl-dev", "file", "flang", "glow", "go", "jq", "lazygit",
   "libffi", "libpq", "mkpdf", "ncurses", "numpy", "openssl", "openssl-dev", "pkg", "pkgconf", "python-dev",
   "reference-lapack", "sqlite", "tini", "tzdata", "xz", "yurt-wasm-postlink", "zlib", "zsh", "zstd",
 ]
@@ -138,7 +138,8 @@ git = [
 ]
 unmodified = ["firefox_repo", "firefox_tag", "firefox"]
 
-[clang]
+# The Linux headers.
+[yurt-sdk-libs]
 in_package = ["usr/lib/yurt-sdk/yurt-include/linux/types.h"]
 
 [python-build-tools]
