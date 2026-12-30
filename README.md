@@ -372,6 +372,11 @@ Python, no pip, no cosign and no code from this repository.
 A push made with an app token triggers other workflows, so CI runs on
 `Release` commits too.
 
+A push to `main` that changes only `artifacts/`, `packages/`, `index-bundles/` and
+the signed index runs only the tests that read them, plus the `bundles` job.
+Everything else runs all tests, a re-run of such a push included.
+`tools/ci_tests.py` decides, and names those tests.
+
 ## The mirror
 
 `https://packages.yurtos.com` serves a copy of this repository from the Cloudflare
