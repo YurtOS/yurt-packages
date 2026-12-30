@@ -174,11 +174,21 @@ def make(table: Table, ports: Ports, name: str, packages: Path, out: Path) -> st
         if text not in texts.get(path, ""):
             fail(f"{table.line(name, 'contains')}: {package.name}'s {path} does not contain {text.strip()!r}: "
                  "check which source it has now, then update contains")
+    carried = ""
     if "in_package" in entry:
         for path in entry["in_package"]:
             if not any(n.startswith(path) if path.endswith("/") else n == path for n in names):
                 fail(f"{table.line(name, 'in_package')}: {package.name} does not carry its source at {path}")
-        return f"{note} in the package: {', '.join(entry['in_package'])} |"
+        carried = f"in the package: {', '.join(entry['in_package'])}"
+        if not entry.keys() & {"ports", "files", "git"}:
+            return f"{note} {carried} |"
+
+    unmodified = []
+    for key in entry.get("unmodified", []):
+        found = re.search(rf"^{key}=(.+)$", texts.get(entry["record"], ""), re.M)
+        if not found:
+            fail(f"{table.line(name, 'unmodified')}: {package.name}'s {entry['record']} has no {key}")
+        unmodified.append(found[0])
 
     top = f"{release}-source"
     with tempfile.TemporaryDirectory() as tmp:
@@ -207,13 +217,13 @@ def make(table: Table, ports: Ports, name: str, packages: Path, out: Path) -> st
         if entry.get("ports"):
             ports.copy_recipe(entry["ports"], root / "recipe")
 
-        (root / "README.md").write_text(readme(release, sha256(package), manifest["license"], ports.commit, origins, entry))
+        (root / "README.md").write_text(readme(release, sha256(package), manifest["license"], ports.commit, origins, unmodified, entry))
         sums = "".join(f"{sha256(path)}  {path.relative_to(root)}\n" for path in files_in(root))
         (root / "SHA256SUMS").write_text(sums)
         with tarfile.open(out / f"{top}.tar.gz", "w:gz") as tar:
             for path in files_in(root):
                 tar.add(path, f"{top}/{path.relative_to(root)}", filter=no_owner)
-    return f"{note} {top}.tar.gz |"
+    return f"{note} {top}.tar.gz{'; ' + carried if carried else ''} |"
 
 
 def no_owner(member: tarfile.TarInfo) -> tarfile.TarInfo:
@@ -222,7 +232,7 @@ def no_owner(member: tarfile.TarInfo) -> tarfile.TarInfo:
     return member
 
 
-def readme(release: str, package_sha256: str, license: str, commit: str, origins: list, entry: dict) -> str:
+def readme(release: str, package_sha256: str, license: str, commit: str, origins: list, unmodified: list, entry: dict) -> str:
     lines = [
         f"# Source of the copyleft parts of {release}",
         "",
@@ -233,6 +243,8 @@ def readme(release: str, package_sha256: str, license: str, commit: str, origins
         *(f"- `{path.name}`: {origin}\n  sha256 `{sha256(path)}`" for path, origin in origins),
         "",
     ]
+    if unmodified:
+        lines += [f"The unmodified source that the patches above apply to: {', '.join(unmodified)}.", ""]
     if entry.get("ports"):
         lines += [
             f"`recipe/` holds Yurt's patches and build scripts, the yurt-ports files at commit `{commit}`.",

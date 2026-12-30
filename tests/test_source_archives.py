@@ -213,6 +213,17 @@ class SourceArchivesTest(unittest.TestCase):
         self.package("tool", {"usr/src/tool-other/main.c": b"x", "usr/include/a.h": b"x"})
         self.refused(self.make("tool"), "usr/src/tool/", "table.toml:9")
 
+    def test_make_names_both_when_a_package_carries_a_part_of_its_source(self) -> None:
+        files = f'files = [{{ url = "file://{self.tmp}/extra-2.zip", sha256 = "{sha256(EXTRA)}" }}]'
+        self.set_table(f'in_package = ["usr/src/tool/"]\n{files}')
+        self.package("tool", {"usr/src/tool/main.c": b"x"})
+        code, out = self.make("tool")
+        self.assertEqual(code, 0, out)
+        self.assertIn("upstream/extra-2.zip", self.contents("tool"))
+        self.assertIn("| tool-1-yurt_1-source.tar.gz; in the package: usr/src/tool/ |", (self.out / "notes.md").read_text())
+        self.package("tool", {"x": b"x"})
+        self.refused(self.make("tool"), "usr/src/tool/", "table.toml:9")
+
     def test_make_checks_the_text_a_package_must_contain(self) -> None:
         self.set_table('ports = ["make"]\ncontains = { "usr/share/list" = "certs 2026 " }')
         self.package("tool", {"usr/share/list": b"certs 2026 x\n"})
@@ -239,6 +250,15 @@ class SourceArchivesTest(unittest.TestCase):
             self.assertEqual(tar.extractfile(f"engine-{commit}/engine.c").read(), b"one")
         self.package("tool", {"info": b"nothing\n"})
         self.refused(self.make("tool"), "info", "table.toml:10")
+
+    def test_make_says_where_the_record_has_unmodified_source(self) -> None:
+        self.set_table('ports = ["make"]\nrecord = "info"\nunmodified = ["big_repo", "big"]')
+        self.package("tool", {"info": b"big=12ab\nbig_repo=https://example.com/big.git\n"})
+        code, out = self.make("tool")
+        self.assertEqual(code, 0, out)
+        self.assertIn("big_repo=https://example.com/big.git, big=12ab", self.contents("tool")["README.md"].decode())
+        self.package("tool", {"info": b"big=12ab\n"})
+        self.refused(self.make("tool"), "big_repo", "info", "table.toml:11")
 
 
 class TableTest(unittest.TestCase):
