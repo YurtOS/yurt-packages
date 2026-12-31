@@ -3,7 +3,8 @@
     R2_ACCOUNT_ID=... R2_ACCESS_KEY_ID=... R2_SECRET_ACCESS_KEY=... python3 -I tools/r2_mirror.py
 
 Uploads what the bucket lacks or has with other bytes, in an order that lets a client that reads the
-mirror in the middle of a run find every file its index names: index.json goes last. The first error
+mirror in the middle of a run find every file its index names: index.json goes last. `wheels/` is not in
+git: mirror.yml puts the newest wheels and their page there. The first error
 stops the run; the next run continues from there. Nothing is ever deleted. Standard library only.
 
 One listing (a request per 1000 objects) says what is already there: the ETag of an object uploaded
@@ -31,6 +32,8 @@ IMMUTABLE = "public, max-age=31536000, immutable"
 # The upload order, with each group's Cache-Control. An immutable file is never replaced: browsers
 # may keep the old bytes for a year.
 GROUPS = (
+    ("wheels/*/*.whl", IMMUTABLE),
+    ("wheels/3.14/index.html", NO_CACHE),
     ("artifacts/**/*.yurtpkg", IMMUTABLE),
     ("artifacts/**/*.yurtpkg.bundle", NO_CACHE),
     ("packages/by-hash/*.json", IMMUTABLE),
@@ -39,6 +42,8 @@ GROUPS = (
     ("index.json.bundle", NO_CACHE),
     ("index.json", NO_CACHE),
 )
+# pip reads a page of links only when its type is HTML.
+TYPES = {".json": "application/json", ".html": "text/html; charset=utf-8"}
 
 
 class MirrorError(Exception):
@@ -147,7 +152,7 @@ class Bucket:
         """Upload only if the object is still the one listed (`replaces`, its ETag; None: absent)."""
         headers = {
             "cache-control": cache,
-            "content-type": "application/json" if key.endswith(".json") else "application/octet-stream",
+            "content-type": TYPES.get(Path(key).suffix, "application/octet-stream"),
             **({"if-match": replaces} if replaces else {"if-none-match": "*"}),
         }
         status, answer, _ = self.request("PUT", key, body=body, headers=headers)

@@ -67,6 +67,21 @@ jobs:
           ref: main
           persist-credentials: false
 
+      # The newest wheelhouse-3.14-M release and the page that pip reads (README, "Python wheels").
+      # Until the first such release there is nothing to mirror.
+      - name: Add the Python wheels
+        if: steps.setup.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name' |
+            sed -n '/^wheelhouse-3\.14-[0-9]*$/p' | sort -t- -k3n | tail -n 1)
+          if [ -n "$tag" ]; then
+            gh release download "$tag" -R "$GITHUB_REPOSITORY" -p '*.whl' -D "wheels/$tag"
+            python3 -I tools/wheelhouse.py page --wheels "wheels/$tag" --out wheels/3.14/index.html
+          fi
+
       # The runner's own Python, standard library only: nothing is installed next to the secrets.
       - name: Upload what changed
         if: steps.setup.outputs.ready == 'true'
