@@ -12,10 +12,14 @@ run rather than build or skip anything:
 - the archive in artifacts/ has the pinned sha256 (it is hashed, then unpacked from the same
   bytes), records the pin's `ports_sha` as the yurt-ports commit it was built from (the publish
   writes it to PROVENANCE), and holds the archives and CBLAS headers numpy links;
-- ports/reference-lapack, the compiler ports its build uses (ports/yurt-sdk-libs, ports/clang,
-  ports/flang) and the Yurt CLI and image pins it builds in (.github/ci-pins.env) are the same at
-  the pin's `ports_sha` as at the commit being built. When one changed, the pinned release is stale:
-  publish reference-lapack from the new commit, then pin it.
+- what its build reads is the same at the pin's `ports_sha` as at the commit being built:
+  ports/reference-lapack, and the files it takes from yurt-sdk-libs, clang and flang (READ). A
+  compiler port whose tree changed must have a new release; the archives of both releases, from
+  packages.yurtos.com with the sha256 packages/*.json gives, are compared in those files.
+  Anything else, or anything that cannot be determined, makes the pin stale: publish
+  reference-lapack from the new commit, then pin it.
+
+The Yurt CLI and image that run the build are not compared: they are not in its result.
 
 Standard library only, plus the `zstd` and `git` commands.
 """
@@ -24,23 +28,41 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import http.client
 import io
 import json
+import posixpath
 import re
 import subprocess
 import sys
 import tarfile
+import tempfile
+import time
+import tomllib
+import urllib.parse
+import urllib.request
 from pathlib import Path
+from typing import IO
 
 PACKAGE = "reference-lapack"
 PORT = f"ports/{PACKAGE}"
-# The ports the release is built from: its own and the compilers its build stages
-# (ports/yurt-sdk-libs, ports/clang, ports/flang; yurt-ports scripts/lib/port-graph.sh's port_dependencies).
-BUILT_FROM = (PORT, "ports/yurt-sdk-libs", "ports/clang", "ports/flang")
-# The Yurt CLI and image the build runs in: the lines of yurt-ports' ci-pins.env that
-# publish-package.yml's LAPACK build environment step reads (YURT_CLI_*, IMAGE_*).
-CI_PINS = ".github/ci-pins.env"
-CI_PIN_LINE = re.compile(r"(?:YURT_CLI|IMAGE)_[A-Z0-9_]*=.*")
+# What its build reads of each compiler package (yurt-ports ports/reference-lapack/scripts): a file,
+# or a directory with everything in it. The build links nothing, so the SDK's libraries are not here.
+READ = {
+    "yurt-sdk-libs": ("usr/lib/yurt-sdk/include/",),
+    "clang": ("bin/clang-23", "bin/llvm-ar", "usr/lib/clang/", "usr/share/doc/clang/LICENSE.TXT"),
+    "flang": (
+        "bin/flang",
+        "opt/yurt-flang/bin/flang",
+        "opt/yurt-flang/bin/flang-23",
+        # All of it, not only clang/: up to yurt_8 Flang's modules were in another directory.
+        "opt/yurt-flang/usr/lib/",
+    ),
+}
+SITE = "https://packages.yurtos.com/"
+MAX_ARCHIVE = 256 << 20
+MAX_UNPACKED = 1 << 30
+DOWNLOAD_SECONDS = 300
 # Written by publish-package.yml's package step: the yurt-ports commit the release was built from.
 PROVENANCE = f"usr/share/doc/{PACKAGE}/yurt-ports-commit"
 # What ports/numpy's build.sh requires of the stage (non-empty).
@@ -77,26 +99,34 @@ def read_pin(repo_root: Path) -> dict[str, str]:
     return pin
 
 
-def check_published(repo_root: Path, pin: dict[str, str]) -> Path:
-    """The pinned release is published and not yanked, with the pinned sha256; its archive path."""
-    release = f"{PACKAGE} {pin['version']}-{pin['build']}"
+def published(repo_root: Path, package: str, version: str, build: str) -> dict:
+    """The packages/<package>.json entry of a release that is published and not yanked."""
+    release = f"{package} {version}-{build}"
     try:
-        entries = json.loads((repo_root / "packages" / f"{PACKAGE}.json").read_text())["versions"]
-        matches = [e for e in entries if e["version"] == pin["version"] and e["build"] == pin["build"]]
+        entries = json.loads((repo_root / "packages" / f"{package}.json").read_text())["versions"]
+        matches = [e for e in entries if e["version"] == version and e["build"] == build]
     except (OSError, ValueError, KeyError, TypeError) as error:
-        raise PinError(f"reading packages/{PACKAGE}.json: {error}") from error
+        raise PinError(f"reading packages/{package}.json: {error}") from error
     if len(matches) != 1:
-        raise PinError(f"{release} is not published (packages/{PACKAGE}.json)")
+        raise PinError(f"{release} is not published (packages/{package}.json)")
     entry = matches[0]
     if entry.get("yanked") is not False:
         raise PinError(f"{release} is yanked")
-    if entry.get("sha256") != pin["sha256"]:
-        raise PinError(f"{release} is published with sha256 {entry.get('sha256')}, not the pinned {pin['sha256']}")
-    name = f"{PACKAGE}-{pin['version']}-{pin['build']}.yurtpkg"
-    expected = f"artifacts/{PACKAGE}/{pin['version']}/{name}"
+    expected = f"artifacts/{package}/{version}/{package}-{version}-{build}.yurtpkg"
     if entry.get("url") != expected:
         raise PinError(f"{release}'s url is {entry.get('url')}, not {expected}")
-    return repo_root / expected
+    return entry
+
+
+def check_published(repo_root: Path, pin: dict[str, str]) -> Path:
+    """The pinned release is published and not yanked, with the pinned sha256; its archive path."""
+    entry = published(repo_root, PACKAGE, pin["version"], pin["build"])
+    if entry.get("sha256") != pin["sha256"]:
+        raise PinError(
+            f"{PACKAGE} {pin['version']}-{pin['build']} is published with sha256 {entry.get('sha256')}, "
+            f"not the pinned {pin['sha256']}"
+        )
+    return repo_root / entry["url"]
 
 
 def port_tree(ports: Path, commit: str, port: str) -> str:
@@ -110,39 +140,150 @@ def port_tree(ports: Path, commit: str, port: str) -> str:
     return done.stdout.strip()
 
 
-def ci_pins(ports: Path, commit: str) -> list[str]:
-    done = subprocess.run(
-        ["git", "-C", str(ports), "show", f"{commit}:{CI_PINS}"], capture_output=True, text=True
-    )
+def port_release(ports: Path, commit: str, package: str) -> tuple[str, str]:
+    """The (version, build) that commit's ports/<package>/yurt-pack.toml names."""
+    path = f"ports/{package}/yurt-pack.toml"
+    done = subprocess.run(["git", "-C", str(ports), "show", f"{commit}:{path}"], capture_output=True)
     if done.returncode != 0:
-        raise PinError(f"yurt-ports {commit} has no {CI_PINS} (or is not in this checkout)")
-    lines = [line for line in done.stdout.splitlines() if CI_PIN_LINE.fullmatch(line)]
-    if not lines:
-        raise PinError(f"yurt-ports {commit}'s {CI_PINS} has no YURT_CLI_* or IMAGE_* pins")
-    return lines
+        raise PinError(f"yurt-ports {commit} has no {path}")
+    try:
+        manifest = tomllib.loads(done.stdout.decode())
+    except ValueError as error:
+        raise PinError(f"reading {path} at yurt-ports {commit}: {error}") from error
+    release = (manifest.get("version"), manifest.get("build"))
+    if not all(isinstance(part, str) and RELEASE_PART.fullmatch(part) for part in release):
+        raise PinError(f"{path} at yurt-ports {commit} names no version and build")
+    return release
 
 
-def build_inputs(ports: Path, commit: str) -> dict[str, object]:
-    """What the release's build reads from yurt-ports at commit: the BUILT_FROM trees and Yurt pins."""
-    inputs: dict[str, object] = {port: port_tree(ports, commit, port) for port in BUILT_FROM}
-    inputs[f"the Yurt CLI and image pins in {CI_PINS}"] = ci_pins(ports, commit)
-    return inputs
+def download(entry: dict, into: IO[bytes]) -> None:
+    """Write a published archive to into, from packages.yurtos.com, with its published size and sha256."""
+    url, size = SITE + urllib.parse.quote(entry["url"]), entry.get("size")
+    if not isinstance(size, int) or not 0 < size <= MAX_ARCHIVE:
+        raise PinError(f"{url} is published with size {size}, not 1 to {MAX_ARCHIVE} bytes")
+    digest, got, deadline = hashlib.sha256(), 0, time.monotonic() + DOWNLOAD_SECONDS
+    # The site refuses Python's own User-Agent.
+    request = urllib.request.Request(url, headers={"User-Agent": "yurt-packages"})
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            if response.geturl() != url:
+                raise PinError(f"{url} is redirected to {response.geturl()}")
+            while got <= size and (block := response.read1(1 << 20)):
+                if time.monotonic() > deadline:
+                    raise PinError(f"{url} took longer than {DOWNLOAD_SECONDS} seconds")
+                got += len(block)
+                digest.update(block)
+                into.write(block)
+    except (OSError, http.client.HTTPException) as error:
+        raise PinError(f"fetching {url}: {error}") from error
+    if got != size:
+        raise PinError(f"{url} is not the published {size} bytes")
+    if digest.hexdigest() != entry.get("sha256"):
+        raise PinError(f"{url} has sha256 {digest.hexdigest()}, not the published {entry.get('sha256')}")
+    into.seek(0)
 
 
-def check_port_unchanged(ports: Path, pin: dict[str, str]) -> str:
-    """The checkout's HEAD has the port trees and Yurt pins the pinned release was built from."""
+class Limited:
+    """Reads a stream up to MAX_UNPACKED bytes."""
+
+    def __init__(self, stream: IO[bytes]) -> None:
+        self.stream, self.left = stream, MAX_UNPACKED
+
+    def read(self, size: int) -> bytes:
+        data = self.stream.read(size)
+        self.left -= len(data)
+        if self.left < 0:
+            raise PinError(f"unpacks to more than {MAX_UNPACKED} bytes")
+        return data
+
+
+def is_read(package: str, name: str) -> bool:
+    return any(name.startswith(path) if path.endswith("/") else name == path for path in READ[package])
+
+
+def files_read(package: str, archive: IO[bytes]) -> dict[str, tuple[str, str]]:
+    """What the build reads of a package's archive: name -> (type, link target or sha256). Nothing is unpacked."""
+    files: dict[str, tuple[str, str]] = {}
+    with subprocess.Popen(["zstd", "-dcq"], stdin=archive, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as zstd:
+        stream = Limited(zstd.stdout)
+        with tarfile.open(fileobj=stream, mode="r|") as tar:
+            for member in tar:
+                name = member.name
+                if name != posixpath.normpath(name) or name.startswith(("/", "..")) or name in files:
+                    raise PinError(f"unexpected name {name!r}")
+                if member.isdir() or not is_read(package, name):
+                    continue
+                if member.isfile():
+                    files[name] = ("file", hashlib.file_digest(tar.extractfile(member), "sha256").hexdigest())
+                elif member.issym() or member.islnk():
+                    base = posixpath.dirname(name) if member.issym() else ""
+                    if not is_read(package, posixpath.normpath(posixpath.join(base, member.linkname))):
+                        raise PinError(f"{name} links to {member.linkname}, outside what is compared")
+                    files[name] = ("symlink" if member.issym() else "hard link", member.linkname)
+                else:
+                    raise PinError(f"{name} is not a file or a link")
+        while stream.read(1 << 20):  # to the end, for zstd's own check
+            pass
+    if zstd.returncode != 0:
+        raise PinError("does not decompress")
+    for path in READ[package]:
+        if not any(name.startswith(path) if path.endswith("/") else name == path for name in files):
+            raise PinError(f"has no {path}")
+    return files
+
+
+def published_files(repo_root: Path, package: str, release: tuple[str, str]) -> dict[str, tuple[str, str]]:
+    entry = published(repo_root, package, *release)
+    with tempfile.TemporaryFile() as archive:
+        download(entry, archive)
+        try:
+            return files_read(package, archive)
+        except (PinError, OSError, tarfile.TarError) as error:
+            raise PinError(f"{posixpath.basename(entry['url'])}: {error}") from error
+
+
+def compare_releases(repo_root: Path, package: str, old: tuple[str, str], new: tuple[str, str]) -> str:
+    """Refuses two published releases that differ in a file the build reads."""
+    for release in (old, new):  # before any download
+        published(repo_root, package, *release)
+    was, now = (published_files(repo_root, package, release) for release in (old, new))
+    names = f"{package} {'-'.join(old)} and {'-'.join(new)}"
+    differ = sorted(name for name in was.keys() | now.keys() if was.get(name) != now.get(name))
+    if differ:
+        more = f" and {len(differ) - 5} more" if len(differ) > 5 else ""
+        raise PinError(f"{names} differ in what its build reads: {', '.join(differ[:5])}{more}")
+    return f"{names} have the same {len(now)} files its build reads"
+
+
+def check_inputs(repo_root: Path, ports: Path, built: str, head: str) -> list[str]:
+    """Refuses unless the build reads the same at both yurt-ports commits; what was compared."""
+    if port_tree(ports, built, PORT) != port_tree(ports, head, PORT):
+        raise PinError(f"{PORT} changed")
+    moved = {}
+    for package in READ:
+        port = f"ports/{package}"
+        if port_tree(ports, built, port) != port_tree(ports, head, port):
+            old, new = (port_release(ports, commit, package) for commit in (built, head))
+            if old == new:
+                raise PinError(f"{port} changed but keeps {'-'.join(new)}, so its archives cannot tell what changed")
+            moved[package] = (old, new)
+    return [compare_releases(repo_root, package, old, new) for package, (old, new) in moved.items()]
+
+
+def check_unchanged(repo_root: Path, ports: Path, pin: dict[str, str]) -> str:
+    """The pinned release is what a build from the checkout's HEAD would give; says why."""
     head = subprocess.run(
         ["git", "-C", str(ports), "rev-parse", "HEAD"], capture_output=True, text=True, check=True
     ).stdout.strip()
-    built, now = build_inputs(ports, pin["ports_sha"]), build_inputs(ports, head)
-    for what in built:
-        if built[what] != now[what]:
-            raise PinError(
-                f"{what} changed between yurt-ports {pin['ports_sha']}, which the pinned {PACKAGE} "
-                f"{pin['version']}-{pin['build']} was built from, and {head}, which this run builds: "
-                f"the pinned release is stale. Publish {PACKAGE} from {head} and pin it in {PIN}."
-            )
-    return head
+    try:
+        compared = check_inputs(repo_root, ports, pin["ports_sha"], head)
+    except PinError as error:
+        raise PinError(
+            f"{error}. The pinned {PACKAGE} {pin['version']}-{pin['build']} was built from yurt-ports "
+            f"{pin['ports_sha']} and this run builds {head}: the pinned release is stale, or cannot be shown "
+            f"not to be. Publish {PACKAGE} from {head} and pin it in {PIN}."
+        ) from error
+    return "; ".join([f"at {head} {PORT} is unchanged", *(compared or ["so are its compiler ports"])])
 
 
 def recorded_commit(tar: tarfile.TarFile, name: str) -> str:
@@ -189,12 +330,11 @@ def unpack(archive: Path, pin: dict[str, str], dest: Path) -> None:
 def stage(repo_root: Path, ports: Path, dest: Path) -> str:
     pin = read_pin(repo_root)
     archive = check_published(repo_root, pin)
-    head = check_port_unchanged(ports, pin)
+    unchanged = check_unchanged(repo_root, ports, pin)
     unpack(archive, pin, dest)
     return (
         f"staged {PACKAGE} {pin['version']}-{pin['build']} (sha256 {pin['sha256']}, built from yurt-ports "
-        f"{pin['ports_sha']}; {', '.join(BUILT_FROM)} and the Yurt pins in {CI_PINS} are unchanged at {head}) "
-        f"in {dest}"
+        f"{pin['ports_sha']}; {unchanged}) in {dest}"
     )
 
 

@@ -250,6 +250,7 @@ class StageTest(PinCase):
             ("flang", {"opt/yurt-flang/bin/flang": b"flang"}),
             ("flang", {"opt/yurt-flang/bin/flang-23": b"new"}),
             ("flang", {"opt/yurt-flang/usr/lib/clang/23/finclude/ieee_arithmetic.mod": b"new"}),
+            ("flang", {"opt/yurt-flang/usr/lib/yurt-sdk/lib/clang/23/finclude/ieee_arithmetic.mod": b"mod"}),
         ):
             with self.subTest(port=port, changed=changed):
                 self.publish_compiler(port, NEW, changed)
