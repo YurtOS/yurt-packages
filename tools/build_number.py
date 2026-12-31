@@ -96,16 +96,22 @@ def parse(releases: str) -> list[tuple[str, str, str]]:
     return found
 
 
+def release_of(releases: str, port: str, recipe_version: str) -> str:
+    """The build that the plan gives the port, whose recipe has this version."""
+    found = [(version, build) for name, version, build in parse(releases) if name == port]
+    if len(found) != 1:
+        raise NumberError(f"the plan has no single release of {port}")
+    version, build = found[0]
+    if recipe_version != version:
+        raise NumberError(f"the recipe of {port} has version {recipe_version}, the plan {version}")
+    return build
+
+
 def write(ports: Path, releases: str, packages: list[str]) -> None:
-    planned, texts = parse(releases), {}
+    texts = {}
     for port in packages:
-        matches = [(version, build) for name, version, build in planned if name == port]
-        if len(matches) != 1:
-            raise NumberError(f"the plan has no single release of {port}")
-        version, build = matches[0]
         path = recipe_path(ports, port)
-        if (found := recipe_version(ports, port)) != version:
-            raise NumberError(f"{path} has version {found}, the plan {version}")
+        build = release_of(releases, port, recipe_version(ports, port))
         before = path.read_text()
         after = BUILD_LINE.sub(f'build = "{build}"', before, count=1)
         if tomllib.loads(after) != {**tomllib.loads(before), "build": build}:

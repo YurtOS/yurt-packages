@@ -1056,11 +1056,6 @@ jobs:
           token: ${{ secrets.PACKAGE_READ_TOKEN }}
           persist-credentials: false
 
-      - name: Write the build numbers in the recipes
-        env:
-          RELEASES: ${{ needs.plan.outputs.releases }}
-        run: python3 yurt-packages/tools/build_number.py write --ports yurt-ports --releases "$RELEASES" $PACKAGES
-
       # By id, so it is the artifact this run's collect job uploaded; the
       # publish job checked that the id is a number.
       - name: Download the archive
@@ -1070,8 +1065,10 @@ jobs:
           path: ${{ runner.temp }}/package
 
       - name: Make the source archives
+        env:
+          RELEASES: ${{ needs.plan.outputs.releases }}
         run: |
-          python3 yurt-packages/tools/source_archives.py make --ports yurt-ports \
+          python3 yurt-packages/tools/source_archives.py make --ports yurt-ports --releases "$RELEASES" \
             --packages "$RUNNER_TEMP/package" --out "$RUNNER_TEMP/sources" $PACKAGES
 
       - name: Upload the source archives

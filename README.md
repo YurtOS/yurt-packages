@@ -57,7 +57,9 @@ this repository. It runs eight jobs, each on a fresh runner:
   its source itself is only checked for it.
 - `source-release` publishes the archives as a release named
   `gpl-sources-<package>-<run id>-<attempt>`. `push` waits for it, so a copyleft
-  package is never published without its source. If the table no longer matches
+  package is never published without its source. If `push` then fails, the next run
+  takes the same number: of two source releases with it, the one that names the
+  sha256 of the published package counts. If the table no longer matches
   a recipe, the run stops before the build and names the line to update.
 - `push` runs nothing but git (and, for a real publish, the pinned action that
   mints the push token) on a checkout of the run's commit. It pushes the
@@ -90,7 +92,8 @@ publish grows the repository for good (the Python set adds about 59 MB, and
 the build number (`tools/build_number.py`): every recipe in yurt-ports says
 `build = "local"`, and the plan takes `yurt_N`, one more than the highest
 published build of that version, or `yurt_0` for a new version. The Python set
-shares one number. Each job writes it in its own checkout of the recipes, and
+shares one number. Each job that builds or checks a recipe writes it in its own
+checkout, `sources` gets it from the plan, and
 the new entry in `packages/<name>.json` records the yurt-ports commit as
 `ports_commit`. A run that waited while another one published one of its packages
 stops in the plan: dispatch it again. Before
@@ -409,7 +412,9 @@ unsigned archives allowed are:
 The check also requires every copy that a signed index named to stay unchanged: a
 client may still hold that index. Never delete one, not even to remove a package:
 for that, delete `packages/<name>.json` and the package's archives and bundles.
-Until the next `Release` the old index still offers it, with a 404 archive.
+Until the next `Release` the old index still offers it, with a 404 archive. Never
+publish a removed version again: its numbers would start over, and the mirror
+keeps the old archives and refuses other bytes under their names.
 
 Every bundle in `index-bundles/` must be the signature of the signed index it is
 named after. One may be deleted once no client accepts its index (37 days).
