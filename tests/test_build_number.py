@@ -198,7 +198,7 @@ class RecordTest(NumberCase):
         self.assertEqual(self.commits("jq"), [None, OLD_COMMIT, NEW_COMMIT])
         self.assertEqual(self.commits("patch"), [NEW_COMMIT])
         diff = git(self.repo, "diff", "--numstat", "HEAD", "--", "packages/jq.json").split()
-        self.assertEqual(diff[1], "1", "only the end of the list changes, by the comma")
+        self.assertEqual(diff[1], "0", "the older entries are as they were")
 
     def test_it_refuses_metadata_without_the_new_release_or_an_older_one(self) -> None:
         self.publish("jq", ("1.8.2", "yurt_1", {"ports_commit": OLD_COMMIT}))

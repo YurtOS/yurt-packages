@@ -86,7 +86,14 @@ new main if it should still go out.
 
 **Publish when the version changes.** Archives are committed to git, so every
 publish grows the repository for good (the Python set adds about 59 MB, and
-`python-dev` another 21 MB). Before
+`python-dev` another 21 MB). The run sets
+the build number (`tools/build_number.py`): every recipe in yurt-ports says
+`build = "local"`, and the plan takes `yurt_N`, one more than the highest
+published build of that version, or `yurt_0` for a new version. The Python set
+shares one number. Each job writes it in its own checkout of the recipes, and
+the new entry in `packages/<name>.json` records the yurt-ports commit as
+`ports_commit`. A run that waited while another one published one of its packages
+stops in the plan: dispatch it again. Before
 anything is built, the workflow's "Publish only a new version" step
 (`tools/publish_policy.py`) compares the port's `yurt-pack.toml` with
 `packages/<name>.json`:
@@ -96,9 +103,7 @@ anything is built, the workflow's "Publish only a new version" step
   one. An identical rebuild has nothing to add.
 - Another `build` of a published `version` is refused unless the dispatch sets
   `allow_new_build`. Set it for a packaging fix that has to ship without a
-  version change, and for the Python set, whose shared `yurt_N` build moves
-  without a CPython version change. Bump the port's `build` in yurt-ports
-  first.
+  version change, and for a Python set without a CPython version change.
 - A release that pkg would not rank above the newest published one is refused
   unless the dispatch sets `allow_downgrade`. pkg picks the highest semver
   `version`, then the highest `N` of a `yurt_N` build (any other build, such as
@@ -106,9 +111,7 @@ anything is built, the workflow's "Publish only a new version" step
   while 4.0.0 was the newest unyanked release (it was yanked on 2026-10-31),
   and so is `0.1.1-yurt_0` next to a published `0.1.1-2`. A downgrade publish adds an archive that `pkg install` never
   picks on its own; set the input only when that is the point (to pin
-  `name@version` explicitly, for example). A port still on a plain numeric
-  build (`1`, `2`) ranks 0 against every published build of its version, so a
-  rebuild of that version needs both inputs; moving it to `yurt_N` avoids that.
+  `name@version` explicitly, for example).
 - A new `version`, or a package not published yet, goes ahead.
 
 **One package format.** `pkg` reads one format version. The publish job has
@@ -195,7 +198,7 @@ Notes:
   its place (needs guest SDK 0.0.62). So the seven publish together: the
   one `package: python-set` choice builds them in one run from one yurt-ports
   commit (the same `ports_sha`) and publishes all seven archives in one commit,
-  with the one `yurt_N` build they share in yurt-ports, which marks the set;
+  with the one `yurt_N` build they share, which marks the set;
   none of them can be dispatched alone. The playground installs
   the newest build that all but `python-seal` and `python-dev` have, and a suspended notebook resumes only
   on the set it was suspended with. `python-dev` joined the set after the
@@ -235,8 +238,7 @@ Notes:
 - `libffi` is `ffi.h`, `ffitarget.h`, a position-independent `libffi.a` and
   `libffi.pc` under `/usr`, what cffi builds against; `python-dev` depends on
   it from the Python set's `yurt_5` on (yurt-ports#391), so publish `libffi`
-  before that set. Its first build is `1`, which pkg ranks as 0: give a
-  rebuild of 3.8.0 the build `yurt_1` (with `allow_new_build`).
+  before that set.
 - `yurt-sdk-libs` is the guest SDK's headers and libraries, which `clang` and
   `flang` use as their sysroot. A fix in them needs no new compilers, only a
   new `yurt-sdk-libs`; the next Python set needs a new `reference-lapack` and
@@ -259,9 +261,9 @@ Notes:
   `llvm-ar`, Flang and their own libraries and modules, compared in the published
   archives (`READ` in `tools/reference_lapack_pin.py`). It also refuses what it
   cannot tell. LAPACK is built with the compiler ports of its commit, not with
-  those archives, which do not record theirs. So a compiler port that ever
-  changed on yurt-ports main without a new version or build makes that release
-  unusable for the comparison: give every change of these ports a new build. The
+  those archives, so for a compiler port that changed it compares the releases
+  whose `ports_commit` has the port's tree at each of the two commits. A release
+  from before `ports_commit` was recorded cannot be used for that. The
   Yurt CLI and image are not compared. The package records its commit in
   `usr/share/doc/reference-lapack/yurt-ports-commit`; the publish job refuses
   an archive that records another one, and the Python set refuses a pin whose

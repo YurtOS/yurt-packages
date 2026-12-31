@@ -2,13 +2,15 @@
 """Publish Package's version policy: a publish adds a new version, not another copy of one.
 
 Archives are committed to git, so every publish grows the repository for good. Before the
-build, `check` compares the port's yurt-pack.toml with the package's packages/<name>.json:
+build, `check` compares the port's yurt-pack.toml, in which tools/build_number.py has written this
+run's build number, with the package's packages/<name>.json:
 
+- a build that is not yurt_N, such as the `local` of a recipe: refused;
 - the same version and build is already published: refused (a release is immutable; Release
   never re-signs one), whatever the new archive's bytes would be;
 - the same version under another build: refused unless --allow-new-build is given (the
   workflow's `allow_new_build` input), for a rebuild that has to ship without a version change,
-  such as a packaging fix or the Python set's shared `yurt_N` build;
+  such as a packaging fix or a new Python set;
 - a release pkg would not rank above the newest published one: refused unless
   --allow-downgrade is given (the workflow's `allow_downgrade` input). pkg's resolver orders
   releases by semver version (the semver crate's order, build metadata included), then by the
@@ -44,6 +46,8 @@ SEMVER = re.compile(
 # Rust's u64::from_str: ASCII digits, an optional leading "+", at most u64::MAX.
 YURT_BUILD = re.compile(r"yurt_\+?([0-9]+)", re.ASCII)
 U64_MAX = 2**64 - 1
+# What tools/build_number.py writes, and all that is published.
+PUBLISHED_BUILD = re.compile(r"yurt_(0|[1-9][0-9]*)")
 
 
 class PolicyError(Exception):
@@ -106,6 +110,8 @@ def check(repo_root: Path, manifest_path: Path, allow_new_build: bool, allow_dow
     release = f"{name} {version}-{build}"
     if semver_key(version) is None:
         raise PolicyError(f"{release}: {version} is not a semver version")
+    if not PUBLISHED_BUILD.fullmatch(build):
+        raise PolicyError(f"{release}: {build!r} is not a yurt_N build; tools/build_number.py writes this run's")
 
     package_path = repo_root / "packages" / f"{name}.json"
     if not package_path.exists():
@@ -121,8 +127,7 @@ def check(repo_root: Path, manifest_path: Path, allow_new_build: bool, allow_dow
     published = [(v, b) for v, b, _ in entries]
     if (version, build) in published:
         raise PolicyError(
-            f"{release} is already published. A release is never replaced; publish a new version "
-            "(or a new build, with allow_new_build)."
+            f"{release} is already published. A release is never replaced; dispatch again for the next build number."
         )
     current = [(v, b) for v, b, yanked in entries if not yanked]
     downgrade = ""
@@ -134,8 +139,8 @@ def check(repo_root: Path, manifest_path: Path, allow_new_build: bool, allow_dow
             if not allow_downgrade:
                 raise PolicyError(
                     f"{downgrade} (pkg orders by semver version, then by the N of a yurt_N build, any "
-                    "other build counting as 0), so pkg would not pick it. Bump the port's version or "
-                    "yurt_N build; to publish it anyway, dispatch again with allow_downgrade."
+                    "other build counting as 0), so pkg would not pick it. Raise the port's version; "
+                    "to publish it anyway, dispatch again with allow_downgrade."
                 )
     builds = sorted(b for v, b in published if v == version)
     if builds and not allow_new_build:

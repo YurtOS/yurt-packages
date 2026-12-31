@@ -70,7 +70,7 @@ on:
         type: string
         default: ""
       allow_new_build:
-        description: "Publish a new build of a version that is already published (by default only a new version publishes: every archive stays in git history). Needed for a packaging fix without a version change, and for the Python set's shared yurt_N build."
+        description: "Publish a new build of a version that is already published (by default only a new version publishes: every archive stays in git history). Needed for a packaging fix without a version change, and for a new Python set of the same version. The run sets the build number."
         required: false
         type: boolean
         default: false
@@ -93,8 +93,9 @@ permissions: {}
 
 # A real run commits a package to main. One at a time (rustup-dist's publish
 # shares the group), so two publishes never push at once. A queued run still
-# checks out the main it was dispatched on; its push step rebases onto the
-# main the first run left. (A group holds one pending run: a third dispatch
+# checks out the main it was dispatched on: its plan stops if the first run
+# published one of its packages, else its push step rebases onto the main the
+# first run left. (A group holds one pending run: a third dispatch
 # while one waits replaces the waiting one.) A dry run pushes nothing and
 # gets a group of its own, so it never replaces a waiting publish or holds
 # the group for a long build.
@@ -107,7 +108,7 @@ concurrency:
 # python-seal holds a copy of python's standard library, NumPy, matplotlib,
 # pyzmq and jupyter-kernel's Python files,
 # python-dev holds python's headers and libpython, and python-browser holds
-# python's interpreter built for browsers, so the set shares one yurt_N build
+# python's interpreter built for browsers, so the set shares one build number
 # and one cpython build: the build job builds the chain once and
 # packs all seven, and one commit publishes them together. `publish` and the
 # jobs after it read the list from the input, never from another job's outputs;
@@ -173,6 +174,19 @@ jobs:
           units=$(python3 yurt-packages/tools/publish_units.py --package "$PACKAGE" --list "$LIST" --packages "$PACKAGES")
           echo "units=$units" >> "$GITHUB_OUTPUT"
 
+      # A run that waited for another publish still has the main it was
+      # dispatched on, so its build number may be taken. The push job would
+      # refuse it, but only after the whole build.
+      - name: Nothing was published while this run waited
+        if: ${{ !inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          cd yurt-packages
+          git fetch -q --depth=1 origin main
+          moved=$(git diff --no-renames --name-only HEAD FETCH_HEAD -- $(printf 'packages/%s.json ' $PACKAGES))
+          [ -z "$moved" ] ||
+            { echo "::error::main has another publish of this run's packages since it was dispatched. Dispatch it again:" $moved; exit 1; }
+
       - name: The yurt-ports commit is well-formed
         env:
           PORTS_SHA: ${{ inputs.ports_sha }}
@@ -207,6 +221,24 @@ jobs:
           echo "building yurt-ports $(git rev-parse HEAD)"
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
+      # A recipe has no build number (build = "local"): it is one more than the
+      # highest published build of the version (tools/build_number.py). Fixed
+      # here, before any build code runs: the push job accepts only archives
+      # at these versions and builds.
+      - name: Record the release
+        id: release
+        run: |
+          set -euo pipefail
+          releases=$(python3 yurt-packages/tools/build_number.py next --repo-root yurt-packages --ports yurt-ports $PACKAGES)
+          echo "this run publishes: $releases"
+          echo "releases=$releases" >> "$GITHUB_OUTPUT"
+
+      # Every job that reads a recipe does this in its own checkout.
+      - name: Write the build numbers in the recipes
+        env:
+          RELEASES: ${{ steps.release.outputs.releases }}
+        run: python3 yurt-packages/tools/build_number.py write --ports yurt-ports --releases "$RELEASES" $PACKAGES
+
       # Before anything is built: archives are committed to git, so a publish
       # must add a new version (or, with allow_new_build, a new build of one)
       # that pkg ranks above the newest published release (or allow_downgrade).
@@ -229,26 +261,6 @@ jobs:
       # sources no longer matches the recipe, stop before the build.
       - name: The table of source archives matches the recipes
         run: python3 yurt-packages/tools/source_archives.py check --ports yurt-ports $PACKAGES
-
-      # Before any build code runs: the push job accepts only archives at
-      # these versions and builds, the ones the policy just checked.
-      - name: Record the release
-        id: release
-        run: |
-          set -euo pipefail
-          releases=()
-          for port in $PACKAGES; do
-            read -r version build < <(python3 -c '
-          import sys, tomllib
-          m = tomllib.load(open(sys.argv[1], "rb"))
-          print(m["version"], m["build"])
-          ' "yurt-ports/ports/${port}/yurt-pack.toml")
-            for value in "$version" "$build"; do
-              [[ "$value" =~ ^[A-Za-z0-9._+~-]+$ ]] || { echo "::error::unexpected version or build: $value"; exit 1; }
-            done
-            releases+=("${port}/${version}/${build}")
-          done
-          echo "releases=${releases[*]}" >> "$GITHUB_OUTPUT"
 
       # The pkg port builds the guest pkg from the yurt-pkg commit its
       # port.toml pins, and refuses any other checkout; every other package
@@ -317,10 +329,10 @@ jobs:
       # line") for every port with registry-ported crates, rtk among them.
       CARGO_TERM_COLOR: never
     steps:
-      # reference_lapack_pin.py reads the pin, its archive and packages/.
-      # artifacts/ is 3 GB, so only the archive it needs.
+      # build_number.py; and for the Python set, reference_lapack_pin.py, which
+      # reads the pin, its archive and packages/. artifacts/ is 3 GB, so only
+      # the archive it needs.
       - name: Check out yurt-packages
-        if: matrix.package == 'python-set'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: yurt-packages
@@ -344,6 +356,11 @@ jobs:
           # Read once here: no build step finds the token in a clone's
           # git config.
           persist-credentials: false
+
+      - name: Write the build numbers in the recipes
+        env:
+          RELEASES: ${{ needs.plan.outputs.releases }}
+        run: python3 yurt-packages/tools/build_number.py write --ports yurt-ports --releases "$RELEASES" $PACKAGES
 
       - name: Check out yurt-pkg
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -491,8 +508,9 @@ jobs:
       # pins/reference-lapack.json names instead of building it (#56):
       # tools/reference_lapack_pin.py checks it is published with the pinned
       # sha256, records the pin's yurt-ports commit and holds what numpy
-      # links, and that ports/reference-lapack, its compiler ports and
-      # the Yurt CLI and image pins have not changed since that commit, then
+      # links, and that since that commit ports/reference-lapack has not
+      # changed, nor any file that its build reads of the compiler packages
+      # (their ports may change; the Yurt CLI and image are not compared), then
       # unpacks it where numpy's build reads it. A stale or mismatched pin
       # fails the run.
       - name: Stage the pinned Reference LAPACK
@@ -782,7 +800,8 @@ jobs:
           [[ "$PKG_SHA" =~ ^[0-9a-f]{40}$ ]] ||
             { echo "::error::the plan's yurt-pkg commit is not a 40-hex SHA"; exit 1; }
 
-      # Only to read the port's yurt-pack.toml; nothing from it runs.
+      # Only to read the port's yurt-pack.toml, with this run's build number;
+      # nothing from it runs.
       - name: Check out yurt-ports
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -799,6 +818,11 @@ jobs:
           set -euo pipefail
           git merge-base --is-ancestor HEAD origin/main ||
             { echo "::error::yurt-ports $(git rev-parse HEAD) is not in main's history"; exit 1; }
+
+      - name: Write the build numbers in the recipes
+        env:
+          RELEASES: ${{ needs.plan.outputs.releases }}
+        run: python3 yurt-packages/tools/build_number.py write --ports yurt-ports --releases "$RELEASES" $PACKAGES
 
       - name: Publish only a new version
         env:
@@ -932,6 +956,16 @@ jobs:
               --reject-existing
           done
 
+      # Which recipe a release is built from: reference_lapack_pin.py finds a
+      # compiler's release by it.
+      - name: Record the yurt-ports commit
+        env:
+          RELEASES: ${{ needs.plan.outputs.releases }}
+          PORTS_SHA: ${{ needs.plan.outputs.ports_sha }}
+        run: |
+          python3 yurt-packages/tools/build_number.py record --repo-root yurt-packages \
+            --releases "$RELEASES" --ports-sha "$PORTS_SHA"
+
       - name: Every release has the format the published pkg reads
         run: python3 yurt-packages/tools/publish_policy.py readable --repo-root yurt-packages
 
@@ -1021,6 +1055,11 @@ jobs:
           ref: ${{ needs.plan.outputs.ports_sha }}
           token: ${{ secrets.PACKAGE_READ_TOKEN }}
           persist-credentials: false
+
+      - name: Write the build numbers in the recipes
+        env:
+          RELEASES: ${{ needs.plan.outputs.releases }}
+        run: python3 yurt-packages/tools/build_number.py write --ports yurt-ports --releases "$RELEASES" $PACKAGES
 
       # By id, so it is the artifact this run's collect job uploaded; the
       # publish job checked that the id is a number.
