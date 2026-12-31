@@ -115,7 +115,7 @@ class JobSplitTest(unittest.TestCase):
             self.assertFalse({"continue-on-error", "if"} & set(step), step["name"])
             if step.get("uses", "").startswith("actions/checkout@"):
                 self.assertIs(step["with"]["persist-credentials"], False)
-        # Both commits come from the build job. Nothing of them runs, with the token or without,
+        # Both commits come from the plan job. Nothing of them runs, with the token or without,
         # before they are found on main.
         names = [step["name"] for step in job["steps"]]
         self.assertEqual(names[:4], [
@@ -136,6 +136,9 @@ class JobSplitTest(unittest.TestCase):
         last = job["steps"][-1]
         self.assertEqual(last["name"], "Use the packages in a sandbox")
         self.assertIn('yurt-ports/scripts/test-built-packages.sh "$RUNNER_TEMP/package" $PACKAGES', last["run"])
+        # All are installed; the script uses only the ones in CHECK.
+        self.assertEqual(last["env"]["PACKAGES"], "${{ inputs.packages }}")
+        self.assertEqual(last["env"]["CHECK"], "${{ inputs.check }}")
         self.assertNotIn("TOKEN", yaml.safe_dump(last))
 
     def test_the_build_job_checks_out_only_what_it_reads(self) -> None:
