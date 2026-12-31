@@ -466,7 +466,9 @@ leaked key gives, and the signatures still protect clients.
 
 Clients can still use GitHub, and the mirror keeps serving what it has. Nothing has
 to be undone: run the workflow again, or wait for the daily run. It continues where
-the failed one stopped. If it fails again, the last line of the log says why:
+the failed one stopped. If it fails again, the last line of the log says why.
+The packages go up before the wheels, so a failure in the wheel steps holds up only
+the wheels: repair or delete the newest `wheelhouse-3.14-M` release. The reasons:
 
 - `403` or `401`: the token is wrong, expired, or not for this bucket. Make a new
   one and set the two key secrets again.

@@ -67,24 +67,35 @@ jobs:
           ref: main
           persist-credentials: false
 
+      # The runner's own Python, standard library only: nothing is installed next to the secrets.
+      - name: Upload what changed
+        if: steps.setup.outputs.ready == 'true'
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: python3 -I tools/r2_mirror.py
+
       # The newest wheelhouse-3.14-M release and the page that pip reads (README, "Python wheels").
-      # Until the first such release there is nothing to mirror.
+      # Until the first such release there is nothing to add. After the packages, so that a broken
+      # release of wheels fails the run but does not hold them up.
       - name: Add the Python wheels
+        id: wheels
         if: steps.setup.outputs.ready == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           tag=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name' |
-            sed -n '/^wheelhouse-3\.14-[0-9]*$/p' | sort -t- -k3n | tail -n 1)
+            sed -n '/^wheelhouse-3\.14-[1-9][0-9]*$/p' | sort -t- -k3n | tail -n 1)
           if [ -n "$tag" ]; then
             gh release download "$tag" -R "$GITHUB_REPOSITORY" -p '*.whl' -D "wheels/$tag"
             python3 -I tools/wheelhouse.py page --wheels "wheels/$tag" --out wheels/3.14/index.html
+            echo "tag=$tag" >> "$GITHUB_OUTPUT"
           fi
 
-      # The runner's own Python, standard library only: nothing is installed next to the secrets.
-      - name: Upload what changed
-        if: steps.setup.outputs.ready == 'true'
+      - name: Upload the wheels
+        if: steps.setup.outputs.ready == 'true' && steps.wheels.outputs.tag != ''
         env:
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}

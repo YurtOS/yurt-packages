@@ -415,7 +415,7 @@ class WorkflowTest(unittest.TestCase):
         self.assertLess(packages, wheels)
         self.assertLess(wheels, upload)
         self.assertEqual(self.steps[packages]["run"], self.steps[upload]["run"])
-        self.assertEqual(self.steps[upload]["if"], "steps.wheels.outputs.tag != ''")
+        self.assertEqual(self.steps[upload]["if"], "steps.setup.outputs.ready == 'true' && steps.wheels.outputs.tag != ''")
 
     def test_the_newest_wheel_release_is_the_highest_number(self) -> None:
         def chosen(*tags: str) -> str:
@@ -460,7 +460,7 @@ class WorkflowTest(unittest.TestCase):
             for value in SECRETS.values():
                 self.assertNotIn(value, printed)
         for step in self.steps[1:]:
-            self.assertEqual(step["if"], f"steps.{self.steps[0]['id']}.outputs.ready == 'true'")
+            self.assertEqual(step["if"].split(" && ")[0], f"steps.{self.steps[0]['id']}.outputs.ready == 'true'")
 
     def test_the_command_line(self) -> None:
         self.assertEqual(self.steps[-1]["run"], "python3 -I tools/r2_mirror.py")
