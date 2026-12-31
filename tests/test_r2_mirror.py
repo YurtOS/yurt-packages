@@ -404,8 +404,37 @@ class WorkflowTest(unittest.TestCase):
         for step in self.steps:
             self.assertNotIn("${{", step.get("run", ""))
         self.assertEqual(
-            sorted(re.findall(r"secrets\.(\w+)", self.text)), sorted([*SECRETS, *SECRETS]), "two steps, three secrets"
+            sorted(re.findall(r"secrets\.(\w+)", self.text)), sorted(3 * [*SECRETS]), "three steps, three secrets"
         )
+
+    def test_wheels_never_hold_up_the_packages(self) -> None:
+        names = [step["name"] for step in self.steps]
+        packages, wheels, upload = (
+            names.index(name) for name in ("Upload what changed", "Add the Python wheels", "Upload the wheels")
+        )
+        self.assertLess(packages, wheels)
+        self.assertLess(wheels, upload)
+        self.assertEqual(self.steps[packages]["run"], self.steps[upload]["run"])
+        self.assertEqual(self.steps[upload]["if"], "steps.wheels.outputs.tag != ''")
+
+    def test_the_newest_wheel_release_is_the_highest_number(self) -> None:
+        def chosen(*tags: str) -> str:
+            with tempfile.TemporaryDirectory() as temp:
+                for name, body in (("gh", f"[ $1 = release ] || printf '%s\\n' {' '.join(tags)}"), ("python3", ":")):
+                    Path(temp, name).write_text(f"#!/bin/sh\n{body}\n")
+                    Path(temp, name).chmod(0o755)
+                output = Path(temp, "output")
+                output.touch()
+                step = next(step for step in self.steps if step["name"] == "Add the Python wheels")
+                subprocess.run(
+                    ["bash", "-c", step["run"]],
+                    env={"PATH": f"{temp}:{os.environ['PATH']}", "GITHUB_OUTPUT": str(output), "GITHUB_REPOSITORY": "o/r"},
+                    check=True,
+                )
+                return output.read_text()
+
+        self.assertEqual(chosen("wheelhouse-3.14-9", "wheelhouse-3.14-10", "wheelhouse-3.14-2"), "tag=wheelhouse-3.14-10\n")
+        self.assertEqual(chosen("wheelhouse-yurt_12-1", "wheelhouse-3.14-0", "wheelhouse-3.14-", "x"), "")
 
     def run_setup_check(self, secrets: dict[str, str]) -> tuple[str, str]:
         with tempfile.TemporaryDirectory() as temp:
