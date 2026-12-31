@@ -4,12 +4,13 @@ The Python set links the reference-lapack release pins/reference-lapack.json nam
 building it. The pin must name a published release, the archive must have the pinned sha256,
 record the pin's ports_sha and hold what numpy links, and what the release's build reads must be the
 same as at that commit: its port, and the files it takes from the compiler packages, compared in
-their published archives. Any failure stops the run without unpacking anything.
+their published archives, which must be known to be built from the ports the two commits have. Any failure stops the run without unpacking anything.
 """
 
 from __future__ import annotations
 
 import hashlib
+import http.client
 import io
 import json
 import os
@@ -55,6 +56,7 @@ FILES = {
 }
 PROVENANCE = "usr/share/doc/reference-lapack/yurt-ports-commit"
 SITE = "https://packages.yurtos.com/"
+ADVICE = "Publish reference-lapack"
 # What the build reads of each compiler package, and a file next to it that it does not read.
 COMPILERS = {
     "yurt-sdk-libs": {"usr/lib/yurt-sdk/include/stdio.h": b"stdio", "usr/lib/yurt-sdk/lib/libc.a": b"libc"},
@@ -84,17 +86,26 @@ def git(cwd: Path, *args: str) -> str:
     return subprocess.run(["git", *args], cwd=cwd, env=GIT_ENV, check=True, capture_output=True, text=True).stdout.strip()
 
 
-def yurtpkg(files: dict[str, bytes | str]) -> bytes:
-    """An archive of files; a text "-> target" is a symbolic link."""
+def tarball(files: dict[str, bytes | str]) -> bytes:
+    """A tar of files; a text "-> target" is a symbolic link, "=> target" a hard link."""
     raw = io.BytesIO()
     with tarfile.open(fileobj=raw, mode="w") as tar:
         for name, data in {"info/index.json": b"{}", **files}.items():
             member = tarfile.TarInfo(name)
             if isinstance(data, str):
-                member.type, member.linkname, data = tarfile.SYMTYPE, data.removeprefix("-> "), b""
+                member.type = tarfile.SYMTYPE if data.startswith("->") else tarfile.LNKTYPE
+                member.linkname, data = data[3:], b""
             member.size = len(data)
             tar.addfile(member, io.BytesIO(data))
-    return subprocess.run(["zstd", "-q", "-c"], input=raw.getvalue(), check=True, capture_output=True).stdout
+    return raw.getvalue()
+
+
+def zstd(data: bytes) -> bytes:
+    return subprocess.run(["zstd", "-q", "-c"], input=data, check=True, capture_output=True).stdout
+
+
+def yurtpkg(files: dict[str, bytes | str]) -> bytes:
+    return zstd(tarball(files))
 
 
 class Response(io.BytesIO):
@@ -133,18 +144,24 @@ class PinCase(unittest.TestCase):
         self.dest = self.ports / "ports" / "reference-lapack" / "build" / "stage"
         # packages.yurtos.com, by url.
         self.site: dict[str, bytes | Response] = {}
+        self.failures: list[Exception] = []  # of the next downloads
         self.fetched: list[str] = []
         self.compilers: dict[str, list[dict]] = {}
         for port in COMPILERS:
             self.publish_compiler(port, OLD, {})
-        patched = mock.patch("urllib.request.urlopen", self.urlopen)
-        patched.start()
-        self.addCleanup(patched.stop)
+        for name, fake in (("urllib.request.urlopen", self.urlopen), ("time.sleep", lambda seconds: None)):
+            patched = mock.patch(name, fake)
+            patched.start()
+            self.addCleanup(patched.stop)
 
     def urlopen(self, request, timeout: float) -> Response:
         self.assertGreater(timeout, 0)
         url = request.full_url
+        # The site refuses Python's own.
+        self.assertEqual(request.get_header("User-agent"), "yurt-packages")
         self.fetched.append(url)
+        if self.failures:
+            raise self.failures.pop(0)
         if url not in self.site:
             raise urllib.error.URLError("no such object")
         found = self.site[url]
@@ -173,6 +190,18 @@ class PinCase(unittest.TestCase):
             (self.ports / "ports" / port / "yurt-pack.toml").write_text(manifest(port, *NEW))
         git(self.ports, "commit", "-q", "-am", "new releases")
 
+    def serve(self, entry: dict, data: bytes) -> None:
+        """The published archive of a compiler release is data."""
+        entry.update(size=len(data), sha256=hashlib.sha256(data).hexdigest())
+        self.site[SITE + entry["url"]] = data
+        self.write_compiler("flang")
+
+    def change(self, port: str, text: str) -> None:
+        """yurt-ports changes a port and keeps its release."""
+        (self.ports / "ports" / port / "build.sh").write_text(text)
+        git(self.ports, "add", ".")
+        git(self.ports, "commit", "-q", "-m", f"{port} changed")
+
     def publish(self, files: dict[str, bytes]) -> None:
         """Publish an archive of files and pin it, built from self.built."""
         self.archive_bytes = yurtpkg(files)
@@ -190,20 +219,27 @@ class PinCase(unittest.TestCase):
     def write_pin(self) -> None:
         (self.repo / "pins" / "reference-lapack.json").write_text(json.dumps(self.pin))
 
-    def stage(self) -> tuple[int, str]:
+    def stage(self, main: str | None = "HEAD") -> tuple[int, str]:
+        """Runs `stage`; main is where yurt-ports' origin/main is, None for no such branch."""
+        if main:
+            git(self.ports, "update-ref", "refs/remotes/origin/main", main)
         out = io.StringIO()
         argv = ["stage", "--repo-root", str(self.repo), "--ports", str(self.ports), "--dest", str(self.dest)]
         with redirect_stdout(out):
             code = reference_lapack_pin.main(argv)
         return code, out.getvalue()
 
-    def assert_refused(self, *fragments: str) -> None:
-        code, out = self.stage()
+    def assert_refused(self, *fragments: str, main: str | None = "HEAD", advice: bool | None = None) -> str:
+        """The run is refused; advice says whether it asks for a new LAPACK."""
+        code, out = self.stage(main)
         self.assertEqual(code, 1, out)
         self.assertTrue(out.startswith("::error::"), out)
         for fragment in fragments:
             self.assertIn(fragment, out)
+        if advice is not None:
+            self.assertEqual(ADVICE in out, advice, out)
         self.assertFalse(self.dest.exists(), "nothing is unpacked when a check fails")
+        return out
 
 
 class StageTest(PinCase):
@@ -260,12 +296,51 @@ class StageTest(PinCase):
     def test_refuses_a_compiler_port_that_changed_but_kept_its_release(self) -> None:
         for port in COMPILERS:
             with self.subTest(port=port):
-                (self.ports / "ports" / port / "build.sh").write_text("# changed\n")
-                git(self.ports, "add", ".")
-                git(self.ports, "commit", "-q", "-m", f"{port} changed")
-                self.assert_refused(f"ports/{port} changed", "keeps 1.0.0-yurt_1", self.built, "Publish reference-lapack")
+                self.change(port, "# changed\n")
+                self.assert_refused(f"{port} 1.0.0-yurt_1", f"2 trees of ports/{port}", self.built, advice=True)
                 git(self.ports, "reset", "-q", "--hard", "HEAD~1")
         self.assertEqual(self.fetched, [])
+
+    def test_refuses_a_release_that_may_be_built_from_another_tree(self) -> None:
+        # LAPACK is built with the ports of its commit, not with the published archives, and the
+        # archives here are equal: only yurt-ports' history shows that they may be of another tree.
+        start = git(self.ports, "rev-parse", "HEAD")
+        for port in COMPILERS:
+            self.publish_compiler(port, NEW, {})
+            with self.subTest("the old release, published after the pinned commit", port=port):
+                self.change(port, "# changed\n")
+                self.bump(port)
+                self.assert_refused(f"{port} 1.0.0-yurt_1", f"2 trees of ports/{port}", advice=True)
+            git(self.ports, "reset", "-q", "--hard", start)
+            with self.subTest("the new release, published before this commit", port=port):
+                self.bump(port)
+                self.change(port, "# changed\n")
+                self.assert_refused(f"{port} 1.0.0-yurt_2", f"2 trees of ports/{port}", advice=True)
+            with self.subTest("the new release, published from a later commit of main", port=port):
+                later = git(self.ports, "rev-parse", "HEAD")
+                git(self.ports, "reset", "-q", "--hard", "HEAD~1")
+                self.assert_refused(f"{port} 1.0.0-yurt_2", f"2 trees of ports/{port}", main=later, advice=True)
+            git(self.ports, "reset", "-q", "--hard", start)
+        self.assertEqual(self.fetched, [])
+
+    def test_refuses_a_release_whose_other_tree_came_and_went_on_a_merged_branch(self) -> None:
+        self.publish_compiler("clang", NEW, {})
+        self.bump("clang")
+        git(self.ports, "checkout", "-q", "-b", "side")
+        self.change("clang", "# changed\n")
+        git(self.ports, "revert", "--no-edit", "HEAD")
+        git(self.ports, "checkout", "-q", "main")
+        git(self.ports, "merge", "-q", "--no-ff", "-m", "merge", "side")
+        self.assert_refused("clang 1.0.0-yurt_2", "2 trees of ports/clang", advice=True)
+
+    def test_refuses_without_the_whole_history_of_main(self) -> None:
+        self.publish_compiler("clang", NEW, {})
+        self.bump("clang")
+        self.assert_refused("history of yurt-ports main", main=None)
+        (self.ports / ".git" / "shallow").write_text(git(self.ports, "rev-parse", "HEAD~1") + "\n")
+        self.pin["ports_sha"] = git(self.ports, "rev-parse", "HEAD~1")
+        self.write_pin()
+        self.assert_refused("history of yurt-ports main")
 
     def test_refuses_a_port_without_a_readable_release(self) -> None:
         for text in (None, "not toml", 'version = "1.0.0"\n', 'version = "../x"\nbuild = "yurt_2"\n'):
@@ -273,20 +348,37 @@ class StageTest(PinCase):
                 path = self.ports / "ports" / "clang" / "yurt-pack.toml"
                 path.unlink() if text is None else path.write_text(text)
                 git(self.ports, "commit", "-q", "-am", "broken")
-                self.assert_refused("ports/clang/yurt-pack.toml", "Publish reference-lapack")
+                self.assert_refused("ports/clang/yurt-pack.toml", advice=True)
                 git(self.ports, "reset", "-q", "--hard", "HEAD~1")
 
     def test_refuses_an_unpublished_or_yanked_compiler_release(self) -> None:
         self.bump("flang")
-        self.assert_refused("flang 1.0.0-yurt_2 is not published", "Publish reference-lapack")
-        self.publish_compiler("flang", NEW, {})["yanked"] = True
-        self.write_compiler("flang")
-        self.assert_refused("flang 1.0.0-yurt_2 is yanked", "Publish reference-lapack")
+        self.assert_refused("flang 1.0.0-yurt_2 is not published", "Publish flang first", advice=False)
+        entry = self.publish_compiler("flang", NEW, {})
+        for yanked in (True, None):  # None: the metadata does not say
+            with self.subTest(yanked=yanked):
+                entry["yanked"] = yanked
+                if yanked is None:
+                    del entry["yanked"]
+                self.write_compiler("flang")
+                self.assert_refused("flang 1.0.0-yurt_2 is yanked", advice=True)
+        # The release of the pinned commit; it is looked up before anything is fetched.
+        self.compilers["flang"] = []
+        self.publish_compiler("flang", NEW, {})
+        self.assert_refused("flang 1.0.0-yurt_1 is not published", advice=True)
         (self.repo / "packages" / "flang.json").unlink()
-        self.assert_refused("reading packages/flang.json", "Publish reference-lapack")
+        self.assert_refused("reading packages/flang.json")
         self.assertEqual(self.fetched, [])
 
-    def test_refuses_an_archive_the_site_does_not_serve_as_published(self) -> None:
+    def test_a_failed_download_is_tried_again(self) -> None:
+        self.bump("clang")
+        self.publish_compiler("clang", NEW, {})
+        self.failures = [urllib.error.URLError("no route"), http.client.IncompleteRead(b"")]
+        code, out = self.stage()
+        self.assertEqual(code, 0, out)
+        self.assertEqual(len(self.fetched), 4)
+
+    def test_a_download_that_keeps_failing_does_not_ask_for_a_new_lapack(self) -> None:
         self.bump("clang")
         entry = self.publish_compiler("clang", NEW, {})
         url, data = SITE + entry["url"], self.site[SITE + entry["url"]]
@@ -298,17 +390,19 @@ class StageTest(PinCase):
             (None, "no such object"),
         ):
             with self.subTest(reason=reason):
+                self.fetched.clear()
                 if served is None:
                     del self.site[url]
                 else:
                     self.site[url] = served
-                self.assert_refused(reason, "Publish reference-lapack")
+                self.assert_refused(reason, "could not be downloaded", "Run this again", advice=False)
+                self.assertEqual(self.fetched.count(url), 3)
 
     def test_refuses_a_download_that_takes_too_long_or_is_too_large(self) -> None:
         self.bump("clang")
         self.publish_compiler("clang", NEW, {})
         with mock.patch.object(reference_lapack_pin, "DOWNLOAD_SECONDS", -1):
-            self.assert_refused("took longer than")
+            self.assert_refused("took longer than", "Run this again", advice=False)
         with mock.patch.object(reference_lapack_pin, "MAX_ARCHIVE", 10):
             self.assert_refused("size")
         with mock.patch.object(reference_lapack_pin, "MAX_UNPACKED", 1000):
@@ -320,21 +414,37 @@ class StageTest(PinCase):
             ({"bin/flang": None}, "has no bin/flang"),
             ({"opt/yurt-flang/bin/flang": "-> lld"}, "outside what is compared"),
             ({"opt/yurt-flang/bin/flang": "-> /bin/clang"}, "outside what is compared"),
+            ({"opt/yurt-flang/bin/flang": "=> opt/yurt-flang/bin/flang-23"}, "is not a file or a symbolic link"),
             ({"usr/../bin/flang": b"other"}, "unexpected name"),
         ):
             with self.subTest(changed=changed):
                 self.publish_compiler("flang", NEW, changed)
-                self.assert_refused(reason, "Publish reference-lapack")
+                self.assert_refused(reason, advice=True)
+
+    def test_refuses_a_damaged_archive(self) -> None:
+        self.bump("flang")
         entry = self.publish_compiler("flang", NEW, {})
-        whole = subprocess.run(["zstd", "-dcq"], input=self.site[SITE + entry["url"]], check=True, capture_output=True)
-        for data in (b"not zstd", subprocess.run(
-            ["zstd", "-q", "-c"], input=whole.stdout[:700], check=True, capture_output=True
-        ).stdout):
-            with self.subTest(data=data[:8]):
-                self.site[SITE + entry["url"]] = data
-                entry.update(size=len(data), sha256=hashlib.sha256(data).hexdigest())
-                self.write_compiler("flang")
-                self.assert_refused("flang-1.0.0-yurt_2.yurtpkg", "Publish reference-lapack")
+        # A complete tar whose last files are not compared, so that only the damage can be the reason.
+        whole = tarball({**COMPILERS["flang"], "usr/share/a": b"", "usr/share/b": b""})
+        header = whole.index(b"usr/share/a\0")
+        end = header + 1024
+        twice = whole[:header] + tarball({"bin/flang": b"#!/bin/sh"})[1024:]
+        packed = zstd(whole)
+        for name, data, reason in (
+            ("not zstd", b"not zstd", "does not decompress"),
+            ("zstd's checksum", packed[:-1] + bytes([packed[-1] ^ 1]), "does not decompress"),
+            ("cut in a file", zstd(whole[:700]), ""),
+            ("cut after a file", zstd(whole[:header]), "ends early or is damaged"),
+            ("a damaged header in the middle", zstd(whole[:header] + b"X" + whole[header + 1 :]), "damaged"),
+            ("a damaged last header", zstd(whole[: end - 512] + b"X" + whole[end - 511 :]), "damaged"),
+            ("data after the end", zstd(whole + b"x"), "damaged"),
+            ("a name twice", zstd(twice), "unexpected name 'bin/flang'"),
+        ):
+            with self.subTest(name):
+                self.serve(entry, data)
+                self.assert_refused("flang-1.0.0-yurt_2.yurtpkg", reason, advice=True)
+        self.serve(entry, packed)
+        self.assertEqual(self.stage()[0], 0, "the archive without damage is accepted")
 
     def test_the_yurt_cli_and_image_pins_are_not_compared(self) -> None:
         # They only run the build: eight releases over four CLIs and three images show no trace of them.
