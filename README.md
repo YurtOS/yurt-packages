@@ -238,24 +238,34 @@ Notes:
   before that set. Its first build is `1`, which pkg ranks as 0: give a
   rebuild of 3.8.0 the build `yurt_1` (with `allow_new_build`).
 - `yurt-sdk-libs` is the guest SDK's headers and libraries, which `clang` and
-  `flang` use as their sysroot. A fix in them needs no new compilers, only a new
-  `yurt-sdk-libs`; the next Python set then needs a new `reference-lapack` and
-  its pin, because LAPACK is built with it. `package: compiler-set` publishes
-  the three in one commit, each tested with the other two; all three need a new
-  version or build. Their first releases without their own copies (`clang` 23.1.7
-  `yurt_8`, `flang` 23.1.3 `yurt_9`) must go this way, with `allow_new_build`.
+  `flang` use as their sysroot. A fix in them needs no new compilers, only a
+  new `yurt-sdk-libs`; the next Python set needs a new `reference-lapack` and
+  its pin only when a header changed, because LAPACK is compiled with the
+  headers and links nothing (or when the releases cannot be compared, see
+  below). `package: compiler-set` publishes the three in one commit, each
+  tested with the other two; all three need a new version or build. Their
+  first releases without their own copies (`clang` 23.1.7 `yurt_8`, `flang`
+  23.1.3 `yurt_9`) must go this way, with `allow_new_build`.
   A `clang` up to `yurt_7` has the same files as `yurt-sdk-libs`: a user who has
   it removes that `clang` first.
 - `reference-lapack` is the static Reference BLAS, CBLAS and LAPACK archives
   (with the Flang runtime they link) that NumPy links, built in Yurt from
   yurt-ports' `ports/reference-lapack` with the pinned Yurt CLI and image and
   the native Clang and Flang. Its build takes 32 to 47 minutes, so it is
-  published on its own, from the yurt-ports commit whose `ports/reference-lapack`,
-  `ports/yurt-sdk-libs`, `ports/clang`, `ports/flang` and Yurt CLI and image pins (`.github/ci-pins.env`)
-  the Python set builds against. The package records that commit in
+  published on its own, and only when its result can change. The Python set
+  refuses the pin when `ports/reference-lapack` changed since the pinned
+  commit, or when a file its build reads differs between the `yurt-sdk-libs`,
+  `clang` and `flang` releases of the two commits: the headers, `clang-23`,
+  `llvm-ar`, Flang and their own libraries and modules, compared in the published
+  archives (`READ` in `tools/reference_lapack_pin.py`). It also refuses what it
+  cannot tell. LAPACK is built with the compiler ports of its commit, not with
+  those archives, which do not record theirs. So a compiler port that ever
+  changed on yurt-ports main without a new version or build makes that release
+  unusable for the comparison: give every change of these ports a new build. The
+  Yurt CLI and image are not compared. The package records its commit in
   `usr/share/doc/reference-lapack/yurt-ports-commit`; the publish job refuses
   an archive that records another one, and the Python set refuses a pin whose
-  `ports_sha` is not the recorded commit or whose build inputs changed since.
+  `ports_sha` is not the recorded commit.
 - `openssl-dev`, `curl-dev`, `mariadb-connector-c` and `libpq` are what pip
   compiles pycurl, mysqlclient and psycopg against. `curl-dev` and
   `mariadb-connector-c` depend on `openssl-dev` and `zlib`, and need `zlib`'s
