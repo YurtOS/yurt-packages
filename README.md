@@ -31,9 +31,14 @@ file always belongs to the index the client has. `index.json.bundle` stays for
 clients that do not ask for it.
 
 Publishing is owned by the manual `Publish Package` GitHub Actions workflow in
-this repository. It runs six jobs, each on a fresh runner:
+this repository. It runs eight jobs, each on a fresh runner:
+- `plan` checks the input, the version (below) and the table of source archives,
+  and records the yurt-ports and yurt-pkg commits and each package's version and
+  build, before any build code runs.
 - `build` checks out the source-light port from `YurtOS/yurt-ports`, builds it,
-  and uploads only the `.yurtpkg` (with its sha256).
+  and uploads only the `.yurtpkg`.
+- `collect` takes from each build job exactly the archives of its own packages,
+  or fails, and records their sha256. It runs no package code and has no token.
 - `test` (`test-packages.yml`) installs the archive over the released slim image
   and uses it in a sandbox of the released CLI, with yurt-ports'
   `scripts/test-built-packages.sh`. If that fails, nothing is published. A
@@ -57,13 +62,13 @@ this repository. It runs six jobs, each on a fresh runner:
 - `push` runs nothing but git (and, for a real publish, the pinned action that
   mints the push token) on a checkout of the run's commit. It pushes the
   bundle's commit only if it is one commit on that checkout that adds the
-  package's archive at the manifest's version and build (recorded by `build`
-  before it builds; a regular file with the build's sha256) and adds or changes `packages/<name>.json` (a regular file),
+  package's archive at the manifest's version and build (recorded by `plan`;
+  a regular file with the sha256 from `collect`) and adds or changes `packages/<name>.json` (a regular file),
   and nothing else.
 
 `artifacts/` is about 3 GB, so only `publish`, which opens every archive, and
-`Release`'s `sign` check out all of it. `build` and the two `push` jobs name the
-directories they read in `sparse-checkout`; a step there that reads another one
+`Release`'s `sign` check out all of it. `plan`, `build`, `sources` and the two `push`
+jobs name the directories they read in `sparse-checkout`; a step there that reads another one
 must add it.
 
 Re-publishing the same package
@@ -126,7 +131,8 @@ installer fetches both releases), yurt-node, yurt-go, yurt-clang, yurt-pypi and
 yurt-sandbox (the pinned CLI for the Reference LAPACK build). `Publish
 Wheelhouse` reads yurt-pypi with the same token (see
 [Python wheels](#python-wheels)).
-`publish` reads yurt-ports and yurt-pkg with it. `test` fetches those two, the
+`plan` and `publish` read yurt-ports and yurt-pkg with it, `sources` reads
+yurt-ports, and `collect` has no token. `test` fetches those two, the
 CLI and the image with it, in steps before the one that uses the packages; its
 `GITHUB_TOKEN` has no permissions. The push to `main` uses an
 installation token of the writer app (see [Writing to main](#writing-to-main)):
@@ -155,7 +161,26 @@ gemini-cli's `yurt_N` builds (published before it, they would go out as
 `22.23.3-3` and `0.64.0-1`, which pkg ranks equal to a later `yurt_0`).
 `python-dev` needs yurt-ports#275 (f4ff9bc), which added its port. Every
 package publishes on its own: no image or playground release is involved, and
-a sandbox picks up a new build with `pkg update` / `pkg upgrade`. Notes:
+a sandbox picks up a new build with `pkg update` / `pkg upgrade`.
+
+Several ordinary packages publish in one run with `package: list` and their
+names in the `packages` input:
+
+```sh
+gh workflow run publish-package.yml -f package=list -f packages="jq xz zstd"
+```
+
+Each builds and is tested in a job of its own, in parallel. If one fails,
+nothing is published; otherwise one commit publishes them all and one `Release`
+signs them. `ports_sha`, `allow_new_build` and `allow_downgrade` hold for the
+whole list. A list has 2 to 30 names, each once. `python-set`, `compiler-set`,
+`reference-lapack` and `pkg` need a run of their own (`tools/publish_units.py`
+says why). The order does not matter: a package builds the libraries it links
+from yurt-ports at the same commit, not from another package's archive.
+A long list needs a `ports_sha` that has yurt-ports#581: without it, every test
+job checks the whole list and can reach its 120-minute limit.
+
+Notes:
 
 - **The Python set** (`python`, `numpy`, `pyzmq`, `jupyter-kernel`,
   `python-seal`, `python-dev`, `python-browser`) is the exception. `python`'s interpreter has

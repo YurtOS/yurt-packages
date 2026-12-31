@@ -323,8 +323,8 @@ class PublishPackagePortsTest(unittest.TestCase):
 
     def setUp(self) -> None:
         self.wf = load(PUBLISH)
-        # The build job's steps; step() also finds the publish and push jobs'.
-        self.steps = self.wf["jobs"]["build"]["steps"]
+        # The plan job's steps, then the build job's; step() also finds the publish and push jobs'.
+        self.steps = self.wf["jobs"]["plan"]["steps"] + self.wf["jobs"]["build"]["steps"]
         self.publish_steps = self.wf["jobs"]["publish"]["steps"] + self.wf["jobs"]["push"]["steps"]
 
     def step(self, name: str) -> dict:
@@ -356,18 +356,18 @@ class PublishPackagePortsTest(unittest.TestCase):
         self.assertIn("PACKAGE_READ_TOKEN", native["env"]["GH_TOKEN"])
         deps = self.step("Build dependency stages")
         self.assertNotIn("PACKAGE_READ_TOKEN", str(deps))
-        self.assertEqual(native["if"], "inputs.package == 'reference-lapack'")
+        self.assertEqual(native["if"], "matrix.package == 'reference-lapack'")
         names = [step.get("name") for step in self.steps]
         self.assertLess(names.index(native["name"]), names.index(deps["name"]))
 
     def test_the_cpython_chain_is_built_before_its_packages(self) -> None:
         deps = self.step("Build dependency stages")
-        self.assertEqual(deps["if"], """contains(fromJSON('["curl", "openssl-dev", "curl-dev", "mariadb-connector-c", "libpq", "git", "python-set", "perl", "pkg", "bash"]'), inputs.package)""")
+        self.assertEqual(deps["if"], """contains(fromJSON('["curl", "openssl-dev", "curl-dev", "mariadb-connector-c", "libpq", "git", "python-set", "perl", "pkg", "bash"]'), matrix.package)""")
         # The Python set builds the cpython chain, with the host Python it builds with, and
         # Reference LAPACK for numpy. Datasette, pip and setuptools compile their bytecode with it.
         self.assertEqual(
             self.step("Set up the host Python the cpython chain builds with")["if"],
-            """contains(fromJSON('["python-set", "datasette", "pip", "setuptools"]'), inputs.package)""",
+            """contains(fromJSON('["python-set", "datasette", "pip", "setuptools"]'), matrix.package)""",
         )
         run = deps["run"]
         # Once, in yurt-ports' scripts/build-playground-image.sh order: libffi before either
@@ -403,7 +403,7 @@ class PublishPackagePortsTest(unittest.TestCase):
         pin = self.step("Read yurt-ports' yurtos-kernel commit")
         self.assertEqual(pin["id"], "kernel_pin")
         self.assertEqual(
-            pin["if"], """contains(fromJSON('["yurt-sdk-libs", "compiler-set", "reference-lapack"]'), inputs.package)"""
+            pin["if"], """contains(fromJSON('["yurt-sdk-libs", "compiler-set", "reference-lapack"]'), matrix.package)"""
         )
         self.assertEqual(self.step("Check out yurtos-kernel")["with"]["ref"], "${{ steps.kernel_pin.outputs.rev }}")
         names = [step.get("name") for step in self.steps]
@@ -431,7 +431,7 @@ class PublishPackagePortsTest(unittest.TestCase):
         self.assertEqual(
             self.wf["env"],
             {
-                "PACKAGES": "${{ inputs.package == 'python-set' && 'python numpy pyzmq jupyter-kernel python-seal python-dev python-browser' || inputs.package == 'compiler-set' && 'yurt-sdk-libs clang flang' || inputs.package }}"
+                "PACKAGES": "${{ inputs.package == 'list' && inputs.packages || inputs.package == 'python-set' && 'python numpy pyzmq jupyter-kernel python-seal python-dev python-browser' || inputs.package == 'compiler-set' && 'yurt-sdk-libs clang flang' || inputs.package }}"
             },
         )
 
@@ -453,7 +453,7 @@ class PublishPackagePortsTest(unittest.TestCase):
             self.assertIn(package, options)
         self.assertIn('bash) ports="ncurses" ;;', self.step("Build dependency stages")["run"])
         gperf = self.step("Install gperf")
-        self.assertEqual(gperf["if"], "inputs.package == 'eudev'")
+        self.assertEqual(gperf["if"], "matrix.package == 'eudev'")
         self.assertIn("apt-get install -y -q gperf", gperf["run"])
         names = [step.get("name") for step in self.steps]
         self.assertLess(names.index("Install gperf"), names.index("Build package artifact"))
@@ -484,7 +484,7 @@ class PublishPackagePortsTest(unittest.TestCase):
             self.assertIn(package, options)
         # yurt-wasm-postlink's port exports a pinned yurt-toolchain commit with git archive.
         checkout = self.step("Check out yurt-toolchain")
-        self.assertEqual(checkout["if"], "inputs.package == 'yurt-wasm-postlink'")
+        self.assertEqual(checkout["if"], "matrix.package == 'yurt-wasm-postlink'")
         self.assertEqual(checkout["with"]["repository"], "YurtOS/yurt-toolchain")
         self.assertEqual(checkout["with"]["fetch-depth"], 0)
         self.assertEqual(checkout["with"]["token"], "${{ secrets.PACKAGE_READ_TOKEN }}")
@@ -530,7 +530,7 @@ class PublishPackagePortsTest(unittest.TestCase):
         env = self.step("Build package artifact")["env"]
         self.assertEqual(
             env["GH_TOKEN"],
-            """${{ contains(fromJSON('["node", "yurt-sdk-libs", "clang", "flang", "compiler-set", "python-build-tools", "rust"]'), inputs.package) && secrets.PACKAGE_READ_TOKEN || '' }}""",
+            """${{ contains(fromJSON('["node", "yurt-sdk-libs", "clang", "flang", "compiler-set", "python-build-tools", "rust"]'), matrix.package) && secrets.PACKAGE_READ_TOKEN || '' }}""",
         )
 
     def test_new_packages_are_choices_and_sudo_is_not(self) -> None:
@@ -544,7 +544,7 @@ class PublishPackagePortsTest(unittest.TestCase):
 
     def test_every_go_port_gets_yurt_go_and_bootstrap_go(self) -> None:
         # go, gh, glow and lazygit build with the yurt-go toolchain their port pins.
-        go_ports = "contains(fromJSON('[\"gh\", \"go\", \"glow\", \"lazygit\"]'), inputs.package)"
+        go_ports = "contains(fromJSON('[\"gh\", \"go\", \"glow\", \"lazygit\"]'), matrix.package)"
         for name in ["Check out yurt-go", "Set up bootstrap Go"]:
             self.assertEqual(self.step(name)["if"], go_ports, name)
 

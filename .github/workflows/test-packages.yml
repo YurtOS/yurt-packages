@@ -8,7 +8,11 @@ on:
   workflow_call:
     inputs:
       packages:
-        description: "Package names, separated by spaces"
+        description: "The packages in the artifact, separated by spaces: installed from it, not from the published repository"
+        required: true
+        type: string
+      check:
+        description: "Those of them that this run uses, separated by spaces"
         required: true
         type: string
       ports_sha:
@@ -58,7 +62,8 @@ jobs:
           token: ${{ secrets.PACKAGE_READ_TOKEN }}
           persist-credentials: false
 
-      # They come from the build job, whose code could forge them.
+      # They come from Publish Package's plan job, which runs no build code.
+      # Checked again here, before anything of them runs.
       - name: Both commits are on main
         run: |
           set -euo pipefail
@@ -101,6 +106,7 @@ jobs:
       - name: Use the packages in a sandbox
         env:
           PACKAGES: ${{ inputs.packages }}
+          CHECK: ${{ inputs.check }}
           YURT_IMAGE: ${{ runner.temp }}/playground-slim.yurtimg
           YURT_PKG_SOURCE: ${{ github.workspace }}/yurt-pkg
         run: |

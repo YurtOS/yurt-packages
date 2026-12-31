@@ -23,11 +23,14 @@ class JobTimeoutTest(unittest.TestCase):
         jobs = yaml.safe_load((WORKFLOWS / "publish-package.yml").read_text())["jobs"]
         self.assertEqual(
             jobs["build"]["timeout-minutes"],
-            "${{ inputs.package == 'python-set' && 90 || inputs.package == 'reference-lapack' && 90 || 45 }}",
+            "${{ matrix.package == 'python-set' && 90 || matrix.package == 'reference-lapack' && 90 || 45 }}",
         )
         # The Python set's seven checks took about 23 minutes on a Mac; Ubuntu runners are slower.
         test = yaml.safe_load((WORKFLOWS / "test-packages.yml").read_text())["jobs"]["test"]
         self.assertEqual(test["timeout-minutes"], 120)
+        # Checkouts and checks; and moving the archives, a few hundred MB, into one artifact.
+        self.assertEqual(jobs["plan"]["timeout-minutes"], 10)
+        self.assertEqual(jobs["collect"]["timeout-minutes"], 10)
         # The publish job builds yurt-repo-ci from cold and commits.
         self.assertEqual(jobs["publish"]["timeout-minutes"], 20)
         # Downloads of a few hundred MB at most, and their upload.

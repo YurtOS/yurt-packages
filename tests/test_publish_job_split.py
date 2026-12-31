@@ -38,7 +38,9 @@ def load() -> dict:
 class JobSplitTest(unittest.TestCase):
     def setUp(self) -> None:
         self.wf = load()
+        self.plan = self.wf["jobs"]["plan"]
         self.build = self.wf["jobs"]["build"]
+        self.collect = self.wf["jobs"]["collect"]
         self.publish = self.wf["jobs"]["publish"]
         self.sources = self.wf["jobs"]["sources"]
         self.source_release = self.wf["jobs"]["source-release"]
@@ -48,14 +50,19 @@ class JobSplitTest(unittest.TestCase):
         return [step.get("name") for step in job["steps"]]
 
     def test_the_jobs_and_their_order(self) -> None:
-        self.assertEqual(list(self.wf["jobs"]), ["build", "test", "publish", "sources", "source-release", "push"])
-        self.assertEqual(self.publish["needs"], ["build", "test"])
+        self.assertEqual(list(self.wf["jobs"]), ["plan", "build", "collect", "test", "publish", "sources", "source-release", "push"])
+        self.assertEqual(self.build["needs"], "plan")
+        # A failed or skipped build skips collect, and with it the rest.
+        self.assertEqual(self.collect["needs"], ["plan", "build"])
+        for job in (self.build, self.collect):
+            self.assertNotIn("if", job)
+        self.assertEqual(self.publish["needs"], ["plan", "collect", "test"])
         # No condition of its own: a failed or skipped test skips publish, and with it the rest.
         self.assertNotIn("if", self.publish)
-        self.assertEqual(self.sources["needs"], ["build", "publish"])
+        self.assertEqual(self.sources["needs"], ["plan", "collect", "publish"])
         self.assertEqual(self.source_release["needs"], "sources")
         # No push without the source: a failed or skipped source-release skips the push job.
-        self.assertEqual(self.push["needs"], ["build", "publish", "source-release"])
+        self.assertEqual(self.push["needs"], ["plan", "collect", "publish", "source-release"])
         self.assertNotIn("if", self.source_release)
         # Nothing to push when the publish job committed nothing.
         for job in (self.sources, self.push):
@@ -64,11 +71,10 @@ class JobSplitTest(unittest.TestCase):
             self.assertNotIn("continue-on-error", yaml.safe_dump(job))
 
     def test_the_table_of_sources_is_checked_before_the_build(self) -> None:
-        names = self.names(self.build)
+        names = self.names(self.plan)
         check = names.index("The table of source archives matches the recipes")
-        self.assertIn("source_archives.py check --ports yurt-ports $PACKAGES", self.build["steps"][check]["run"])
+        self.assertIn("source_archives.py check --ports yurt-ports $PACKAGES", self.plan["steps"][check]["run"])
         self.assertGreater(check, names.index("The yurt-ports commit is on main"))
-        self.assertLess(check, names.index("Build dependency stages"))
 
     def test_only_the_source_release_step_gets_the_token_that_can_write(self) -> None:
         # The job checks out nothing and runs nothing but gh.
@@ -83,16 +89,17 @@ class JobSplitTest(unittest.TestCase):
 
     def test_the_built_archives_are_tested_before_they_are_published(self) -> None:
         test = self.wf["jobs"]["test"]
-        self.assertEqual(set(test), {"needs", "permissions", "uses", "with", "secrets"})
-        self.assertEqual(test["needs"], "build")
+        self.assertEqual(set(test), {"needs", "permissions", "strategy", "uses", "with", "secrets"})
+        self.assertEqual(test["needs"], ["plan", "collect"])
         self.assertEqual(test["permissions"], {})
         self.assertEqual(test["uses"], "./.github/workflows/test-packages.yml")
         # The same packages, commits and artifact that the publish job reads.
         self.assertEqual(test["with"], {
-            "packages": self.wf["env"]["PACKAGES"],
-            "ports_sha": "${{ needs.build.outputs.ports_sha }}",
-            "pkg_sha": "${{ needs.build.outputs.pkg_sha }}",
-            "artifact_id": "${{ needs.build.outputs.artifact_id }}",
+            "packages": "${{ needs.plan.outputs.packages }}",
+            "check": "${{ matrix.packages }}",
+            "ports_sha": "${{ needs.plan.outputs.ports_sha }}",
+            "pkg_sha": "${{ needs.plan.outputs.pkg_sha }}",
+            "artifact_id": "${{ needs.collect.outputs.artifact_id }}",
         })
         self.assertEqual(test["secrets"], {"PACKAGE_READ_TOKEN": "${{ secrets.PACKAGE_READ_TOKEN }}"})
 
@@ -108,7 +115,7 @@ class JobSplitTest(unittest.TestCase):
             self.assertFalse({"continue-on-error", "if"} & set(step), step["name"])
             if step.get("uses", "").startswith("actions/checkout@"):
                 self.assertIs(step["with"]["persist-credentials"], False)
-        # Both commits come from the build job. Nothing of them runs, with the token or without,
+        # Both commits come from the plan job. Nothing of them runs, with the token or without,
         # before they are found on main.
         names = [step["name"] for step in job["steps"]]
         self.assertEqual(names[:4], [
@@ -129,29 +136,31 @@ class JobSplitTest(unittest.TestCase):
         last = job["steps"][-1]
         self.assertEqual(last["name"], "Use the packages in a sandbox")
         self.assertIn('yurt-ports/scripts/test-built-packages.sh "$RUNNER_TEMP/package" $PACKAGES', last["run"])
+        # All are installed; the script uses only the ones in CHECK.
+        self.assertEqual(last["env"]["PACKAGES"], "${{ inputs.packages }}")
+        self.assertEqual(last["env"]["CHECK"], "${{ inputs.check }}")
         self.assertNotIn("TOKEN", yaml.safe_dump(last))
 
     def test_the_build_job_checks_out_only_what_it_reads(self) -> None:
         # publish_policy.py check reads packages/<name>.json; reference_lapack_pin.py stage, for
-        # the Python set, also the pin and the pinned archive. A path the job reads from
+        # the Python set, also the pin and the pinned archive. A path a job reads from
         # yurt-packages outside these directories is not there.
+        checkout = next(step for step in self.plan["steps"] if step.get("name") == "Check out yurt-packages")
+        self.assertEqual(checkout["with"]["sparse-checkout"].splitlines(), ["packages", "tools"])
         checkout = next(step for step in self.build["steps"] if step.get("name") == "Check out yurt-packages")
         self.assertEqual(set(checkout["with"]), {"path", "persist-credentials", "sparse-checkout"})
         self.assertEqual(
             checkout["with"]["sparse-checkout"].splitlines(),
-            ["packages", "pins", "tools", "${{ inputs.package == 'python-set' && 'artifacts/reference-lapack' || '' }}"],
+            ["packages", "pins", "tools", "artifacts/reference-lapack"],
         )
+        self.assertEqual(checkout["if"], "matrix.package == 'python-set'")
         scripts = "\n".join(step.get("run", "") for step in self.build["steps"])
         self.assertEqual(
             sorted(set(re.findall(r"yurt-packages/[\w./-]+", scripts))),
-            [
-                "yurt-packages/tools/publish_policy.py",
-                "yurt-packages/tools/reference_lapack_pin.py",
-                "yurt-packages/tools/source_archives.py",
-            ],
+            ["yurt-packages/tools/reference_lapack_pin.py"],
         )
         lapack = next(step for step in self.build["steps"] if "reference_lapack_pin.py stage" in step.get("run", ""))
-        self.assertEqual(lapack["if"], "inputs.package == 'python-set'")
+        self.assertEqual(lapack["if"], "matrix.package == 'python-set'")
 
     def test_the_publish_job_checks_out_every_archive(self) -> None:
         # publish_policy.py readable opens every archive that is not yanked.
@@ -274,26 +283,35 @@ class JobSplitTest(unittest.TestCase):
 
     def test_the_archive_is_handed_over_with_its_hash(self) -> None:
         self.assertEqual(
-            self.build["outputs"],
+            self.plan["outputs"],
             {
+                "units": "${{ steps.units.outputs.units }}",
+                "packages": "${{ env.PACKAGES }}",
                 "ports_sha": "${{ steps.ports.outputs.sha }}",
                 "pkg_sha": "${{ steps.pkg.outputs.sha }}",
                 "releases": "${{ steps.release.outputs.releases }}",
+            },
+        )
+        # The jobs of a matrix share one set of outputs, so the build job has none.
+        self.assertNotIn("outputs", self.build)
+        self.assertEqual(
+            self.collect["outputs"],
+            {
                 "sha256s": "${{ steps.archive.outputs.sha256s }}",
                 "artifact_id": "${{ steps.upload.outputs.artifact-id }}",
             },
         )
-        upload = next(step for step in self.build["steps"] if step.get("uses", "").startswith("actions/upload-artifact@"))
+        upload = next(step for step in self.collect["steps"] if step.get("uses", "").startswith("actions/upload-artifact@"))
         download = next(step for step in self.publish["steps"] if step.get("uses", "").startswith("actions/download-artifact@"))
         self.assertEqual(upload["id"], "upload")
         self.assertEqual(download["with"]["artifact-ids"], "${{ steps.ids.outputs.artifact_id }}")
         ids = next(step for step in self.publish["steps"] if step.get("name") == "Check the artifact id")
-        self.assertEqual(ids["env"], {"ARTIFACT_ID": "${{ needs.build.outputs.artifact_id }}"})
+        self.assertEqual(ids["env"], {"ARTIFACT_ID": "${{ needs.collect.outputs.artifact_id }}"})
         self.assertIn('[[ "$ARTIFACT_ID" =~ ^[0-9]+$ ]]', ids["run"])
         check = next(step for step in self.publish["steps"] if step.get("name") == "Check the archives")
         self.assertEqual(
             check["env"],
-            {"SHA256S": "${{ needs.build.outputs.sha256s }}", "PORTS_SHA": "${{ needs.build.outputs.ports_sha }}"},
+            {"SHA256S": "${{ needs.collect.outputs.sha256s }}", "PORTS_SHA": "${{ needs.plan.outputs.ports_sha }}"},
         )
         names = self.names(self.publish)
         self.assertLess(names.index("Check the archives"), names.index("Publish package metadata"))
@@ -302,26 +320,28 @@ class JobSplitTest(unittest.TestCase):
 
     def test_the_publish_job_reads_the_manifest_at_the_built_commit(self) -> None:
         checkout = next(step for step in self.publish["steps"] if step.get("name") == "Check out yurt-ports")
-        self.assertEqual(checkout["with"]["ref"], "${{ needs.build.outputs.ports_sha }}")
+        self.assertEqual(checkout["with"]["ref"], "${{ needs.plan.outputs.ports_sha }}")
         names = self.names(self.publish)
         self.assertLess(names.index("The yurt-ports commit is on main"), names.index("Publish package metadata"))
 
     def test_the_publish_job_uses_the_yurt_pkg_commit_the_build_used(self) -> None:
-        # Recorded straight after the build job's checkout, before any build code runs.
-        names = self.names(self.build)
-        record = self.build["steps"][names.index("Check out yurt-pkg") + 1]
+        # Recorded straight after the plan job's checkout; the build job checks out the same.
+        built = next(step for step in self.build["steps"] if step.get("name") == "Check out yurt-pkg")
+        self.assertEqual(built["with"]["ref"], "${{ needs.plan.outputs.pkg_sha }}")
+        names = self.names(self.plan)
+        record = self.plan["steps"][names.index("Check out yurt-pkg") + 1]
         self.assertEqual(record["id"], "pkg")
         self.assertIn('echo "sha=$(git -C yurt-pkg rev-parse HEAD)" >> "$GITHUB_OUTPUT"', record["run"])
         checkout = next(step for step in self.publish["steps"] if step.get("name") == "Check out yurt-pkg")
-        self.assertEqual(checkout["with"]["ref"], "${{ needs.build.outputs.pkg_sha }}")
-        check = next(step for step in self.publish["steps"] if step.get("name") == "The build job's commits are well-formed")
-        self.assertEqual(check["env"]["PKG_SHA"], "${{ needs.build.outputs.pkg_sha }}")
+        self.assertEqual(checkout["with"]["ref"], "${{ needs.plan.outputs.pkg_sha }}")
+        check = next(step for step in self.publish["steps"] if step.get("name") == "The plan's commits are well-formed")
+        self.assertEqual(check["env"]["PKG_SHA"], "${{ needs.plan.outputs.pkg_sha }}")
         self.assertIn('[[ "$PKG_SHA" =~ ^[0-9a-f]{40}$ ]]', check["run"])
         names = self.names(self.publish)
-        self.assertLess(names.index("The build job's commits are well-formed"), names.index("Check out yurt-pkg"))
+        self.assertLess(names.index("The plan's commits are well-formed"), names.index("Check out yurt-pkg"))
 
     def test_the_publish_job_runs_yurt_pkg_only_from_main(self) -> None:
-        # The build job's outputs are untrusted: pkg_sha must be on yurt-pkg main before any
+        # Another job's output is not taken on trust: pkg_sha must be on yurt-pkg main before any
         # yurt-repo-ci code runs, and that code builds from the committed lock.
         names = self.names(self.publish)
         checkout = self.publish["steps"][names.index("Check out yurt-pkg")]
@@ -337,15 +357,15 @@ class JobSplitTest(unittest.TestCase):
             self.assertIn("cargo run --locked ", self.publish["steps"][i]["run"])
 
     def test_the_publish_job_builds_the_requested_ports_commit(self) -> None:
-        check = next(step for step in self.publish["steps"] if step.get("name") == "The build job's commits are well-formed")
+        check = next(step for step in self.publish["steps"] if step.get("name") == "The plan's commits are well-formed")
         self.assertEqual(check["env"]["REQUESTED_PORTS_SHA"], "${{ inputs.ports_sha }}")
         self.assertIn('[[ -z "$REQUESTED_PORTS_SHA" || "$PORTS_SHA" = "$REQUESTED_PORTS_SHA" ]]', check["run"])
 
     def test_the_build_job_records_the_release_before_building(self) -> None:
         # The push job pins each archive's path to its manifest's version and build, read
         # before any build code runs, for every package the input names.
-        names = self.names(self.build)
-        record = self.build["steps"][names.index("Record the release")]
+        names = self.names(self.plan)
+        record = self.plan["steps"][names.index("Record the release")]
         self.assertEqual(record["id"], "release")
         self.assertNotIn("env", record)
         self.assertIn("for port in $PACKAGES; do", record["run"])
@@ -374,7 +394,7 @@ class JobSplitTest(unittest.TestCase):
 
     def test_every_job_refuses_a_real_publish_off_main(self) -> None:
         for name, job in self.wf["jobs"].items():
-            if name == "test":  # Publishes nothing, and runs only after build.
+            if name in ("build", "collect", "test"):  # They publish nothing, and run only after plan.
                 continue
             step = job["steps"][0]
             self.assertEqual(step["name"], "Runs on main only")

@@ -265,7 +265,7 @@ class WorkflowTest(unittest.TestCase):
 
     def test_the_python_set_stages_the_pinned_release_before_its_chain(self) -> None:
         staged = self.step("Stage the pinned Reference LAPACK")
-        self.assertEqual(staged["if"], "inputs.package == 'python-set'")
+        self.assertEqual(staged["if"], "matrix.package == 'python-set'")
         self.assertIn("python3 yurt-packages/tools/reference_lapack_pin.py stage", staged["run"])
         self.assertIn("--dest yurt-ports/ports/reference-lapack/build/stage", staged["run"])
         self.assertLess(self.names.index("Stage the pinned Reference LAPACK"), self.names.index("Build dependency stages"))
@@ -281,7 +281,7 @@ class WorkflowTest(unittest.TestCase):
             "Install the pinned Yurt build environment for Reference LAPACK",
             "Stage the native compilers for Reference LAPACK",
         ):
-            self.assertEqual(self.step(name)["if"], "inputs.package == 'reference-lapack'", name)
+            self.assertEqual(self.step(name)["if"], "matrix.package == 'reference-lapack'", name)
 
 
 if __name__ == "__main__":
