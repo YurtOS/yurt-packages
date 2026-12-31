@@ -319,7 +319,7 @@ class PublishPushTest(unittest.TestCase):
             with self.subTest(releases=releases):
                 self.checkout()
                 result = self.run_step(zlib_sha256=ZLIB_SHA256, releases=releases)
-                self.assert_not_pushed(result, "the build job recorded no single version and build for zlib")
+                self.assert_not_pushed(result, "the plan recorded no single version and build for zlib")
 
     # -- the push job trusts only what it verifies in the bundle ---------------------------
 
@@ -568,7 +568,7 @@ class PublishPushStaticTest(unittest.TestCase):
         self.assertNotIn("PUSH_TOKEN", step("Commit repository update").get("env", {}))
         self.assertEqual(
             step("Verify the commit", "push")["env"],
-            {"RELEASES": "${{ needs.build.outputs.releases }}", "SHA256S": "${{ needs.build.outputs.sha256s }}"},
+            {"RELEASES": "${{ needs.plan.outputs.releases }}", "SHA256S": "${{ needs.collect.outputs.sha256s }}"},
         )
         self.assertEqual(step("Push to main", "push")["env"], {"PUSH_TOKEN": "${{ steps.writer.outputs.token }}"})
         # The token's source: the writer app's key, in the mint step only, and only for a real push.

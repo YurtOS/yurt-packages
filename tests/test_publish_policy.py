@@ -403,7 +403,7 @@ class PolicyWorkflowTest(unittest.TestCase):
         # In the build job before anything builds, and again in the publish job (on a fresh
         # checkout, before publish-local and the commit).
         for job, later_steps in [
-            ("build", ["Set up Rust", "Build package artifact", "Upload the archives"]),
+            ("plan", ["Record the release"]),
             ("publish", ["Publish package metadata", "Commit repository update"]),
         ]:
             names = [step.get("name") for step in self.wf["jobs"][job]["steps"]]

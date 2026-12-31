@@ -265,11 +265,11 @@ class TableTest(unittest.TestCase):
     def test_the_table_names_exactly_the_packages_the_workflow_can_publish(self) -> None:
         workflow = yaml.safe_load((ROOT / ".github/workflows/publish-package.yml").read_text())
         options = set(workflow.get("on", workflow.get(True))["workflow_dispatch"]["inputs"]["package"]["options"])
-        python_set = workflow["env"]["PACKAGES"].split("'")[3].split()
+        python_set = workflow["env"]["PACKAGES"].split("inputs.package == 'python-set' && '")[1].split("'")[0].split()
         self.assertIn("python-seal", python_set)
         table = tomllib.loads(TABLE.read_text())
         plain = table.pop("no_copyleft")
-        self.assertEqual(sorted([*plain, *table]), sorted(options - {"python-set", "compiler-set"} | set(python_set)))
+        self.assertEqual(sorted([*plain, *table]), sorted(options - {"python-set", "compiler-set", "list"} | set(python_set)))
 
 
 if __name__ == "__main__":
