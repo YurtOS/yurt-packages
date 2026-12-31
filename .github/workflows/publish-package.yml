@@ -109,8 +109,9 @@ concurrency:
 # python-dev holds python's headers and libpython, and python-browser holds
 # python's interpreter built for browsers, so the set shares one yurt_N build
 # and one cpython build: the build job builds the chain once and
-# packs all seven, and one commit publishes them together. Every job reads the
-# list from the input, never from another job's outputs. `compiler-set` is
+# packs all seven, and one commit publishes them together. `publish` and the
+# jobs after it read the list from the input, never from another job's outputs;
+# `build` and `test` get theirs from `plan`. `compiler-set` is
 # yurt-sdk-libs, clang and flang: each is tested with the other two, so a change
 # that needs new builds of more than one of them publishes them together.
 # `list` is the `packages` input, which the plan job checks before any other job
@@ -160,7 +161,7 @@ jobs:
             packages
             tools
 
-      # Every later job reads the names from the input. None of them starts
+      # Later jobs read the names from the input again. None of them starts
       # when this step refuses it.
       - name: The packages to build
         id: units
@@ -653,8 +654,9 @@ jobs:
           retention-days: 7
 
   # Puts the archives of every build job in one artifact and records their
-  # hashes: the jobs of a matrix cannot each have an output. It starts only when
-  # every build succeeded, runs no code of a package and has no token.
+  # hashes: the jobs of a matrix cannot each have an output. Each build job may
+  # hand over only its own archives. It starts only when every build succeeded,
+  # runs no code of a package and has no token.
   collect:
     needs: [plan, build]
     runs-on: ubuntu-latest
@@ -669,26 +671,41 @@ jobs:
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: built-*
-          merge-multiple: true
-          path: ${{ runner.temp }}/package
+          # One folder per artifact, named after it. The action makes none when
+          # only one artifact matches; the run of a single choice has one, so
+          # the folder is named here.
+          path: ${{ runner.temp }}/built/${{ inputs.package != 'list' && format('built-{0}', inputs.package) || '' }}
 
+      # A build job's artifact holds what its build code left in the folder, so
+      # nothing is taken unless the folders hold exactly the plan's archives,
+      # each in the artifact of the job that builds it.
       - name: Hash the archives
         id: archive
         env:
+          UNITS: ${{ needs.plan.outputs.units }}
           RELEASES: ${{ needs.plan.outputs.releases }}
         run: |
           set -euo pipefail
-          shopt -s nullglob dotglob
-          cd "$RUNNER_TEMP/package"
-          files=(*) sha256s=()
+          cd "$RUNNER_TEMP/built"
+          expected=() archives=() sha256s=()
           for release in $RELEASES; do
-            IFS=/ read -r name version build <<<"$release"
-            file="${name}-${version}-${build}.yurtpkg"
-            [ -f "$file" ] && [ ! -L "$file" ] || { echo "::error::no build job made ${file}"; exit 1; }
-            sha256s+=("${name}=$(sha256sum "$file" | cut -d' ' -f1)")
+            folder="./built-$(jq -r --arg name "${release%%/*}" \
+              '.[] | select(.packages | split(" ") | index($name)).package' <<<"$UNITS")"
+            archive="$folder/${release//\//-}.yurtpkg"
+            archives+=("$archive")
+            expected+=("$folder" "$archive")
           done
-          [ "${#files[@]}" -eq "${#sha256s[@]}" ] ||
-            { echo "::error::the build jobs made more than the ${#sha256s[@]} archives of the recipes: ${files[*]}"; exit 1; }
+          diff <(printf '%s\n' "${expected[@]}" | sort -u) <(find . -mindepth 1 | sort) ||
+            { echo "::error::each build job must hand over exactly its own archives (<: missing, >: not expected)"; exit 1; }
+          for archive in "${archives[@]}"; do
+            [ -f "$archive" ] && [ ! -L "$archive" ] || { echo "::error::${archive} is not a regular file"; exit 1; }
+          done
+          mkdir "$RUNNER_TEMP/package"
+          mv -- "${archives[@]}" "$RUNNER_TEMP/package/"
+          cd "$RUNNER_TEMP/package"
+          for release in $RELEASES; do
+            sha256s+=("${release%%/*}=$(sha256sum "${release//\//-}.yurtpkg" | cut -d' ' -f1)")
+          done
           echo "sha256s=${sha256s[*]}" >> "$GITHUB_OUTPUT"
 
       - name: Upload the archives
