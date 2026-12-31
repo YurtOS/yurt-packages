@@ -1,12 +1,12 @@
 name: Publish Wheelhouse
 
 # Makes the wheels of one yurt-pypi wheelhouse release public: the release of the
-# same tag in this repository, which pages.yml then lists for pip. See the README.
+# same tag in this repository, which mirror.yml then lists for pip. See the README.
 on:
   workflow_dispatch:
     inputs:
       release:
-        description: "YurtOS/yurt-pypi release (wheelhouse-yurt_N-M)"
+        description: "YurtOS/yurt-pypi release (wheelhouse-3.14-M)"
         required: true
         type: string
 
@@ -23,7 +23,7 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: write # the release
-      actions: write # the dispatch of pages.yml
+      actions: write # the dispatch of mirror.yml
     env:
       TAG: ${{ inputs.release }}
     steps:
@@ -34,11 +34,11 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.PACKAGE_READ_TOKEN }}
         run: |
-          [[ "$TAG" =~ ^wheelhouse-(yurt_[0-9]+-[0-9]+)$ ]] || { echo "not a wheelhouse tag: $TAG" >&2; exit 1; }
+          [[ "$TAG" =~ ^wheelhouse-(3\.14-[1-9][0-9]*)$ ]] || { echo "not a wheelhouse tag: $TAG" >&2; exit 1; }
           asset="yurt-wheelhouse-${BASH_REMATCH[1]}.tar.zst"
           gh release download "$TAG" -R YurtOS/yurt-pypi -p "$asset" -D "$RUNNER_TEMP/download"
           python3 -I tools/wheelhouse.py unpack --archive "$RUNNER_TEMP/download/$asset" \
-            --tag "$TAG" --into "$RUNNER_TEMP/wheels"
+            --into "$RUNNER_TEMP/wheels"
       # gh uploads to a draft and publishes it last. A tag that is already
       # released is refused: its wheels never change under the same name.
       - name: Release the wheels
@@ -47,8 +47,8 @@ jobs:
         run: |
           gh release create "$TAG" "$RUNNER_TEMP/wheels"/*.whl -R "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" --title "$TAG" --latest=false \
-            --notes "linux_wasm32 wheels that pip in a Yurt sandbox installs, for the python package's build in this tag."
-      - name: Deploy the index
+            --notes "linux_wasm32 wheels that pip in a Yurt sandbox installs, for the Python version in this tag."
+      - name: Copy them and their page to packages.yurtos.com
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run pages.yml -R "$GITHUB_REPOSITORY" --ref main
+        run: gh workflow run mirror.yml -R "$GITHUB_REPOSITORY" --ref main

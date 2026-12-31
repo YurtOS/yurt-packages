@@ -455,7 +455,8 @@ manual dispatch on `main`. One run at a time. The script:
   it in the bucket. If it has to go, for example for its license, delete it there
   too.
 
-`dist/` and the wheels are not mirrored.
+The wheels that pip installs go there too ([Python wheels](#python-wheels)). `dist/`
+is not mirrored.
 
 **A half-updated index.** `index.json.bundle` and `index.json` are two uploads, so
 for a moment (or until the next run, if the second one fails) the mirror has the new
@@ -490,7 +491,9 @@ leaked key gives, and the signatures still protect clients.
 
 Clients can still use GitHub, and the mirror keeps serving what it has. Nothing has
 to be undone: run the workflow again, or wait for the daily run. It continues where
-the failed one stopped. If it fails again, the last line of the log says why:
+the failed one stopped. If it fails again, the last line of the log says why.
+The packages go up before the wheels, so a failure in the wheel steps holds up only
+the wheels: repair or delete the newest `wheelhouse-3.14-M` release. The reasons:
 
 - `403` or `401`: the token is wrong, expired, or not for this bucket. Make a new
   one and set the two key secrets again.
@@ -512,39 +515,28 @@ The index expires if the mirror stops being updated: clients reject one more tha
 
 ## Python wheels
 
-pip in a Yurt sandbox finds `linux_wasm32` wheels here, because PyPI has none:
-the python package's `/etc/pip.conf` names a page of this site in `find-links`.
-In the published builds `yurt_8` to `yurt_12` that is
-`https://yurtos.github.io/yurt-packages/wheels/yurt_N/`, with the build's own
-number. The recipe in yurt-ports now names `wheels/3.14/`, the folder of the
-Python version, so the builds after `yurt_12` read that one.
-Each `yurt_N` page links to the wheels, with their sha256, of the newest release
-`wheelhouse-yurt_N-M` in this repository. pip downloads a wheel only when it
-installs it, and ignores a page that does not exist yet. `wheels/3.14/` always
-links to the same wheels as the page of the newest build that has a release.
-
-A new build of the python package does not need new wheels while the ones there
-still work on it: it reads them from `wheels/3.14/`. Install and use them on it
-before it is published; if they do not work, do not publish it, because new
-wheels are built with the published package. A build that reads its own
-`wheels/yurt_N/` also needs that page, from its own release or from an entry in
-`SAME_WHEELS` (`tools/wheelhouse.py`): without a page, pip compiles from source,
-and that fails for most packages.
+PyPI has no `linux_wasm32` wheels, so the python package's `/etc/pip.conf` names
+`https://packages.yurtos.com/wheels/3.14/index.html` in `find-links`. R2 does not
+serve `index.html` for a folder, so the address has the file name. The page links to
+the wheels of the newest release `wheelhouse-3.14-M` in this repository, with their
+sha256. A wheel is for a Python version, not for one build of the python package: a
+new build uses the wheels already there. Install and use them on it before it is
+published.
 
 To publish, run the manual `Publish Wheelhouse` workflow on `main` with the tag
-of a YurtOS/yurt-pypi release. It checks that release's archive against its
-manifest, creates the release of the same tag here with the wheels as assets,
-and dispatches `pages.yml`, which writes the pages from the releases
-(`tools/wheelhouse.py`). A tag that is already released is refused: publish
-changed wheels as the next `M`. The build tools of a yurt-pypi release (cmake,
-ninja, patchelf) are not published by it.
+of a YurtOS/yurt-pypi release, whose gate installed and used each wheel. It checks
+that release's archive against its manifest, creates the release of the same tag here
+with the wheels as assets, and dispatches `Mirror to R2`, which writes the page
+(`tools/wheelhouse.py`) and uploads the wheels before it. A tag that is already
+released is refused: publish changed wheels as the next `M`. The build tools of a
+yurt-pypi release (cmake, ninja, patchelf) are not published by it.
 
 - `PACKAGE_READ_TOKEN` must also have Contents: read on yurt-pypi.
-- If the release was made but the last step failed, dispatch `pages.yml`.
-- Every Pages deploy, the rustup dist's included, stops when the
-  newest `wheelhouse-*` release of a build is without wheels or with a wheel that has no sha256, and the live site
-  stays as it was. `Publish Wheelhouse` cannot make such a release; repair or
-  delete one made by hand.
+- If the release was made but the last step failed, dispatch `mirror.yml`.
+- The Pythons published up to `yurt_12` read
+  `https://yurtos.github.io/yurt-packages/wheels/yurt_N/`. `pages/` keeps those pages
+  as they were on 2026-12-31. Delete it, and the step in `pages.yml` that copies it,
+  when a train has shipped a newer Python.
 - yurt-pypi is private, and this makes its wheels public. A wheel under the
   GPL needs its source published too.
 
