@@ -165,7 +165,7 @@ class PinCase(unittest.TestCase):
         if url not in self.site:
             raise urllib.error.URLError("no such object")
         found = self.site[url]
-        return found if isinstance(found, Response) else Response(url, found)
+        return Response(found.url, found.getvalue()) if isinstance(found, Response) else Response(url, found)
 
     def publish_compiler(self, port: str, release: tuple[str, str], changed: dict[str, bytes | str | None]) -> dict:
         """Publish port's release: COMPILERS' files with changed over them (None removes one)."""

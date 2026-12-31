@@ -213,11 +213,12 @@ a sandbox picks up a new build with `pkg update` / `pkg upgrade`. Notes:
   before that set. Its first build is `1`, which pkg ranks as 0: give a
   rebuild of 3.8.0 the build `yurt_1` (with `allow_new_build`).
 - `yurt-sdk-libs` is the guest SDK's headers and libraries, which `clang` and
-  `flang` use as their sysroot. A fix in them needs no new compilers, only a new
-  `yurt-sdk-libs`; the next Python set needs a new `reference-lapack` and its
-  pin only when a header changed, because LAPACK is compiled with the headers
-  and links nothing. `package: compiler-set` publishes the three in one commit,
-  each tested with the other two; all three need a new version or build. Their
+  `flang` use as their sysroot. A fix in them needs no new compilers, only a
+  new `yurt-sdk-libs`; the next Python set needs a new `reference-lapack` and
+  its pin only when a header changed, because LAPACK is compiled with the
+  headers and links nothing (or when the releases cannot be compared, see
+  below). `package: compiler-set` publishes the three in one commit, each
+  tested with the other two; all three need a new version or build. Their
   first releases without their own copies (`clang` 23.1.7 `yurt_8`, `flang`
   23.1.3 `yurt_9`) must go this way, with `allow_new_build`.
   A `clang` up to `yurt_7` has the same files as `yurt-sdk-libs`: a user who has
@@ -232,7 +233,10 @@ a sandbox picks up a new build with `pkg update` / `pkg upgrade`. Notes:
   `clang` and `flang` releases of the two commits: the headers, `clang-23`,
   `llvm-ar`, Flang and their own libraries and modules, compared in the published
   archives (`READ` in `tools/reference_lapack_pin.py`). It also refuses what it
-  cannot tell, such as a compiler port that changed without a new build. The
+  cannot tell. LAPACK is built with the compiler ports of its commit, not with
+  those archives, which do not record theirs. So a compiler port that ever
+  changed on yurt-ports main without a new version or build makes that release
+  unusable for the comparison: give every change of these ports a new build. The
   Yurt CLI and image are not compared. The package records its commit in
   `usr/share/doc/reference-lapack/yurt-ports-commit`; the publish job refuses
   an archive that records another one, and the Python set refuses a pin whose
