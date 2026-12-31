@@ -6,7 +6,8 @@
          and notes.md, which says for every package where its source is
 
 Both stop with an error if anything is missing or differs; the package is then not published.
-A recipe is read from the commit that yurt-ports is on, never from its working tree.
+A recipe is read from the commit that yurt-ports is on, never from its working tree. It has no build
+number: make takes the plan's releases (build_number.py).
 """
 
 from __future__ import annotations
@@ -20,6 +21,8 @@ import tarfile
 import tempfile
 import tomllib
 from pathlib import Path
+
+from build_number import NumberError, release_of
 
 COPYLEFT = re.compile(r"GPL|MPL|EPL|CDDL|EUPL")
 # How a recipe names a shared script: "$REPO_ROOT/scripts/x.sh", "# shellcheck source=scripts/x.sh".
@@ -156,10 +159,13 @@ def fetch_commit(repo: str, commit: str, to: Path) -> Path:
     return path
 
 
-def make(table: Table, ports: Ports, name: str, packages: Path, out: Path) -> str:
+def make(table: Table, ports: Ports, name: str, releases: str, packages: Path, out: Path) -> str:
     """Write the package's archive, if it needs one. Returns its line of notes.md."""
     manifest = ports.manifest(name)
-    release = f"{name}-{manifest['version']}-{manifest['build']}"
+    try:
+        release = f"{name}-{manifest['version']}-{release_of(releases, name, manifest['version'])}"
+    except NumberError as error:
+        fail(str(error))
     package = packages / f"{release}.yurtpkg"
     if not package.is_file():
         fail(f"no {package.name}")
@@ -262,6 +268,7 @@ def main() -> None:
         sub.add_argument("--table", type=Path, default=Path(__file__).with_suffix(".toml"))
         sub.add_argument("--ports", type=Path, required=True, help="a yurt-ports checkout")
         if command == "make":
+            sub.add_argument("--releases", required=True, help="what the plan publishes: name/version/build ...")
             sub.add_argument("--packages", type=Path, required=True, help="the directory of the built .yurtpkg files")
             sub.add_argument("--out", type=Path, required=True)
         sub.add_argument("names", nargs="+")
@@ -274,7 +281,7 @@ def main() -> None:
             check(table, ports, name)
         if args.command == "make":
             args.out.mkdir(parents=True, exist_ok=True)
-            notes = [make(table, ports, name, args.packages, args.out) for name in args.names]
+            notes = [make(table, ports, name, args.releases, args.packages, args.out) for name in args.names]
             (args.out / "notes.md").write_text(
                 "Source of the copyleft parts of the packages that one Publish Package run published.\n\n"
                 "| package | sha256 of the .yurtpkg | source |\n| --- | --- | --- |\n" + "\n".join(notes) + "\n"

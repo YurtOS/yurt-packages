@@ -4,7 +4,7 @@ The Python set links the reference-lapack release pins/reference-lapack.json nam
 building it. The pin must name a published release, the archive must have the pinned sha256,
 record the pin's ports_sha and hold what numpy links, and what the release's build reads must be the
 same as at that commit: its port, and the files it takes from the compiler packages, compared in
-their published archives, which must be known to be built from the ports the two commits have. Any failure stops the run without unpacking anything.
+their published archives, found by the yurt-ports commit that their entries record. Any failure stops the run without unpacking anything.
 """
 
 from __future__ import annotations
@@ -78,8 +78,8 @@ COMPILERS = {
 OLD, NEW = ("1.0.0", "yurt_1"), ("1.0.0", "yurt_2")
 
 
-def manifest(name: str, version: str, build: str) -> str:
-    return f'name = "{name}"\nversion = "{version}"\nbuild = "{build}"\n'
+def manifest(name: str, version: str) -> str:
+    return f'name = "{name}"\nversion = "{version}"\nbuild = "local"\n'
 
 
 def git(cwd: Path, *args: str) -> str:
@@ -127,7 +127,7 @@ class PinCase(unittest.TestCase):
         for port in ("reference-lapack", "yurt-sdk-libs", "clang", "flang", "numpy"):
             (self.ports / "ports" / port).mkdir(parents=True)
             (self.ports / "ports" / port / "port.toml").write_text('version = "1"\n')
-            (self.ports / "ports" / port / "yurt-pack.toml").write_text(manifest(port, *OLD))
+            (self.ports / "ports" / port / "yurt-pack.toml").write_text(manifest(port, OLD[0]))
         git(self.ports, "init", "-q", "-b", "main")
         git(self.ports, "add", ".")
         git(self.ports, "commit", "-q", "-m", "built")
@@ -167,13 +167,17 @@ class PinCase(unittest.TestCase):
         found = self.site[url]
         return Response(found.url, found.getvalue()) if isinstance(found, Response) else Response(url, found)
 
-    def publish_compiler(self, port: str, release: tuple[str, str], changed: dict[str, bytes | str | None]) -> dict:
-        """Publish port's release: COMPILERS' files with changed over them (None removes one)."""
+    def publish_compiler(
+        self, port: str, release: tuple[str, str], changed: dict[str, bytes | str | None], commit: str | None = None
+    ) -> dict:
+        """Publish port's release from commit, or from self.built for OLD and HEAD for any other: COMPILERS'
+        files with changed over them (None removes one)."""
+        commit = commit or (self.built if release == OLD else git(self.ports, "rev-parse", "HEAD"))
         version, build = release
         data = yurtpkg({k: v for k, v in {**COMPILERS[port], **changed}.items() if v is not None})
         url = f"artifacts/{port}/{version}/{port}-{version}-{build}.yurtpkg"
         entry = {"version": version, "build": build, "url": url, "sha256": hashlib.sha256(data).hexdigest(),
-                 "size": len(data), "yanked": False}
+                 "size": len(data), "yanked": False, "ports_commit": commit}
         self.site[SITE + url] = data
         versions = self.compilers.setdefault(port, [])
         versions[:] = [e for e in versions if e["build"] != build] + [entry]
@@ -185,10 +189,10 @@ class PinCase(unittest.TestCase):
         (self.repo / "packages" / f"{port}.json").write_text(json.dumps(metadata))
 
     def bump(self, *ports: str) -> None:
-        """yurt-ports moves these ports to NEW."""
+        """yurt-ports changes these ports; no number is in their recipes."""
         for port in ports:
-            (self.ports / "ports" / port / "yurt-pack.toml").write_text(manifest(port, *NEW))
-        git(self.ports, "commit", "-q", "-am", "new releases")
+            (self.ports / "ports" / port / "port.toml").write_text('version = "1"\nrevision = 2\n')
+        git(self.ports, "commit", "-q", "-am", "new recipes")
 
     def serve(self, entry: dict, data: bytes) -> None:
         """The published archive of a compiler release is data."""
@@ -197,7 +201,6 @@ class PinCase(unittest.TestCase):
         self.write_compiler("flang")
 
     def change(self, port: str, text: str) -> None:
-        """yurt-ports changes a port and keeps its release."""
         (self.ports / "ports" / port / "build.sh").write_text(text)
         git(self.ports, "add", ".")
         git(self.ports, "commit", "-q", "-m", f"{port} changed")
@@ -219,19 +222,16 @@ class PinCase(unittest.TestCase):
     def write_pin(self) -> None:
         (self.repo / "pins" / "reference-lapack.json").write_text(json.dumps(self.pin))
 
-    def stage(self, main: str | None = "HEAD") -> tuple[int, str]:
-        """Runs `stage`; main is where yurt-ports' origin/main is, None for no such branch."""
-        if main:
-            git(self.ports, "update-ref", "refs/remotes/origin/main", main)
+    def stage(self) -> tuple[int, str]:
         out = io.StringIO()
         argv = ["stage", "--repo-root", str(self.repo), "--ports", str(self.ports), "--dest", str(self.dest)]
         with redirect_stdout(out):
             code = reference_lapack_pin.main(argv)
         return code, out.getvalue()
 
-    def assert_refused(self, *fragments: str, main: str | None = "HEAD", advice: bool | None = None) -> str:
+    def assert_refused(self, *fragments: str, advice: bool | None = None) -> str:
         """The run is refused; advice says whether it asks for a new LAPACK."""
-        code, out = self.stage(main)
+        code, out = self.stage()
         self.assertEqual(code, 1, out)
         self.assertTrue(out.startswith("::error::"), out)
         for fragment in fragments:
@@ -262,10 +262,10 @@ class StageTest(PinCase):
         self.assertEqual(self.fetched, [])
 
     def test_a_new_compiler_release_with_the_same_files_read_keeps_the_pin(self) -> None:
+        self.bump(*COMPILERS)
         self.publish_compiler("yurt-sdk-libs", NEW, {"usr/lib/yurt-sdk/lib/libc.a": b"fixed"})
         self.publish_compiler("clang", NEW, {"bin/lld": b"new"})
         self.publish_compiler("flang", NEW, {"opt/yurt-flang/bin/lld": None})
-        self.bump(*COMPILERS)
         code, out = self.stage()
         self.assertEqual(code, 0, out)
         self.assertEqual(len(self.fetched), 6)
@@ -293,67 +293,40 @@ class StageTest(PinCase):
                 self.assert_refused(f"{port} 1.0.0-yurt_1 and 1.0.0-yurt_2 differ", *changed, "Publish reference-lapack")
                 self.publish_compiler(port, NEW, {})
 
-    def test_refuses_a_compiler_port_that_changed_but_kept_its_release(self) -> None:
-        for port in COMPILERS:
-            with self.subTest(port=port):
-                self.change(port, "# changed\n")
-                self.assert_refused(f"{port} 1.0.0-yurt_1", f"2 trees of ports/{port}", self.built, advice=True)
-                git(self.ports, "reset", "-q", "--hard", "HEAD~1")
-        self.assertEqual(self.fetched, [])
-
-    def test_refuses_a_release_that_may_be_built_from_another_tree(self) -> None:
-        # LAPACK is built with the ports of its commit, not with the published archives, and the
-        # archives here are equal: only yurt-ports' history shows that they may be of another tree.
-        start = git(self.ports, "rev-parse", "HEAD")
-        for port in COMPILERS:
-            self.publish_compiler(port, NEW, {})
-            with self.subTest("the old release, published after the pinned commit", port=port):
-                self.change(port, "# changed\n")
-                self.bump(port)
-                self.assert_refused(f"{port} 1.0.0-yurt_1", f"2 trees of ports/{port}", advice=True)
-            git(self.ports, "reset", "-q", "--hard", start)
-            with self.subTest("the new release, published before this commit", port=port):
-                self.bump(port)
-                self.change(port, "# changed\n")
-                self.assert_refused(f"{port} 1.0.0-yurt_2", f"2 trees of ports/{port}", advice=True)
-            with self.subTest("the new release, published from a later commit of main", port=port):
-                later = git(self.ports, "rev-parse", "HEAD")
-                git(self.ports, "reset", "-q", "--hard", "HEAD~1")
-                self.assert_refused(f"{port} 1.0.0-yurt_2", f"2 trees of ports/{port}", main=later, advice=True)
-            git(self.ports, "reset", "-q", "--hard", start)
-        self.assertEqual(self.fetched, [])
-
-    def test_refuses_a_release_whose_other_tree_came_and_went_on_a_merged_branch(self) -> None:
-        self.publish_compiler("clang", NEW, {})
-        self.bump("clang")
-        git(self.ports, "checkout", "-q", "-b", "side")
-        self.change("clang", "# changed\n")
-        git(self.ports, "revert", "--no-edit", "HEAD")
-        git(self.ports, "checkout", "-q", "main")
-        git(self.ports, "merge", "-q", "--no-ff", "-m", "merge", "side")
-        self.assert_refused("clang 1.0.0-yurt_2", "2 trees of ports/clang", advice=True)
-
-    def test_refuses_without_the_whole_history_of_main(self) -> None:
-        self.publish_compiler("clang", NEW, {})
-        self.bump("clang")
-        self.assert_refused("history of yurt-ports main", main=None)
-        (self.ports / ".git" / "shallow").write_text(git(self.ports, "rev-parse", "HEAD~1") + "\n")
-        self.pin["ports_sha"] = git(self.ports, "rev-parse", "HEAD~1")
-        self.write_pin()
-        self.assert_refused("history of yurt-ports main")
-
-    def test_refuses_a_port_without_a_readable_release(self) -> None:
-        for text in (None, "not toml", 'version = "1.0.0"\n', 'version = "../x"\nbuild = "yurt_2"\n'):
-            with self.subTest(text=text):
-                path = self.ports / "ports" / "clang" / "yurt-pack.toml"
-                path.unlink() if text is None else path.write_text(text)
-                git(self.ports, "commit", "-q", "-am", "broken")
-                self.assert_refused("ports/clang/yurt-pack.toml", advice=True)
-                git(self.ports, "reset", "-q", "--hard", "HEAD~1")
-
-    def test_refuses_an_unpublished_or_yanked_compiler_release(self) -> None:
+    def test_the_releases_are_the_ones_built_from_the_two_trees(self) -> None:
         self.bump("flang")
-        self.assert_refused("flang 1.0.0-yurt_2 is not published", "Publish flang first", advice=False)
+        head = git(self.ports, "rev-parse", "HEAD")
+        self.publish_compiler("flang", NEW, {})
+        # Later, main has another tree, and its release differs in what the build reads.
+        self.change("flang", "# changed\n")
+        self.publish_compiler("flang", ("1.0.0", "yurt_3"), {"bin/flang": b"new"})
+        self.assert_refused("flang 1.0.0-yurt_1 and 1.0.0-yurt_3 differ", advice=True)
+        git(self.ports, "reset", "-q", "--hard", head)
+        code, out = self.stage()
+        self.assertEqual(code, 0, out)
+        self.assertIn("flang 1.0.0-yurt_1 and 1.0.0-yurt_2 have the same", out)
+
+    def test_a_release_from_another_commit_with_the_same_tree_is_the_same_recipe(self) -> None:
+        later = git(self.ports, "rev-parse", "HEAD")
+        self.publish_compiler("clang", OLD, {}, commit=later)  # after the pinned commit, clang unchanged
+        self.bump("clang")
+        self.publish_compiler("clang", NEW, {})
+        self.change("numpy", "# changed\n")
+        code, out = self.stage()
+        self.assertEqual(code, 0, out)
+
+    def test_of_two_releases_of_one_tree_the_one_that_pkg_ranks_higher_counts(self) -> None:
+        self.bump("clang")
+        self.publish_compiler("clang", ("1.0.0", "yurt_8"), {"bin/llvm-ar": b"new"})
+        self.publish_compiler("clang", ("1.0.0", "yurt_10"), {})
+        self.publish_compiler("clang", ("1.0.0", "yurt_9"), {"bin/llvm-ar": b"new"})
+        code, out = self.stage()
+        self.assertEqual(code, 0, out)
+        self.assertIn("1.0.0-yurt_10", out)
+
+    def test_a_new_recipe_that_is_not_published_asks_for_the_compiler_first(self) -> None:
+        self.bump("flang")
+        self.assert_refused("no published flang", "Publish flang first", advice=False)
         entry = self.publish_compiler("flang", NEW, {})
         for yanked in (True, None):  # None: the metadata does not say
             with self.subTest(yanked=yanked):
@@ -361,14 +334,34 @@ class StageTest(PinCase):
                 if yanked is None:
                     del entry["yanked"]
                 self.write_compiler("flang")
-                self.assert_refused("flang 1.0.0-yurt_2 is yanked", advice=True)
-        # The release of the pinned commit; it is looked up before anything is fetched.
-        self.compilers["flang"] = []
-        self.publish_compiler("flang", NEW, {})
-        self.assert_refused("flang 1.0.0-yurt_1 is not published", advice=True)
-        (self.repo / "packages" / "flang.json").unlink()
-        self.assert_refused("reading packages/flang.json")
+                self.assert_refused("no published flang", "Publish flang first", advice=False)
         self.assertEqual(self.fetched, [])
+
+    def test_refuses_when_no_release_records_the_pinned_commit_s_tree(self) -> None:
+        self.bump("flang")
+        self.publish_compiler("flang", NEW, {})
+        old = self.compilers["flang"][0]
+        for name, change in (
+            ("published before the commits were recorded", lambda: old.pop("ports_commit")),
+            ("yanked", lambda: old.update(ports_commit=self.built, yanked=True)),
+            ("not published", lambda: self.compilers["flang"].remove(old)),
+        ):
+            with self.subTest(name):
+                change()
+                self.write_compiler("flang")
+                self.assert_refused("no published flang", self.built, advice=True)
+        (self.repo / "packages" / "flang.json").unlink()
+        self.assert_refused("packages/flang.json")
+        self.assertEqual(self.fetched, [])
+
+    def test_refuses_a_recorded_commit_it_cannot_read(self) -> None:
+        self.bump("flang")
+        entry = self.publish_compiler("flang", NEW, {})
+        for commit in ("0" * 40, "HEAD", 1):
+            with self.subTest(commit=commit):
+                entry["ports_commit"] = commit
+                self.write_compiler("flang")
+                self.assert_refused("flang 1.0.0-yurt_2", str(commit), advice=True)
 
     def test_a_failed_download_is_tried_again(self) -> None:
         self.bump("clang")

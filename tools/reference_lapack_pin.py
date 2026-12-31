@@ -14,13 +14,11 @@ run rather than build or skip anything:
   writes it to PROVENANCE), and holds the archives and CBLAS headers numpy links;
 - what its build reads is the same at the pin's `ports_sha` as at the commit being built:
   ports/reference-lapack, and the files it takes from yurt-sdk-libs, clang and flang (READ). If
-  the tree of a compiler port differs, the archives of its releases at the two commits, from
-  packages.yurtos.com with the sha256 packages/*.json gives, are compared in those files.
-  LAPACK is built with the compiler ports of its own commit, not with those archives, so each
-  archive must be known to be built from that commit's tree: the port may have had only one tree
-  with that version and build in the history of yurt-ports main, from which all is published
-  (the archives do not record their commit). Anything else, or anything that cannot be
-  determined, refuses the pin.
+  the tree of a compiler port differs, two of its releases, from packages.yurtos.com with the sha256
+  packages/*.json gives, are compared in those files. LAPACK is built with the compiler ports of its
+  own commit, not with those archives, so each is the release that was built from the same tree: the
+  one whose `ports_commit` in packages/<name>.json (tools/build_number.py) has it. Without such a
+  release for the pin's commit, or if anything else cannot be determined, the pin is refused.
 
 The Yurt CLI and image that run the build are not compared: they are not in its result.
 
@@ -41,11 +39,12 @@ import sys
 import tarfile
 import tempfile
 import time
-import tomllib
 import urllib.parse
 import urllib.request
 from pathlib import Path
 from typing import IO
+
+from publish_policy import release_key
 
 PACKAGE = "reference-lapack"
 PORT = f"ports/{PACKAGE}"
@@ -67,7 +66,6 @@ MAX_ARCHIVE = 256 << 20
 MAX_UNPACKED = 1 << 30
 DOWNLOAD_SECONDS = 300
 DOWNLOAD_TRIES = 3
-MAIN = "refs/remotes/origin/main"
 # Written by publish-package.yml's package step: the yurt-ports commit the release was built from.
 PROVENANCE = f"usr/share/doc/{PACKAGE}/yurt-ports-commit"
 # What ports/numpy's build.sh requires of the stage (non-empty).
@@ -108,11 +106,11 @@ def read_pin(repo_root: Path) -> dict[str, str]:
     return pin
 
 
-def entries(repo_root: Path, package: str, version: str, build: str) -> list[dict]:
-    """The packages/<package>.json entries of a release."""
+def entries(repo_root: Path, package: str) -> list[dict]:
+    """The packages/<package>.json entries."""
     try:
-        versions = json.loads((repo_root / "packages" / f"{package}.json").read_text())["versions"]
-        return [e for e in versions if e["version"] == version and e["build"] == build]
+        found = json.loads((repo_root / "packages" / f"{package}.json").read_text())["versions"]
+        return [e for e in found if e["version"] and e["build"]]
     except (OSError, ValueError, KeyError, TypeError) as error:
         raise PinError(f"reading packages/{package}.json: {error}") from error
 
@@ -120,7 +118,7 @@ def entries(repo_root: Path, package: str, version: str, build: str) -> list[dic
 def published(repo_root: Path, package: str, version: str, build: str) -> dict:
     """The packages/<package>.json entry of a release that is published and not yanked."""
     release = f"{package} {version}-{build}"
-    matches = entries(repo_root, package, version, build)
+    matches = [e for e in entries(repo_root, package) if (e["version"], e["build"]) == (version, build)]
     if len(matches) != 1:
         raise PinError(f"{release} is not published (packages/{package}.json)")
     entry = matches[0]
@@ -154,49 +152,24 @@ def port_tree(ports: Path, commit: str, port: str) -> str:
     return done.stdout.strip()
 
 
-def port_release(ports: Path, commit: str, package: str) -> tuple[str, str]:
-    """The (version, build) that commit's ports/<package>/yurt-pack.toml names."""
-    path = f"ports/{package}/yurt-pack.toml"
-    done = subprocess.run(["git", "-C", str(ports), "show", f"{commit}:{path}"], capture_output=True)
-    if done.returncode != 0:
-        raise PinError(f"yurt-ports {commit} has no {path}")
-    try:
-        manifest = tomllib.loads(done.stdout.decode())
-    except ValueError as error:
-        raise PinError(f"reading {path} at yurt-ports {commit}: {error}") from error
-    release = (manifest.get("version"), manifest.get("build"))
-    if not all(isinstance(part, str) and RELEASE_PART.fullmatch(part) for part in release):
-        raise PinError(f"{path} at yurt-ports {commit} names no version and build")
-    return release
-
-
-def git_lines(ports: Path, *args: str) -> list[str]:
-    done = subprocess.run(["git", "-C", str(ports), *args], capture_output=True, text=True)
-    if done.returncode != 0:
-        raise PinError(f"git {args[0]} in yurt-ports: {done.stderr.strip()}")
-    return done.stdout.splitlines()
-
-
-def check_one_tree(ports: Path, commits: tuple[str, str], package: str, release: tuple[str, str]) -> None:
-    """Refuses a release that yurt-ports has had with more than one tree of the port: which of them its
-    published archive was built from is not known."""
-    if git_lines(ports, "rev-parse", "--is-shallow-repository") != ["false"]:
-        raise PinError("the checkout does not have the whole history of yurt-ports main")
-    try:
-        git_lines(ports, "rev-parse", "--verify", f"{MAIN}^{{commit}}")
-    except PinError as error:
-        raise PinError(f"the checkout does not have the history of yurt-ports main ({MAIN})") from error
-    port, trees = f"ports/{package}", set()
-    # Every commit that gave the port a tree, on merged branches too.
-    for commit in git_lines(ports, "rev-list", "--full-history", MAIN, *commits, "--", port):
-        has_release = git_lines(ports, "ls-tree", "-r", commit, "--", f"{port}/yurt-pack.toml")
-        if has_release and port_release(ports, commit, package) == release:
-            trees.add(port_tree(ports, commit, port))
-    if len(trees) != 1:
-        raise PinError(
-            f"{package} {'-'.join(release)} names {len(trees)} trees of {port} in yurt-ports' history, so which "
-            "one its published archive was built from is not known"
-        )
+def release_of_tree(repo_root: Path, ports: Path, package: str, commit: str) -> tuple[str, str] | None:
+    """The unyanked release built from the tree that ports/<package> has at commit: the one whose recorded
+    commit has the same tree, and of several the one that pkg ranks highest."""
+    port, found = f"ports/{package}", []
+    tree = port_tree(ports, commit, port)
+    for entry in entries(repo_root, package):
+        built = entry.get("ports_commit")
+        if built is None or entry.get("yanked") is not False:
+            continue
+        release = (entry["version"], entry["build"])
+        if not isinstance(built, str) or not COMMIT.fullmatch(built):
+            raise PinError(f"{package} {'-'.join(release)} records ports_commit {built!r}, not a commit")
+        try:
+            if port_tree(ports, built, port) == tree:
+                found.append(release)
+        except PinError as error:
+            raise PinError(f"{package} {'-'.join(release)}: {error}") from error
+    return max(found, key=lambda release: release_key(*release), default=None)
 
 
 def download(entry: dict, into: IO[bytes]) -> None:
@@ -305,13 +278,6 @@ def published_files(repo_root: Path, package: str, release: tuple[str, str]) -> 
 
 def compare_releases(repo_root: Path, package: str, old: tuple[str, str], new: tuple[str, str]) -> str:
     """Refuses two published releases that differ in a file the build reads."""
-    published(repo_root, package, *old)  # both before any download
-    if not entries(repo_root, package, *new):
-        raise Undecided(
-            f"{package} {'-'.join(new)} is not published (packages/{package}.json). Publish {package} first; whether "
-            f"the pinned {PACKAGE} is stale can be told only then"
-        )
-    published(repo_root, package, *new)
     was, now = (published_files(repo_root, package, release) for release in (old, new))
     names = f"{package} {'-'.join(old)} and {'-'.join(new)}"
     differ = sorted(name for name in was.keys() | now.keys() if was.get(name) != now.get(name))
@@ -325,14 +291,20 @@ def check_inputs(repo_root: Path, ports: Path, built: str, head: str) -> list[st
     """Refuses unless the build reads the same at both yurt-ports commits; what was compared."""
     if port_tree(ports, built, PORT) != port_tree(ports, head, PORT):
         raise PinError(f"{PORT} changed")
-    moved = {}
+    moved = {}  # all of them before any download
     for package in READ:
         port = f"ports/{package}"
-        if port_tree(ports, built, port) != port_tree(ports, head, port):
-            old, new = (port_release(ports, commit, package) for commit in (built, head))
-            for release in (old, new):
-                check_one_tree(ports, (built, head), package, release)
-            moved[package] = (old, new)
+        if port_tree(ports, built, port) == port_tree(ports, head, port):
+            continue
+        old, new = (release_of_tree(repo_root, ports, package, commit) for commit in (built, head))
+        if old is None:
+            raise PinError(f"{port} changed, and no published {package} records a commit with its tree at {built}")
+        if new is None:
+            raise Undecided(
+                f"{port} changed, and no published {package} records a commit with its tree at {head}. Publish "
+                f"{package} first; whether the pinned {PACKAGE} is stale can be told only then"
+            )
+        moved[package] = (old, new)
     return [compare_releases(repo_root, package, old, new) for package, (old, new) in moved.items()]
 
 

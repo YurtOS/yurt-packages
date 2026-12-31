@@ -75,7 +75,7 @@ class SourceArchivesTest(unittest.TestCase):
         (self.ports / path).write_text(text)
 
     def port(self, name: str, license: str, url: str = "") -> None:
-        self.write(f"ports/{name}/yurt-pack.toml", f'name = "{name}"\nversion = "1"\nbuild = "yurt_1"\nlicense = "{license}"\n')
+        self.write(f"ports/{name}/yurt-pack.toml", f'name = "{name}"\nversion = "1"\nbuild = "local"\nlicense = "{license}"\n')
         self.write(f"ports/{name}/port.toml", f'[source]\nurl = "{url}"\n' if url else "")
 
     def commit(self) -> None:
@@ -102,9 +102,10 @@ class SourceArchivesTest(unittest.TestCase):
     def check(self, *names: str) -> tuple[int, str]:
         return self.run_tool("check", "--table", self.table, "--ports", self.ports, *names)
 
-    def make(self, *names: str) -> tuple[int, str]:
+    def make(self, *names: str, releases: str = "make/1/yurt_1 tool/1/yurt_1 plain/1/yurt_1") -> tuple[int, str]:
         return self.run_tool(
-            "make", "--table", self.table, "--ports", self.ports, "--packages", self.packages, "--out", self.out, *names
+            "make", "--table", self.table, "--ports", self.ports, "--releases", releases,
+            "--packages", self.packages, "--out", self.out, *names,
         )
 
     def refused(self, result: tuple[int, str], *texts: str) -> None:
@@ -202,6 +203,14 @@ class SourceArchivesTest(unittest.TestCase):
 
     def test_make_refuses_a_missing_package(self) -> None:
         self.refused(self.make("make"), "make-1-yurt_1.yurtpkg")
+
+    def test_make_refuses_a_package_the_plan_does_not_name(self) -> None:
+        self.package("make", {"x": b"x"})
+        self.refused(self.make("make", releases="plain/1/yurt_1"), "no single release of make")
+
+    def test_make_refuses_another_version_than_the_plan_s(self) -> None:
+        self.package("make", {"x": b"x"})
+        self.refused(self.make("make", releases="make/2/yurt_1"), "make", "version 1", "the plan 2")
 
     def test_make_checks_the_source_a_package_carries_itself(self) -> None:
         self.set_table('in_package = ["usr/src/tool/", "usr/include/a.h"]')

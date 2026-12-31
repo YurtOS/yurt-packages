@@ -153,11 +153,12 @@ class JobSplitTest(unittest.TestCase):
             checkout["with"]["sparse-checkout"].splitlines(),
             ["packages", "pins", "tools", "artifacts/reference-lapack"],
         )
-        self.assertEqual(checkout["if"], "matrix.package == 'python-set'")
+        # Every build job runs build_number.py.
+        self.assertNotIn("if", checkout)
         scripts = "\n".join(step.get("run", "") for step in self.build["steps"])
         self.assertEqual(
             sorted(set(re.findall(r"yurt-packages/[\w./-]+", scripts))),
-            ["yurt-packages/tools/reference_lapack_pin.py"],
+            ["yurt-packages/tools/build_number.py", "yurt-packages/tools/reference_lapack_pin.py"],
         )
         lapack = next(step for step in self.build["steps"] if "reference_lapack_pin.py stage" in step.get("run", ""))
         self.assertEqual(lapack["if"], "matrix.package == 'python-set'")
@@ -362,15 +363,13 @@ class JobSplitTest(unittest.TestCase):
         self.assertIn('[[ -z "$REQUESTED_PORTS_SHA" || "$PORTS_SHA" = "$REQUESTED_PORTS_SHA" ]]', check["run"])
 
     def test_the_build_job_records_the_release_before_building(self) -> None:
-        # The push job pins each archive's path to its manifest's version and build, read
-        # before any build code runs, for every package the input names.
+        # The push job pins each archive's path to the version and build that the plan
+        # computes before any build code runs, for every package the input names.
         names = self.names(self.plan)
         record = self.plan["steps"][names.index("Record the release")]
         self.assertEqual(record["id"], "release")
         self.assertNotIn("env", record)
-        self.assertIn("for port in $PACKAGES; do", record["run"])
-        self.assertIn("tomllib", record["run"])
-        self.assertIn("^[A-Za-z0-9._+~-]+$", record["run"])
+        self.assertIn("build_number.py next --repo-root yurt-packages --ports yurt-ports $PACKAGES", record["run"])
         self.assertGreater(names.index("Record the release"), names.index("The yurt-ports commit is on main"))
         self.assertLess(names.index("Record the release"), names.index("Check out yurt-pkg"))
 

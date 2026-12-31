@@ -78,6 +78,14 @@ class PolicyTest(PolicyCase):
             self.assertEqual(code, 1)
             self.assertIn("::error::zlib 1.3.1-yurt_1 is already published. A release is never replaced", out)
 
+    def test_only_a_number_of_the_plan_is_published(self) -> None:
+        for build in ("local", "1", "yurt_", "yurt_+1", "yurt_01", "yurt_1a", "yurt_1\\n"):
+            with self.subTest(build=build):
+                self.port("zstd", "1.5.7", build)
+                code, out = self.run_check(True, True)
+                self.assertEqual(code, 1, out)
+                self.assertIn("is not a yurt_N build", out)
+
     def test_another_build_of_a_published_version_needs_the_input(self) -> None:
         self.publish("zsh", ("5.9.0", "yurt_0"), ("5.9.0", "yurt_1"), ("5.8.0", "yurt_9"))
         self.port("zsh", "5.9.0", "yurt_2")
@@ -151,11 +159,11 @@ class DowngradeTest(PolicyCase):
     def test_openssl_3_5_8_after_4_0_0(self) -> None:
         # The openssl port is at 3.5.8 while 4.0.0 is published.
         self.publish("openssl", ("4.0.0", "1"))
-        self.port("openssl", "3.5.8", "1")
+        self.port("openssl", "3.5.8", "yurt_0")
         code, out = self.run_check()
         self.assertEqual(code, 1)
         self.refused(out)
-        self.assertIn("openssl 3.5.8-1 is older than the newest published openssl 4.0.0-1", out)
+        self.assertIn("openssl 3.5.8-yurt_0 is older than the newest published openssl 4.0.0-1", out)
         self.assertEqual(self.run_check(allow_downgrade=True)[0], 0)
 
     def test_the_committed_openssl(self) -> None:
@@ -192,12 +200,12 @@ class DowngradeTest(PolicyCase):
 
     def test_a_prerelease_is_older_than_its_release(self) -> None:
         self.publish("go", ("1.28.0", "1"))
-        self.port("go", "1.28.0-devel", "1")
+        self.port("go", "1.28.0-devel", "yurt_0")
         code, out = self.run_check()
         self.assertEqual(code, 1)
         self.refused(out)
         self.publish("go", ("1.28.0-devel", "1"))
-        self.port("go", "1.28.0", "1")
+        self.port("go", "1.28.0", "yurt_0")
         self.assertEqual(self.run_check()[0], 0)
 
     def test_prerelease_identifiers_follow_semver(self) -> None:
@@ -253,9 +261,9 @@ class DowngradeTest(PolicyCase):
                 }
             )
         )
-        self.port("openssl", "3.5.8", "1")
+        self.port("openssl", "3.5.8", "yurt_0")
         self.assertEqual(self.run_check()[0], 0)
-        self.port("openssl", "3.5.6", "1")
+        self.port("openssl", "3.5.6", "yurt_0")
         self.assertEqual(self.run_check()[0], 1)
 
     def test_build_metadata_orders_as_the_semver_crate_does(self) -> None:
@@ -403,7 +411,7 @@ class PolicyWorkflowTest(unittest.TestCase):
         # In the build job before anything builds, and again in the publish job (on a fresh
         # checkout, before publish-local and the commit).
         for job, later_steps in [
-            ("plan", ["Record the release"]),
+            ("plan", ["Check out yurt-pkg"]),
             ("publish", ["Publish package metadata", "Commit repository update"]),
         ]:
             names = [step.get("name") for step in self.wf["jobs"][job]["steps"]]
@@ -436,7 +444,7 @@ class PolicyWorkflowTest(unittest.TestCase):
     def test_the_format_check_sits_between_the_metadata_and_the_commit(self) -> None:
         names = [step.get("name") for step in self.wf["jobs"]["publish"]["steps"]]
         at = names.index("Every release has the format the published pkg reads")
-        self.assertEqual((names[at - 1], names[at + 1]), ("Publish package metadata", "Commit repository update"))
+        self.assertEqual((names[at - 1], names[at + 1]), ("Record the yurt-ports commit", "Commit repository update"))
 
 
 if __name__ == "__main__":
