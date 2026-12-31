@@ -206,6 +206,17 @@ class MirrorTest(unittest.TestCase):
         self.assertEqual(self.server.objects[self.archive]["type"], "application/octet-stream")
         self.assertEqual(self.server.objects["index.json"]["type"], "application/json")
 
+    def test_the_wheels_go_before_their_page(self) -> None:
+        wheel, page = "wheels/wheelhouse-3.14-1/demo-1.0-cp314-cp314-linux_wasm32.whl", "wheels/3.14/index.html"
+        self.write(wheel, b"wheel")
+        self.write(page, b"<!doctype html>")
+        self.mirror()
+        self.assertLess(self.server.puts().index(wheel), self.server.puts().index(page))
+        stored = {key: (self.server.objects[key]["type"], self.server.objects[key]["cache"]) for key in (wheel, page)}
+        # pip reads a page only when its type is HTML.
+        self.assertEqual(stored[wheel], ("application/octet-stream", IMMUTABLE))
+        self.assertEqual(stored[page], ("text/html; charset=utf-8", "no-cache"))
+
     def test_second_run_only_lists(self) -> None:
         self.mirror()
         self.server.log.clear()
