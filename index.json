@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "index_version": 276,
-  "generated_at": "2026-12-30T06:09:42Z",
-  "expires_at": "2027-01-06T06:09:42Z",
+  "index_version": 277,
+  "generated_at": "2026-12-31T23:07:25Z",
+  "expires_at": "2027-01-07T23:07:25Z",
   "packages": {
     "bash": {
       "sha256": "7da78b810e8b62f2b81584577e08087314dabdbb94b3e82bff1b96f6d8a6f8f9",
@@ -70,9 +70,9 @@
       "url": "packages/by-hash/bdce7a5f27a99b2d4329a7b0695357cf045ae553c10c8cf845ec9b807f08c99c.json"
     },
     "gh": {
-      "sha256": "164fa039b041cabe461a5d0a2683d3b3cacc51f269256dc9da53762fb49b2db5",
-      "size": 3264,
-      "url": "packages/by-hash/164fa039b041cabe461a5d0a2683d3b3cacc51f269256dc9da53762fb49b2db5.json"
+      "sha256": "3a791da60850a88bd9a5f7cee55dbccad28c25b8315c27ac39df91c52ecbc1f3",
+      "size": 3911,
+      "url": "packages/by-hash/3a791da60850a88bd9a5f7cee55dbccad28c25b8315c27ac39df91c52ecbc1f3.json"
     },
     "git": {
       "sha256": "428d4cc212d7c7bd6f395afd41343c59e9bbba6a90222529968ca1e4822a4398",
@@ -80,14 +80,14 @@
       "url": "packages/by-hash/428d4cc212d7c7bd6f395afd41343c59e9bbba6a90222529968ca1e4822a4398.json"
     },
     "glow": {
-      "sha256": "6dad5f395b542cda0d188eda65424b1e0bf5f262a9c7051b27294af43c78d490",
-      "size": 1472,
-      "url": "packages/by-hash/6dad5f395b542cda0d188eda65424b1e0bf5f262a9c7051b27294af43c78d490.json"
+      "sha256": "02882c26ef3a926d1e7acd35a324f17dba3e30b8a02524cbd98b08b457d093c2",
+      "size": 1949,
+      "url": "packages/by-hash/02882c26ef3a926d1e7acd35a324f17dba3e30b8a02524cbd98b08b457d093c2.json"
     },
     "go": {
-      "sha256": "b8cb44c07c598c87cfaeb3298b1d1650856e67aec9a73318ba107728016c0455",
-      "size": 4735,
-      "url": "packages/by-hash/b8cb44c07c598c87cfaeb3298b1d1650856e67aec9a73318ba107728016c0455.json"
+      "sha256": "93c591c8da3c850dc6be9bf8c9644b5a23b1c41f36a2fe62c6bcfcceedb6f17a",
+      "size": 5318,
+      "url": "packages/by-hash/93c591c8da3c850dc6be9bf8c9644b5a23b1c41f36a2fe62c6bcfcceedb6f17a.json"
     },
     "jq": {
       "sha256": "4f1bba66eeb90195d37a15c436fd96743ca93a54416b96d6223784aa30e8657b",
@@ -100,9 +100,9 @@
       "url": "packages/by-hash/e7e4684eeedaca61466edcfc48d7ea846c4fcf43a5eed4e101310646daafd4fb.json"
     },
     "lazygit": {
-      "sha256": "6eccf449c1dea2cbb48f67858c595386532d5ffd93ef53f67858a19c70d64596",
-      "size": 1739,
-      "url": "packages/by-hash/6eccf449c1dea2cbb48f67858c595386532d5ffd93ef53f67858a19c70d64596.json"
+      "sha256": "1929d64329719464858d183ba416162c3fce3622afbb2532cbf5c620b170067f",
+      "size": 2304,
+      "url": "packages/by-hash/1929d64329719464858d183ba416162c3fce3622afbb2532cbf5c620b170067f.json"
     },
     "libcxx": {
       "sha256": "2eae5c00f8d42919c67ff9a79bdd274d4cc922be7d15f5e0e4164d4e7a9792ee",
