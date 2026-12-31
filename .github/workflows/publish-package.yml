@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       package:
-        description: "Package port to build and publish. python-set: the Python set (python, numpy, pyzmq, jupyter-kernel, python-seal, python-dev, python-browser), built once and published in one commit. compiler-set: yurt-sdk-libs, clang and flang in one commit"
+        description: "Package port to build and publish. python-set: the Python set (python, numpy, pyzmq, jupyter-kernel, python-seal, python-dev, python-browser), built once and published in one commit. compiler-set: yurt-sdk-libs, clang and flang in one commit. list: the packages named in the next field, built in parallel and published in one commit"
         required: true
         type: choice
         options:
@@ -58,6 +58,12 @@ on:
           - tzdata
           - python-build-tools
           - rust
+          - list
+      packages:
+        description: "Only with package: list. The packages to publish, separated by one space, such as: jq xz zstd"
+        required: false
+        type: string
+        default: ""
       ports_sha:
         description: "yurt-ports commit to build from (full 40-hex SHA, in yurt-ports main's history); empty: main's head."
         required: false
@@ -107,40 +113,30 @@ concurrency:
 # list from the input, never from another job's outputs. `compiler-set` is
 # yurt-sdk-libs, clang and flang: each is tested with the other two, so a change
 # that needs new builds of more than one of them publishes them together.
+# `list` is the `packages` input, which the plan job checks before any other job
+# starts: package names of the choice above, one space between them.
 env:
-  PACKAGES: ${{ inputs.package == 'python-set' && 'python numpy pyzmq jupyter-kernel python-seal python-dev python-browser' || inputs.package == 'compiler-set' && 'yurt-sdk-libs clang flang' || inputs.package }}
+  PACKAGES: ${{ inputs.package == 'list' && inputs.packages || inputs.package == 'python-set' && 'python numpy pyzmq jupyter-kernel python-seal python-dev python-browser' || inputs.package == 'compiler-set' && 'yurt-sdk-libs clang flang' || inputs.package }}
 
 jobs:
-  # Builds the port and hands over only the archive. Everything the build
-  # runs (port scripts, fetched toolchains, crates, pip and npm packages)
-  # runs here, with a read-only token and a GITHUB_TOKEN that cannot write.
-  build:
+  # Checks the input and fixes what the run publishes, before any build code
+  # runs: the packages, their versions and builds, and the yurt-ports and
+  # yurt-pkg commits, the same for every package of a list.
+  plan:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-    # A hang fails here, not at GitHub's 6-hour default. 45 minutes: the
-    # slowest of the first 39 runs took 19.9. clang packs a pinned
-    # yurt-clang release and builds no LLVM.
-    # The Python set links the pinned Reference LAPACK and compiles the rest
-    # of its chain: about 29 of run 50417964774's 67.9 build minutes were
-    # not LAPACK, but earlier runs took 87.5 and over 90 minutes. 90 until
-    # the first run that links the pinned release is measured; then lower it
-    # to about twice that run. reference-lapack's Yurt build alone took 32
-    # to 47 minutes (39.8 in dry run 50460311989).
-    timeout-minutes: ${{ inputs.package == 'python-set' && 90 || inputs.package == 'reference-lapack' && 90 || 45 }}
+    timeout-minutes: 10
     outputs:
+      # [{"package": "jq", "packages": "jq"}, ...]: one build and one test job
+      # each. A set is one of them, with several packages.
+      units: ${{ steps.units.outputs.units }}
+      # env.PACKAGES, which the `with` of a called workflow cannot read.
+      packages: ${{ env.PACKAGES }}
       ports_sha: ${{ steps.ports.outputs.sha }}
       pkg_sha: ${{ steps.pkg.outputs.sha }}
-      # "name/version/build ..." and "name=sha256 ...", one per package.
+      # "name/version/build ...", one per package.
       releases: ${{ steps.release.outputs.releases }}
-      sha256s: ${{ steps.archive.outputs.sha256s }}
-      artifact_id: ${{ steps.upload.outputs.artifact-id }}
-    env:
-      # dtolnay/rust-toolchain exports CARGO_TERM_COLOR=always when it is
-      # unset. The guest SDK's cargo-yurt parses `cargo tree` output, and
-      # colored output makes it fail ("cannot map tracked guest cargo tree
-      # line") for every port with registry-ported crates, rtk among them.
-      CARGO_TERM_COLOR: never
     steps:
       # Only main publishes: the push job pushes to main, and Release
       # signs only what a Publish Package run on main committed. A dispatch
@@ -159,14 +155,22 @@ jobs:
         with:
           path: yurt-packages
           persist-credentials: false
-          # Only what this job reads: artifacts/ is 3 GB. publish_policy.py
-          # reads packages/; reference_lapack_pin.py, for the Python set, also
-          # pins/ and the pinned archive (an empty line is ignored).
+          # Only what this job reads: artifacts/ is 3 GB.
           sparse-checkout: |
             packages
-            pins
             tools
-            ${{ inputs.package == 'python-set' && 'artifacts/reference-lapack' || '' }}
+
+      # Every later job reads the names from the input. None of them starts
+      # when this step refuses it.
+      - name: The packages to build
+        id: units
+        env:
+          PACKAGE: ${{ inputs.package }}
+          LIST: ${{ inputs.packages }}
+        run: |
+          set -euo pipefail
+          units=$(python3 yurt-packages/tools/publish_units.py --package "$PACKAGE" --list "$LIST" --packages "$PACKAGES")
+          echo "units=$units" >> "$GITHUB_OUTPUT"
 
       - name: The yurt-ports commit is well-formed
         env:
@@ -268,7 +272,7 @@ jobs:
           # git config.
           persist-credentials: false
 
-      # Before any build code runs: the publish job runs yurt-repo-ci from
+      # The publish job runs yurt-repo-ci from
       # this same yurt-pkg commit, not whatever main has when it starts.
       - name: Record the yurt-pkg commit
         id: pkg
@@ -276,8 +280,83 @@ jobs:
           set -euo pipefail
           echo "sha=$(git -C yurt-pkg rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
+  # Builds the port and hands over only the archive. Everything the build
+  # runs (port scripts, fetched toolchains, crates, pip and npm packages)
+  # runs here, with a read-only token and a GITHUB_TOKEN that cannot write.
+  # The packages of a list build in parallel. A package builds the libraries it
+  # links from yurt-ports, never from the archive of another package in the list,
+  # so their order does not matter.
+  build:
+    name: build (${{ matrix.package }})
+    needs: plan
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      # One failure publishes nothing; the others go on, so one run shows
+      # every package that fails.
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.units) }}
+    # A hang fails here, not at GitHub's 6-hour default. 45 minutes: the
+    # slowest of the first 39 runs took 19.9. clang packs a pinned
+    # yurt-clang release and builds no LLVM.
+    # The Python set links the pinned Reference LAPACK and compiles the rest
+    # of its chain: about 29 of run 50417964774's 67.9 build minutes were
+    # not LAPACK, but earlier runs took 87.5 and over 90 minutes. 90 until
+    # the first run that links the pinned release is measured; then lower it
+    # to about twice that run. reference-lapack's Yurt build alone took 32
+    # to 47 minutes (39.8 in dry run 50460311989).
+    timeout-minutes: ${{ matrix.package == 'python-set' && 90 || matrix.package == 'reference-lapack' && 90 || 45 }}
+    env:
+      PACKAGES: ${{ matrix.packages }}
+      # dtolnay/rust-toolchain exports CARGO_TERM_COLOR=always when it is
+      # unset. The guest SDK's cargo-yurt parses `cargo tree` output, and
+      # colored output makes it fail ("cannot map tracked guest cargo tree
+      # line") for every port with registry-ported crates, rtk among them.
+      CARGO_TERM_COLOR: never
+    steps:
+      # reference_lapack_pin.py reads the pin, its archive and packages/.
+      # artifacts/ is 3 GB, so only the archive it needs.
+      - name: Check out yurt-packages
+        if: matrix.package == 'python-set'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: yurt-packages
+          persist-credentials: false
+          sparse-checkout: |
+            packages
+            pins
+            tools
+            artifacts/reference-lapack
+
+      - name: Check out yurt-ports
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: YurtOS/yurt-ports
+          path: yurt-ports
+          ref: ${{ needs.plan.outputs.ports_sha }}
+          # The Python set compares its ports with those of the pinned
+          # Reference LAPACK's commit.
+          fetch-depth: 0
+          token: ${{ secrets.PACKAGE_READ_TOKEN }}
+          # Read once here: no build step finds the token in a clone's
+          # git config.
+          persist-credentials: false
+
+      - name: Check out yurt-pkg
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: YurtOS/yurt-pkg
+          ref: ${{ needs.plan.outputs.pkg_sha }}
+          path: yurt-pkg
+          token: ${{ secrets.PACKAGE_READ_TOKEN }}
+          # Read once here: no build step finds the token in a clone's
+          # git config.
+          persist-credentials: false
+
       - name: Check out yurt-go
-        if: contains(fromJSON('["gh", "go", "glow", "lazygit"]'), inputs.package)
+        if: contains(fromJSON('["gh", "go", "glow", "lazygit"]'), matrix.package)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: YurtOS/yurt-go
@@ -291,7 +370,7 @@ jobs:
           persist-credentials: false
 
       - name: Check out yurtos-x86
-        if: inputs.package == 'yurtos-x86'
+        if: matrix.package == 'yurtos-x86'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: YurtOS/yurtos-x86
@@ -304,7 +383,7 @@ jobs:
           persist-credentials: false
 
       - name: Check out yurt-toolchain
-        if: inputs.package == 'yurt-wasm-postlink'
+        if: matrix.package == 'yurt-wasm-postlink'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: YurtOS/yurt-toolchain
@@ -317,7 +396,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up bootstrap Go
-        if: contains(fromJSON('["gh", "go", "glow", "lazygit"]'), inputs.package)
+        if: contains(fromJSON('["gh", "go", "glow", "lazygit"]'), matrix.package)
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: "1.27.1"
@@ -342,7 +421,7 @@ jobs:
       # other version; every other package uses the SDK of yurtos-kernel's main.
       - name: Read yurt-ports' yurtos-kernel commit
         id: kernel_pin
-        if: contains(fromJSON('["yurt-sdk-libs", "compiler-set", "reference-lapack"]'), inputs.package)
+        if: contains(fromJSON('["yurt-sdk-libs", "compiler-set", "reference-lapack"]'), matrix.package)
         run: |
           set -euo pipefail
           rev=$(sed -n 's/^KERNEL_REV=//p' yurt-ports/.github/ci-pins.env)
@@ -393,7 +472,7 @@ jobs:
       # setuptools compile their bytecode with it (yurt-ports#462).
       - name: Set up the host Python the cpython chain builds with
         id: host-python
-        if: contains(fromJSON('["python-set", "datasette", "pip", "setuptools"]'), inputs.package)
+        if: contains(fromJSON('["python-set", "datasette", "pip", "setuptools"]'), matrix.package)
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.14"
@@ -416,7 +495,7 @@ jobs:
       # unpacks it where numpy's build reads it. A stale or mismatched pin
       # fails the run.
       - name: Stage the pinned Reference LAPACK
-        if: inputs.package == 'python-set'
+        if: matrix.package == 'python-set'
         run: |
           set -euo pipefail
           python3 yurt-packages/tools/reference_lapack_pin.py stage \
@@ -425,7 +504,7 @@ jobs:
             --dest yurt-ports/ports/reference-lapack/build/stage
 
       - name: Install the pinned Yurt build environment for Reference LAPACK
-        if: inputs.package == 'reference-lapack'
+        if: matrix.package == 'reference-lapack'
         env:
           GH_TOKEN: ${{ secrets.PACKAGE_READ_TOKEN }}
         run: |
@@ -443,7 +522,7 @@ jobs:
           printf '%s\n' "YURT_CLI=yurt" "YURT_IMAGE=$RUNNER_TEMP/playground-image.yurtimg" >> "$GITHUB_ENV"
 
       - name: Stage the native compilers for Reference LAPACK
-        if: inputs.package == 'reference-lapack'
+        if: matrix.package == 'reference-lapack'
         env:
           GH_TOKEN: ${{ secrets.PACKAGE_READ_TOKEN }}
         run: |
@@ -453,10 +532,10 @@ jobs:
           yurt-ports/ports/flang/scripts/build.sh
 
       - name: Build dependency stages
-        if: contains(fromJSON('["curl", "openssl-dev", "curl-dev", "mariadb-connector-c", "libpq", "git", "python-set", "perl", "pkg", "bash"]'), inputs.package)
+        if: contains(fromJSON('["curl", "openssl-dev", "curl-dev", "mariadb-connector-c", "libpq", "git", "python-set", "perl", "pkg", "bash"]'), matrix.package)
         env:
           YURT_KERNEL_ROOT: ${{ github.workspace }}/yurtos-kernel
-          PACKAGE: ${{ inputs.package }}
+          PACKAGE: ${{ matrix.package }}
           HOST_PYTHON: ${{ steps.host-python.outputs.python-path }}
           # Every step builds from source here; nothing is read from or
           # stored in a port cache.
@@ -507,7 +586,7 @@ jobs:
 
       # eudev's configure generates its lookup tables with it.
       - name: Install gperf
-        if: inputs.package == 'eudev'
+        if: matrix.package == 'eudev'
         run: sudo apt-get update -q && sudo apt-get install -y -q gperf
 
       - name: Build package artifact
@@ -523,7 +602,7 @@ jobs:
           HOST_PYTHON: ${{ steps.host-python.outputs.python-path }}
           # Node, yurt-sdk-libs, Clang, Flang, Rust and python-build-tools fetch pinned releases from private producer
           # repositories with gh. Only these builds get the read token in their environment.
-          GH_TOKEN: ${{ contains(fromJSON('["node", "yurt-sdk-libs", "clang", "flang", "compiler-set", "python-build-tools", "rust"]'), inputs.package) && secrets.PACKAGE_READ_TOKEN || '' }}
+          GH_TOKEN: ${{ contains(fromJSON('["node", "yurt-sdk-libs", "clang", "flang", "compiler-set", "python-build-tools", "rust"]'), matrix.package) && secrets.PACKAGE_READ_TOKEN || '' }}
         run: |
           set -euxo pipefail
           for port in $PACKAGES; do
@@ -553,20 +632,63 @@ jobs:
             YURT_PACKAGE_SKIP_BUILD=$skip "yurt-ports/ports/${port}/scripts/package.sh"
           done
 
-      - name: Hash the archives
-        id: archive
+      - name: Take the archives
         run: |
           set -euo pipefail
           shopt -s nullglob
           mkdir -p "$RUNNER_TEMP/package"
-          sha256s=()
           for port in $PACKAGES; do
             archives=("yurt-ports/ports/${port}/build/dist/"*.yurtpkg)
             [ "${#archives[@]}" -eq 1 ] ||
               { echo "::error::expected one .yurtpkg in ${port}'s build/dist, found ${#archives[@]}"; exit 1; }
             cp -- "${archives[0]}" "$RUNNER_TEMP/package/"
-            sha256s+=("${port}=$(sha256sum "${archives[0]}" | cut -d' ' -f1)")
           done
+
+      - name: Upload the archives
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: built-${{ matrix.package }}
+          path: ${{ runner.temp }}/package/
+          if-no-files-found: error
+          retention-days: 7
+
+  # Puts the archives of every build job in one artifact and records their
+  # hashes: the jobs of a matrix cannot each have an output. It starts only when
+  # every build succeeded, runs no code of a package and has no token.
+  collect:
+    needs: [plan, build]
+    runs-on: ubuntu-latest
+    permissions: {}
+    timeout-minutes: 10
+    outputs:
+      # "name=sha256 ...", one per package.
+      sha256s: ${{ steps.archive.outputs.sha256s }}
+      artifact_id: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - name: Download the archives
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: built-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/package
+
+      - name: Hash the archives
+        id: archive
+        env:
+          RELEASES: ${{ needs.plan.outputs.releases }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob dotglob
+          cd "$RUNNER_TEMP/package"
+          files=(*) sha256s=()
+          for release in $RELEASES; do
+            IFS=/ read -r name version build <<<"$release"
+            file="${name}-${version}-${build}.yurtpkg"
+            [ -f "$file" ] && [ ! -L "$file" ] || { echo "::error::no build job made ${file}"; exit 1; }
+            sha256s+=("${name}=$(sha256sum "$file" | cut -d' ' -f1)")
+          done
+          [ "${#files[@]}" -eq "${#sha256s[@]}" ] ||
+            { echo "::error::the build jobs made more than the ${#sha256s[@]} archives of the recipes: ${files[*]}"; exit 1; }
           echo "sha256s=${sha256s[*]}" >> "$GITHUB_OUTPUT"
 
       - name: Upload the archives
@@ -581,15 +703,21 @@ jobs:
   # Uses the archives as a user would. If a check fails, or a package has
   # none, this job fails and nothing is published.
   test:
-    needs: build
+    needs: [plan, collect]
     permissions: {}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.units) }}
     uses: ./.github/workflows/test-packages.yml
     with:
-      # The same as env.PACKAGES, which `with` cannot read.
-      packages: ${{ inputs.package == 'python-set' && 'python numpy pyzmq jupyter-kernel python-seal python-dev python-browser' || inputs.package == 'compiler-set' && 'yurt-sdk-libs clang flang' || inputs.package }}
-      ports_sha: ${{ needs.build.outputs.ports_sha }}
-      pkg_sha: ${{ needs.build.outputs.pkg_sha }}
-      artifact_id: ${{ needs.build.outputs.artifact_id }}
+      # Installed from this run, not from the published repository: all of
+      # them. Each job uses its own.
+      packages: ${{ needs.plan.outputs.packages }}
+      check: ${{ matrix.packages }}
+      ports_sha: ${{ needs.plan.outputs.ports_sha }}
+      pkg_sha: ${{ needs.plan.outputs.pkg_sha }}
+      artifact_id: ${{ needs.collect.outputs.artifact_id }}
     secrets:
       PACKAGE_READ_TOKEN: ${{ secrets.PACKAGE_READ_TOKEN }}
 
@@ -600,7 +728,7 @@ jobs:
   # token: it hands over only a bundle of its commit, which the push job
   # verifies.
   publish:
-    needs: [build, test]
+    needs: [plan, collect, test]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -623,19 +751,19 @@ jobs:
           path: yurt-packages
           persist-credentials: false
 
-      - name: The build job's commits are well-formed
+      - name: The plan's commits are well-formed
         env:
-          PORTS_SHA: ${{ needs.build.outputs.ports_sha }}
+          PORTS_SHA: ${{ needs.plan.outputs.ports_sha }}
           REQUESTED_PORTS_SHA: ${{ inputs.ports_sha }}
-          PKG_SHA: ${{ needs.build.outputs.pkg_sha }}
+          PKG_SHA: ${{ needs.plan.outputs.pkg_sha }}
         run: |
           set -euo pipefail
           [[ "$PORTS_SHA" =~ ^[0-9a-f]{40}$ ]] ||
-            { echo "::error::the build job's yurt-ports commit is not a 40-hex SHA"; exit 1; }
+            { echo "::error::the plan's yurt-ports commit is not a 40-hex SHA"; exit 1; }
           [[ -z "$REQUESTED_PORTS_SHA" || "$PORTS_SHA" = "$REQUESTED_PORTS_SHA" ]] ||
-            { echo "::error::the build job built yurt-ports $PORTS_SHA, not the requested $REQUESTED_PORTS_SHA"; exit 1; }
+            { echo "::error::the plan has yurt-ports $PORTS_SHA, not the requested $REQUESTED_PORTS_SHA"; exit 1; }
           [[ "$PKG_SHA" =~ ^[0-9a-f]{40}$ ]] ||
-            { echo "::error::the build job's yurt-pkg commit is not a 40-hex SHA"; exit 1; }
+            { echo "::error::the plan's yurt-pkg commit is not a 40-hex SHA"; exit 1; }
 
       # Only to read the port's yurt-pack.toml; nothing from it runs.
       - name: Check out yurt-ports
@@ -643,7 +771,7 @@ jobs:
         with:
           repository: YurtOS/yurt-ports
           path: yurt-ports
-          ref: ${{ needs.build.outputs.ports_sha }}
+          ref: ${{ needs.plan.outputs.ports_sha }}
           fetch-depth: 0
           token: ${{ secrets.PACKAGE_READ_TOKEN }}
           persist-credentials: false
@@ -674,13 +802,12 @@ jobs:
         with:
           repository: YurtOS/yurt-pkg
           path: yurt-pkg
-          ref: ${{ needs.build.outputs.pkg_sha }}
+          ref: ${{ needs.plan.outputs.pkg_sha }}
           fetch-depth: 0
           token: ${{ secrets.PACKAGE_READ_TOKEN }}
           persist-credentials: false
 
-      # The build job's outputs are untrusted (its code could forge them), so
-      # as with yurt-ports: only a commit yurt-pkg main has had runs here.
+      # As with yurt-ports, not taken on trust from another job's output: only a commit yurt-pkg main has had runs here.
       - name: The yurt-pkg commit is on main
         working-directory: yurt-pkg
         run: |
@@ -698,27 +825,27 @@ jobs:
       - name: Check the artifact id
         id: ids
         env:
-          ARTIFACT_ID: ${{ needs.build.outputs.artifact_id }}
+          ARTIFACT_ID: ${{ needs.collect.outputs.artifact_id }}
         run: |
           set -euo pipefail
-          [[ "$ARTIFACT_ID" =~ ^[0-9]+$ ]] || { echo "::error::the build job's artifact id is not all digits"; exit 1; }
+          [[ "$ARTIFACT_ID" =~ ^[0-9]+$ ]] || { echo "::error::the collect job's artifact id is not all digits"; exit 1; }
           echo "artifact_id=$ARTIFACT_ID" >> "$GITHUB_OUTPUT"
 
-      # By id, so it is the artifact this run's build job uploaded.
+      # By id, so it is the artifact this run's collect job uploaded.
       - name: Download the archive
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           artifact-ids: ${{ steps.ids.outputs.artifact_id }}
           path: ${{ runner.temp }}/package
 
-      # The archives are data from the build job: one file per package,
-      # named for the port's manifest, with the hash the build job recorded,
+      # The archives are data from the build jobs: one file per package,
+      # named for the port's manifest, with the hash the collect job recorded,
       # and nothing else.
       - name: Check the archives
         id: archive
         env:
-          SHA256S: ${{ needs.build.outputs.sha256s }}
-          PORTS_SHA: ${{ needs.build.outputs.ports_sha }}
+          SHA256S: ${{ needs.collect.outputs.sha256s }}
+          PORTS_SHA: ${{ needs.plan.outputs.ports_sha }}
         run: |
           set -euo pipefail
           shopt -s nullglob dotglob
@@ -743,7 +870,7 @@ jobs:
             sha256=$(tr ' ' '\n' <<<"$SHA256S" | sed -n "s/^${port}=//p")
             [[ "$sha256" =~ ^[0-9a-f]{64}$ ]] &&
               [ "$(sha256sum "$file" | cut -d' ' -f1)" = "$sha256" ] ||
-              { echo "::error::${expected}'s sha256 does not match the build job's"; exit 1; }
+              { echo "::error::${expected}'s sha256 does not match the collect job's"; exit 1; }
             # The yurt-ports commit reference-lapack records is the one
             # checked out here (a pin is checked against it).
             if [ "$port" = reference-lapack ]; then
@@ -847,7 +974,7 @@ jobs:
   # recipes and the upstream files are data to it. After publish, which has
   # checked the archives and that the yurt-ports commit is on main.
   sources:
-    needs: [build, publish]
+    needs: [plan, collect, publish]
     if: ${{ needs.publish.outputs.commit_artifact_id != '' }}
     runs-on: ubuntu-latest
     permissions:
@@ -874,16 +1001,16 @@ jobs:
         with:
           repository: YurtOS/yurt-ports
           path: yurt-ports
-          ref: ${{ needs.build.outputs.ports_sha }}
+          ref: ${{ needs.plan.outputs.ports_sha }}
           token: ${{ secrets.PACKAGE_READ_TOKEN }}
           persist-credentials: false
 
-      # By id, so it is the artifact this run's build job uploaded; the
+      # By id, so it is the artifact this run's collect job uploaded; the
       # publish job checked that the id is a number.
       - name: Download the archive
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          artifact-ids: ${{ needs.build.outputs.artifact_id }}
+          artifact-ids: ${{ needs.collect.outputs.artifact_id }}
           path: ${{ runner.temp }}/package
 
       - name: Make the source archives
@@ -951,7 +1078,7 @@ jobs:
   # trusts only what it verifies in the hand-over bundle. A dry run verifies
   # and stops before the push.
   push:
-    needs: [build, publish, source-release]
+    needs: [plan, collect, publish, source-release]
     if: ${{ needs.publish.outputs.commit_artifact_id != '' }}
     runs-on: ubuntu-latest
     # A real publish runs in the main-writer environment (deployment
@@ -1000,14 +1127,15 @@ jobs:
       # The commit must be one commit on this run's checkout that, for each
       # package of the input (not of another job's outputs), adds its archive
       # at artifacts/<name>/<version>/<name>-<version>-<build>.yurtpkg (the
-      # manifest's version and build, which the build job recorded before
-      # building; a regular file with the sha256 the build job reported) and
+      # manifest's version and build, which the plan job recorded before
+      # building; a regular file with the sha256 the collect job reported)
+      # and
       # adds or changes packages/<name>.json (a regular file), and nothing
       # else. packages/<name>.json is yurt-repo-ci's output and is taken as is.
       - name: Verify the commit
         env:
-          RELEASES: ${{ needs.build.outputs.releases }}
-          SHA256S: ${{ needs.build.outputs.sha256s }}
+          RELEASES: ${{ needs.plan.outputs.releases }}
+          SHA256S: ${{ needs.collect.outputs.sha256s }}
         working-directory: yurt-packages
         run: |
           set -euo pipefail
@@ -1018,11 +1146,11 @@ jobs:
             [[ "$package" =~ ^[a-z0-9][a-z0-9-]*$ ]] || { echo "::error::unexpected package name $package"; exit 1; }
             release=$(tr ' ' '\n' <<<"$RELEASES" | sed -n "s|^${package}/||p")
             [[ "$release" =~ ^[A-Za-z0-9._+~-]+/[A-Za-z0-9._+~-]+$ ]] ||
-              { echo "::error::the build job recorded no single version and build for $package"; exit 1; }
+              { echo "::error::the plan recorded no single version and build for $package"; exit 1; }
             version="${release%/*}" build="${release#*/}"
             sha256=$(tr ' ' '\n' <<<"$SHA256S" | sed -n "s/^${package}=//p")
             [[ "$sha256" =~ ^[0-9a-f]{64}$ ]] ||
-              { echo "::error::the build job reported no single sha256 for $package"; exit 1; }
+              { echo "::error::the collect job reported no single sha256 for $package"; exit 1; }
             archive="artifacts/${package}/${version}/${package}-${version}-${build}.yurtpkg"
             metadata="packages/${package}.json"
             archives+=("${archive}=${sha256}")

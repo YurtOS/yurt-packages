@@ -155,7 +155,24 @@ gemini-cli's `yurt_N` builds (published before it, they would go out as
 `22.23.3-3` and `0.64.0-1`, which pkg ranks equal to a later `yurt_0`).
 `python-dev` needs yurt-ports#275 (f4ff9bc), which added its port. Every
 package publishes on its own: no image or playground release is involved, and
-a sandbox picks up a new build with `pkg update` / `pkg upgrade`. Notes:
+a sandbox picks up a new build with `pkg update` / `pkg upgrade`.
+
+Several ordinary packages publish in one run with `package: list` and their
+names in the `packages` input:
+
+```sh
+gh workflow run publish-package.yml -f package=list -f packages="jq xz zstd"
+```
+
+Each builds and is tested in a job of its own, in parallel. If one fails,
+nothing is published; otherwise one commit publishes them all and one `Release`
+signs them. `ports_sha`, `allow_new_build` and `allow_downgrade` hold for the
+whole list. A list has 2 to 30 names, each once. `python-set`, `compiler-set`,
+`reference-lapack` and `pkg` need a run of their own (`tools/publish_units.py`
+says why). The order does not matter: a package builds the libraries it links
+from yurt-ports at the same commit, not from another package's archive.
+
+Notes:
 
 - **The Python set** (`python`, `numpy`, `pyzmq`, `jupyter-kernel`,
   `python-seal`, `python-dev`, `python-browser`) is the exception. `python`'s interpreter has
