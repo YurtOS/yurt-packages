@@ -317,6 +317,7 @@ class StageTest(PinCase):
 
     def test_of_two_releases_of_one_tree_the_one_that_pkg_ranks_higher_counts(self) -> None:
         self.bump("clang")
+        self.publish_compiler("clang", ("1.0.0", "yurt_8"), {"bin/llvm-ar": b"new"})
         self.publish_compiler("clang", ("1.0.0", "yurt_10"), {})
         self.publish_compiler("clang", ("1.0.0", "yurt_9"), {"bin/llvm-ar": b"new"})
         code, out = self.stage()

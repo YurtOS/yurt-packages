@@ -234,7 +234,6 @@ class WorkflowTest(NumberCase):
             ("plan", "Publish only a new version"),
             ("build", "Build dependency stages"),
             ("publish", "Publish only a new version"),
-            ("sources", "Make the source archives"),
         ):
             with self.subTest(job):
                 names, step = self.names(job), self.step(job, self.WRITE)
@@ -249,6 +248,12 @@ class WorkflowTest(NumberCase):
                 self.assertLess(names.index("Check out yurt-packages"), names.index(self.WRITE))
                 self.assertLess(names.index(self.WRITE), names.index(first_reader))
         self.assertLess(self.names("plan").index("Record the release"), self.names("plan").index(self.WRITE))
+
+    def test_the_source_archives_get_the_plan_s_numbers_and_the_committed_recipes(self) -> None:
+        self.assertNotIn(self.WRITE, self.names("sources"))
+        step = self.step("sources", "Make the source archives")
+        self.assertEqual(step["env"], {"RELEASES": "${{ needs.plan.outputs.releases }}"})
+        self.assertIn('--releases "$RELEASES"', step["run"])
 
     def test_the_commit_is_recorded_between_the_metadata_and_the_commit(self) -> None:
         names = self.names("publish")
