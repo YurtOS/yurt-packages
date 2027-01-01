@@ -242,6 +242,8 @@ Notes:
   `libffi.pc` under `/usr`, what cffi builds against; `python-dev` depends on
   it from the Python set's `yurt_5` on (yurt-ports#391), so publish `libffi`
   before that set.
+- `libjpeg-turbo` is the headers, a position-independent `libjpeg.a` and
+  `libjpeg.pc` that pip compiles Pillow against, together with `zlib`.
 - `yurt-sdk-libs` is the guest SDK's headers and libraries, which `clang` and
   `flang` use as their sysroot. A fix in them needs no new compilers, only a
   new `yurt-sdk-libs`; the next Python set needs a new `reference-lapack` and
