@@ -1,0 +1,19 @@
+{
+  "name": "libjpeg-turbo",
+  "versions": [
+    {
+      "version": "3.2.2",
+      "build": "yurt_0",
+      "url": "artifacts/libjpeg-turbo/3.2.2/libjpeg-turbo-3.2.2-yurt_0.yurtpkg",
+      "sha256": "590031c830dfe756b0850e90c8f6615a2c34cb3c155fc68336de93f2f097265c",
+      "size": 177245,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false,
+      "ports_commit": "eeac826907852c85da4ff6204bf603cdbda17fc4"
+    }
+  ]
+}
