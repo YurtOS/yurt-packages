@@ -1,0 +1,31 @@
+{
+  "name": "binaryen",
+  "versions": [
+    {
+      "version": "132.0.0",
+      "build": "yurt_0",
+      "url": "artifacts/binaryen/132.0.0/binaryen-132.0.0-yurt_0.yurtpkg",
+      "sha256": "ed2f02a598f0f49a580d8729c55e273f7edbb3f31115b301552713e7c7767130",
+      "size": 4449412,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false
+    },
+    {
+      "version": "132.0.1",
+      "build": "yurt_0",
+      "url": "artifacts/binaryen/132.0.1/binaryen-132.0.1-yurt_0.yurtpkg",
+      "sha256": "63f14e6a4822599bf3eb77dd34c35347d1087fc7df19d38c7e4a0e1d4119f1c4",
+      "size": 3969504,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false
+    }
+  ]
+}

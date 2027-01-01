@@ -1,0 +1,115 @@
+name: Test packages
+
+# Uses built packages in a sandbox, as a user would. Publish Package calls it
+# between its build and publish jobs. The checks are in yurt-ports'
+# scripts/test-built-packages.sh; a package without a check fails here, with a
+# message that says so. It publishes nothing.
+on:
+  workflow_call:
+    inputs:
+      packages:
+        description: "The packages in the artifact, separated by spaces: installed from it, not from the published repository"
+        required: true
+        type: string
+      check:
+        description: "Those of them that this run uses, separated by spaces"
+        required: true
+        type: string
+      ports_sha:
+        description: "The yurt-ports commit the packages were built from"
+        required: true
+        type: string
+      pkg_sha:
+        description: "The yurt-pkg commit they were packed with"
+        required: true
+        type: string
+      artifact_id:
+        description: "This run's artifact that holds their archives"
+        required: true
+        type: string
+    secrets:
+      PACKAGE_READ_TOKEN:
+        required: true
+
+permissions: {}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    # The Python set's seven checks took about 23 minutes on a Mac, one after
+    # the other. Lower this once a run of them here is measured.
+    timeout-minutes: 120
+    steps:
+      # yurt-ports, yurt-pkg and the releases are private, so three steps read
+      # them with the read token. No later step has it.
+      - name: Check out yurt-ports
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: YurtOS/yurt-ports
+          path: yurt-ports
+          ref: ${{ inputs.ports_sha }}
+          fetch-depth: 0
+          token: ${{ secrets.PACKAGE_READ_TOKEN }}
+          persist-credentials: false
+
+      - name: Check out yurt-pkg
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: YurtOS/yurt-pkg
+          path: yurt-pkg
+          ref: ${{ inputs.pkg_sha }}
+          fetch-depth: 0
+          token: ${{ secrets.PACKAGE_READ_TOKEN }}
+          persist-credentials: false
+
+      # They come from Publish Package's plan job, which runs no build code.
+      # Checked again here, before anything of them runs.
+      - name: Both commits are on main
+        run: |
+          set -euo pipefail
+          for repo in yurt-ports yurt-pkg; do
+            git -C "$repo" merge-base --is-ancestor HEAD origin/main ||
+              { echo "::error::$repo $(git -C "$repo" rev-parse HEAD) is not in main's history"; exit 1; }
+          done
+
+      - name: Install the pinned Yurt CLI and slim image
+        env:
+          GH_TOKEN: ${{ secrets.PACKAGE_READ_TOKEN }}
+        run: |
+          set -euo pipefail
+          source yurt-ports/.github/ci-pins.env
+          gh release download "$YURT_CLI_RELEASE" --repo "$YURT_CLI_REPO" --pattern "$YURT_CLI_ASSET" --dir "$RUNNER_TEMP"
+          gh release download "$IMAGE_RELEASE" --repo "$IMAGE_REPO" --pattern playground-slim.yurtimg --dir "$RUNNER_TEMP"
+          # The script checks the image's digest.
+          echo "$YURT_CLI_SHA256  $RUNNER_TEMP/$YURT_CLI_ASSET" | sha256sum -c -
+          sudo apt-get install -y -q "$RUNNER_TEMP/$YURT_CLI_ASSET"
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@59a558e8c538bf4a23bbffa19e5a278b703f2920 # 1.97.1
+        with:
+          toolchain: 1.97.1
+
+      # The script builds its host tools from yurt-pkg. The publish job, which
+      # builds one of them too, restores no cache.
+      - name: Cache Rust builds
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: test-packages
+          workspaces: yurt-pkg -> ../yurt-ports/build/host-tools
+
+      - name: Download the archives
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ inputs.artifact_id }}
+          path: ${{ runner.temp }}/package
+
+      - name: Use the packages in a sandbox
+        env:
+          PACKAGES: ${{ inputs.packages }}
+          CHECK: ${{ inputs.check }}
+          YURT_IMAGE: ${{ runner.temp }}/playground-slim.yurtimg
+          YURT_PKG_SOURCE: ${{ github.workspace }}/yurt-pkg
+        run: |
+          set -euo pipefail
+          # shellcheck disable=SC2086 # one argument per package
+          yurt-ports/scripts/test-built-packages.sh "$RUNNER_TEMP/package" $PACKAGES

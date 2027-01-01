@@ -1,0 +1,57 @@
+{
+  "name": "openssl",
+  "versions": [
+    {
+      "version": "4.0.0",
+      "build": "1",
+      "url": "artifacts/openssl/4.0.0/openssl-4.0.0-1.yurtpkg",
+      "sha256": "0a36496180d78739bff7dedf4efce526063a620fbdaed06ab4a2ef5f3b1c9894",
+      "size": 3046830,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": true
+    },
+    {
+      "version": "3.5.8",
+      "build": "1",
+      "url": "artifacts/openssl/3.5.8/openssl-3.5.8-1.yurtpkg",
+      "sha256": "75b13bb61297b361dc6a06fa99f54a61db2073a68f223abce9ab8e4718ccecbc",
+      "size": 2969227,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false
+    },
+    {
+      "version": "3.5.8",
+      "build": "yurt_4",
+      "url": "artifacts/openssl/3.5.8/openssl-3.5.8-yurt_4.yurtpkg",
+      "sha256": "3960e42aee96edcc9386f807b200a972dba20ec5ad815f012882ca16a4b1bcad",
+      "size": 2492372,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false
+    },
+    {
+      "version": "3.5.8",
+      "build": "yurt_5",
+      "url": "artifacts/openssl/3.5.8/openssl-3.5.8-yurt_5.yurtpkg",
+      "sha256": "c7902f8c0f3b586df5ee0d2b8435590719a74ab8f191a69d53277841c86338a3",
+      "size": 2492801,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false
+    }
+  ]
+}

@@ -91,6 +91,58 @@
       },
       "depends": [],
       "yanked": false
+    },
+    {
+      "version": "0.2.0",
+      "build": "yurt_9",
+      "url": "artifacts/pkg/0.2.0/pkg-0.2.0-yurt_9.yurtpkg",
+      "sha256": "c77ebfd2e9f1edbeba6acfee779160a72058c3b07f1dcab3d78ba07885c64d8b",
+      "size": 4095998,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false
+    },
+    {
+      "version": "0.2.0",
+      "build": "yurt_10",
+      "url": "artifacts/pkg/0.2.0/pkg-0.2.0-yurt_10.yurtpkg",
+      "sha256": "1f541effd40fc85c43853537622bc7433a44f2f08caa2281d9ec1fbc83bef1ed",
+      "size": 4099468,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false
+    },
+    {
+      "version": "0.2.0",
+      "build": "yurt_11",
+      "url": "artifacts/pkg/0.2.0/pkg-0.2.0-yurt_11.yurtpkg",
+      "sha256": "66984f34c84bdbb5ed55dc1c2a5c146bd28dc85f3355ef8cf6fb38d11d168ec8",
+      "size": 4099468,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false
+    },
+    {
+      "version": "0.2.0",
+      "build": "yurt_12",
+      "url": "artifacts/pkg/0.2.0/pkg-0.2.0-yurt_12.yurtpkg",
+      "sha256": "d73d1487bcdc151ae83ca081d2087ed172aa605e8421a8c34b5288273e879190",
+      "size": 4129307,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false
     }
   ]
 }

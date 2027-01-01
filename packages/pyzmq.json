@@ -144,6 +144,96 @@
         }
       ],
       "yanked": false
+    },
+    {
+      "version": "26.4.0",
+      "build": "yurt_8",
+      "url": "artifacts/pyzmq/26.4.0/pyzmq-26.4.0-yurt_8.yurtpkg",
+      "sha256": "bace4204548e9d227d997aefb461021b07df194aa07033fcdfa42382aec4f51e",
+      "size": 88509,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [
+        {
+          "name": "python",
+          "req": "^3.14"
+        }
+      ],
+      "yanked": false
+    },
+    {
+      "version": "26.4.0",
+      "build": "yurt_9",
+      "url": "artifacts/pyzmq/26.4.0/pyzmq-26.4.0-yurt_9.yurtpkg",
+      "sha256": "28615611567c4e5fda8058874d8a58d093af8f239d6b29e6dc9755729d11379c",
+      "size": 88509,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [
+        {
+          "name": "python",
+          "req": "^3.14"
+        }
+      ],
+      "yanked": false
+    },
+    {
+      "version": "26.4.0",
+      "build": "yurt_10",
+      "url": "artifacts/pyzmq/26.4.0/pyzmq-26.4.0-yurt_10.yurtpkg",
+      "sha256": "ba5f663b2d7c37c838d447b8373c4c7c1bf0a962c57f10c7c09a496eb3f3087d",
+      "size": 88513,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [
+        {
+          "name": "python",
+          "req": "^3.14"
+        }
+      ],
+      "yanked": false
+    },
+    {
+      "version": "26.4.0",
+      "build": "yurt_11",
+      "url": "artifacts/pyzmq/26.4.0/pyzmq-26.4.0-yurt_11.yurtpkg",
+      "sha256": "a534709a3f7d12598f8fdf65b593df3a5e67b2882cd98f9175f01a42996f6743",
+      "size": 88513,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [
+        {
+          "name": "python",
+          "req": "^3.14"
+        }
+      ],
+      "yanked": false
+    },
+    {
+      "version": "26.4.0",
+      "build": "yurt_12",
+      "url": "artifacts/pyzmq/26.4.0/pyzmq-26.4.0-yurt_12.yurtpkg",
+      "sha256": "f9a51cd18b806260ed7d3dbef6bfecad5e04805baf00d90ff6760c52047df849",
+      "size": 88513,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [
+        {
+          "name": "python",
+          "req": "^3.14"
+        }
+      ],
+      "yanked": false
     }
   ]
 }

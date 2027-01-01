@@ -110,6 +110,28 @@
         }
       ],
       "yanked": false
+    },
+    {
+      "version": "2.102.0",
+      "build": "yurt_5",
+      "url": "artifacts/gh/2.102.0/gh-2.102.0-yurt_5.yurtpkg",
+      "sha256": "03919da44827927eb0021f96392e8c70112d6dce093335180416eca544f7f026",
+      "size": 14910855,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [
+        {
+          "name": "ca-certificates",
+          "req": "^2026.9.25"
+        },
+        {
+          "name": "git",
+          "req": "^2.55.0"
+        }
+      ],
+      "yanked": false
     }
   ]
 }

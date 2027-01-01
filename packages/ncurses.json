@@ -26,6 +26,32 @@
       },
       "depends": [],
       "yanked": false
+    },
+    {
+      "version": "6.5.0",
+      "build": "yurt_2",
+      "url": "artifacts/ncurses/6.5.0/ncurses-6.5.0-yurt_2.yurtpkg",
+      "sha256": "890a03dc0c77c1bde8c57976b33c474c8cd9cb3a70546567ac0f86d6b9eb90e5",
+      "size": 284744,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false
+    },
+    {
+      "version": "6.5.0",
+      "build": "yurt_3",
+      "url": "artifacts/ncurses/6.5.0/ncurses-6.5.0-yurt_3.yurtpkg",
+      "sha256": "ad10e4a39848c8a6cc3ea637bea91684812f866ef748f8481645bb5d5a8ae044",
+      "size": 284748,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false
     }
   ]
 }

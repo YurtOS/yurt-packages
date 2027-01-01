@@ -37,7 +37,9 @@ Subcommands (all take --legacy FILE and --cosign BIN):
                                       (pending or legacy), one path per line;
                                       fail if the check finds any problem
   check [--strict]                    fail on any problem; --strict also fails
-                                      on any unsigned (legacy or pending) path
+                                      on any unsigned (legacy or pending) path,
+                                      and without the current index's signature
+                                      in index-bundles/
   prune-legacy                        drop the entries of FILE that now hold a
                                       valid bundle
 """
@@ -67,6 +69,7 @@ PLACEHOLDER = b"local test fixture bundle\n"
 TLOG_KIND = ("hashedrekord", "0.0.1")
 INDEX = "index.json"
 COPIES = "packages/by-hash"
+INDEX_BUNDLES = "index-bundles"
 VALID_NAME = re.compile(r"[a-z0-9][a-z0-9._+-]*")
 EXPIRY = dt.timedelta(days=7)
 # Fulcio certificate extensions: the OIDC issuer (v2 is a DER UTF8String, v1
@@ -152,6 +155,11 @@ def published_archives(root: Path) -> list[Archive]:
 def metadata_url(sha256: str) -> str:
     """A copy of a package's metadata, for the index: a publish or a yank changes packages/<name>.json, never a copy."""
     return f"{COPIES}/{sha256}.json"
+
+
+def index_bundle_url(index: bytes) -> str:
+    """Where the signature of `index` is kept under the index's hash."""
+    return f"{INDEX_BUNDLES}/{hashlib.sha256(index).hexdigest()}.bundle"
 
 
 def unresolved(root: Path, index: dict) -> list[str]:
@@ -409,6 +417,7 @@ class Anchor:
     releases: dict[tuple[str, str, str], set[tuple[str, str, int]]]  # key -> signed (url, sha256, size)
     urls: dict[str, tuple[str, str, str]]  # signed archive url -> key
     copies: set[str]  # every metadata copy a signed index named
+    index_bundles: dict[str, set[bytes]]  # index_bundle_url of a signed index -> its signatures
 
 
 def find_anchor(root: Path, cosign: "str | Cosign | None" = None) -> Anchor | None:
@@ -446,9 +455,10 @@ def find_anchor(root: Path, cosign: "str | Cosign | None" = None) -> Anchor | No
         except (ValueError, KeyError, TypeError):
             continue
         if anchor is None:
-            anchor = Anchor(version, index, {}, {}, set())
+            anchor = Anchor(version, index, {}, {}, set(), {})
         elif version > anchor.index_version:
             anchor.index_version, anchor.index = version, index
+        anchor.index_bundles.setdefault(index_bundle_url(index), set()).add(blob(pair[1]))
         for name, entry in pinned.items():
             if str(entry.get("url")).startswith(f"{COPIES}/"):
                 anchor.copies.add(entry["url"])
@@ -584,8 +594,10 @@ def check(root: Path, legacy: dict[str, str], cosign: "str | Cosign | None" = No
     problems = result.problems
     archives = published_archives(root)
     expected = {f"{INDEX}.bundle"} | {f"{archive.path}.bundle" for archive in archives}
-    for bundle_rel in committed_bundles(root):
-        if bundle_rel not in expected:
+    bundles = committed_bundles(root)
+    named = [path for path in bundles if path.startswith(f"{INDEX_BUNDLES}/")]
+    for bundle_rel in bundles:
+        if bundle_rel not in expected and bundle_rel not in named:
             problems.append(f"{bundle_rel}: no index.json or published archive to sign")
     if anchor is not None and legacy:
         problems.append("legacy list must be empty once a signed index.json exists")
@@ -615,6 +627,14 @@ def check(root: Path, legacy: dict[str, str], cosign: "str | Cosign | None" = No
                 problems.append(
                     f"{INDEX}: index_version {version} rolls back the signed index_version {anchor.index_version}"
                 )
+
+    # Signatures kept under their index's hash. An old one may be deleted.
+    for path in named:
+        signatures = set(anchor.index_bundles.get(path, ())) if anchor else set()
+        if result.index_signed and path == index_bundle_url(index_bytes):
+            signatures.add(index_bundle.read_bytes())
+        if (root / path).is_symlink() or (root / path).read_bytes() not in signatures:
+            problems.append(f"{path}: not the signature of the signed index it is named after")
 
     # packages/ as committed (.gitattributes can make the checkout differ): only
     # regular files, as Release's push job demands. A copy is named by its own
@@ -714,7 +734,7 @@ def main(argv: list[str] | None = None) -> int:
     regen.add_argument("--now", required=True)
     sub.add_parser("plan", parents=[common])
     chk = sub.add_parser("check", parents=[common])
-    chk.add_argument("--strict", action="store_true", help="also fail on legacy or pending unsigned bundles")
+    chk.add_argument("--strict", action="store_true", help="also fail on legacy or pending unsigned bundles, or without the hash-named index signature")
     sub.add_parser("prune-legacy", parents=[common])
     args = parser.parse_args(argv)
     root = args.repo_root
@@ -738,6 +758,9 @@ def main(argv: list[str] | None = None) -> int:
             missing = unresolved(root, json.loads((root / INDEX).read_bytes())) if args.strict else []
             if missing:
                 print(f"error: {INDEX} names no metadata copy for {', '.join(missing)}", file=sys.stderr)
+                return 1
+            if args.strict and not (root / index_bundle_url((root / INDEX).read_bytes())).is_file():
+                print(f"error: no signature named by the hash of {INDEX}", file=sys.stderr)
                 return 1
             if result.valid + result.legacy + result.pending == 0:
                 print("error: no bundle checked", file=sys.stderr)

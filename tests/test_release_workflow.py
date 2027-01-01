@@ -7,7 +7,10 @@ run proves (the Fulcio certificate's identity, the push) is listed in the README
 
 from __future__ import annotations
 
+import os
 import re
+import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -126,7 +129,10 @@ class ReleaseWorkflowTest(unittest.TestCase):
         for word in [r"python", r"\bpip3?\b", r"cosign", r"setup-", r"repo_signing", r"\.py\b", r"\.sh\b", r"cache"]:
             self.assertNotRegex(dumped, word)
         checkout = self.push_steps[0]
-        self.assertEqual(checkout["with"], {"ref": "main", "fetch-depth": 0, "persist-credentials": False})
+        self.assertEqual(
+            checkout["with"],
+            {"ref": "main", "fetch-depth": 0, "persist-credentials": False, "sparse-checkout": "packages\ntools\n"},
+        )
         download = self.step(self.push_steps, "Download the commit")
         self.assertEqual(download["with"]["artifact-ids"], "${{ steps.handover.outputs.artifact_id }}")
         handover = self.step(self.push_steps, "Check the handover")
@@ -187,13 +193,14 @@ class ReleaseWorkflowTest(unittest.TestCase):
             self.assertRegex(value, PINNED)
 
     def test_every_workflow_pins_its_actions_by_sha(self) -> None:
-        # A tag can be moved; a commit id cannot. Every workflow, not only this one.
+        # A tag can be moved; a commit id cannot. Every workflow, not only this one. A workflow
+        # of this repository (./) runs at the commit of the one that calls it.
         paths = sorted([*WORKFLOWS.glob("*.yml"), *WORKFLOWS.glob("*.yaml")])
         self.assertGreaterEqual(len(paths), 5)
         for path in paths:
             for name, job in load(path)["jobs"].items():
                 for value in [job.get("uses")] + [step.get("uses") for step in job.get("steps", [])]:
-                    if value is not None:
+                    if value is not None and not value.startswith("./.github/workflows/"):
                         with self.subTest(workflow=path.name, job=name, uses=value):
                             self.assertRegex(value, PINNED)
 
@@ -246,6 +253,7 @@ class ReleaseWorkflowTest(unittest.TestCase):
             "repo_signing.py regenerate-index --legacy tools/legacy_placeholder_bundles.txt",
             'cosign sign-blob --yes --bundle "${archive}.bundle" "$archive"',
             "cosign sign-blob --yes --bundle index.json.bundle index.json",
+            """cp index.json.bundle "index-bundles/$(sha256sum index.json | cut -d' ' -f1).bundle\"""",
             "repo_signing.py check --strict --cosign cosign",
             "repo_signing.py prune-legacy",
             "git commit",
@@ -315,8 +323,8 @@ class PublishPackagePortsTest(unittest.TestCase):
 
     def setUp(self) -> None:
         self.wf = load(PUBLISH)
-        # The build job's steps; step() also finds the publish and push jobs'.
-        self.steps = self.wf["jobs"]["build"]["steps"]
+        # The plan job's steps, then the build job's; step() also finds the publish and push jobs'.
+        self.steps = self.wf["jobs"]["plan"]["steps"] + self.wf["jobs"]["build"]["steps"]
         self.publish_steps = self.wf["jobs"]["publish"]["steps"] + self.wf["jobs"]["push"]["steps"]
 
     def step(self, name: str) -> dict:
@@ -344,31 +352,34 @@ class PublishPackagePortsTest(unittest.TestCase):
         native = self.step("Stage the native compilers for Reference LAPACK")
         self.assertIn("ports/flang/scripts/build.sh", native["run"])
         self.assertIn("ports/clang/scripts/build.sh", native["run"])
+        self.assertIn("ports/yurt-sdk-libs/scripts/build.sh", native["run"])
         self.assertIn("PACKAGE_READ_TOKEN", native["env"]["GH_TOKEN"])
         deps = self.step("Build dependency stages")
         self.assertNotIn("PACKAGE_READ_TOKEN", str(deps))
-        self.assertEqual(native["if"], "inputs.package == 'reference-lapack'")
+        self.assertEqual(native["if"], "matrix.package == 'reference-lapack'")
         names = [step.get("name") for step in self.steps]
         self.assertLess(names.index(native["name"]), names.index(deps["name"]))
 
     def test_the_cpython_chain_is_built_before_its_packages(self) -> None:
         deps = self.step("Build dependency stages")
-        self.assertEqual(deps["if"], """contains(fromJSON('["curl", "openssl-dev", "curl-dev", "mariadb-connector-c", "libpq", "git", "python-set", "perl", "pkg"]'), inputs.package)""")
+        self.assertEqual(deps["if"], """contains(fromJSON('["curl", "openssl-dev", "curl-dev", "mariadb-connector-c", "libpq", "git", "python-set", "perl", "pkg", "bash"]'), matrix.package)""")
         # The Python set builds the cpython chain, with the host Python it builds with, and
         # Reference LAPACK for numpy. Datasette, pip and setuptools compile their bytecode with it.
         self.assertEqual(
             self.step("Set up the host Python the cpython chain builds with")["if"],
-            """contains(fromJSON('["python-set", "datasette", "pip", "setuptools"]'), inputs.package)""",
+            """contains(fromJSON('["python-set", "datasette", "pip", "setuptools"]'), matrix.package)""",
         )
         run = deps["run"]
         # Once, in yurt-ports' scripts/build-playground-image.sh order: libffi before either
         # interpreter (without its stage cpython builds with _ctypes disabled and only
         # `import ctypes` would tell); numpy and pyzmq against cpython-base (their own build.sh
         # outside port-cache.sh would look for cpython's full stage); cpython, which links
-        # their extensions in and whose stage python and python-dev pack; and the C-only
-        # sealable interpreter python-seal packs, its admission check included.
+        # their extensions in and whose stage python and python-dev pack; matplotlib, which only
+        # the next one links; the
+        # sealable interpreter python-seal packs, its admission check included; and last
+        # cpython-browser: python's interpreter for browsers, from what the cpython step linked.
         self.assertIn(
-            'python-set) ports="zlib bzip2 xz openssl libzmq sqlite libffi cpython-base pyzmq numpy cpython cpython-seal" ;;',
+            'python-set) ports="zlib bzip2 xz openssl libzmq sqlite libffi cpython-base pyzmq numpy cpython matplotlib cpython-seal cpython-browser" ;;',
             run,
         )
         self.assertEqual(deps["env"]["YURT_PORT_CACHE"], "off")
@@ -379,17 +390,48 @@ class PublishPackagePortsTest(unittest.TestCase):
         self.assertIn('YURT_PACKAGE_SKIP_BUILD=$skip "yurt-ports/ports/${port}/scripts/package.sh"', package)
         self.assertNotIn("YURT_PACKAGE_SKIP_BUILD", self.step("Build package artifact")["env"])
 
+    def test_the_compiler_set_is_a_choice_and_so_is_each_of_its_packages(self) -> None:
+        # Each of the three is tested with the other two, so their first releases go together.
+        trigger = self.wf.get("on", self.wf.get(True))
+        options = trigger["workflow_dispatch"]["inputs"]["package"]["options"]
+        for package in ["compiler-set", "yurt-sdk-libs", "clang", "flang"]:
+            self.assertIn(package, options)
+
+    def test_the_sdk_libraries_are_packed_from_the_sdk_that_yurt_ports_pins(self) -> None:
+        # yurt-sdk-libs refuses any SDK but its own version. The installed SDK is the one
+        # that the yurtos-kernel checkout names, so that is yurt-ports' KERNEL_REV.
+        pin = self.step("Read yurt-ports' yurtos-kernel commit")
+        self.assertEqual(pin["id"], "kernel_pin")
+        self.assertEqual(
+            pin["if"], """contains(fromJSON('["yurt-sdk-libs", "compiler-set", "reference-lapack"]'), matrix.package)"""
+        )
+        self.assertEqual(self.step("Check out yurtos-kernel")["with"]["ref"], "${{ steps.kernel_pin.outputs.rev }}")
+        names = [step.get("name") for step in self.steps]
+        self.assertLess(names.index("The yurt-ports commit is on main"), names.index(pin["name"]))
+        self.assertLess(names.index(pin["name"]), names.index("Check out yurtos-kernel"))
+        for text, rev in {"KERNEL_REV=" + "a" * 40: "a" * 40, "KERNEL_REV=main": None, "": None}.items():
+            with self.subTest(text=text), tempfile.TemporaryDirectory() as directory:
+                pins = Path(directory, "yurt-ports/.github/ci-pins.env")
+                pins.parent.mkdir(parents=True)
+                pins.write_text(f"# pins\n{text}\nIMAGE_RELEASE=x\n")
+                output = Path(directory, "output")
+                output.touch()
+                done = subprocess.run(["bash", "-c", pin["run"]], cwd=directory, capture_output=True, text=True,
+                                      env={**os.environ, "GITHUB_OUTPUT": str(output)})
+                self.assertEqual(done.returncode == 0, rev is not None, done.stdout + done.stderr)
+                self.assertEqual(output.read_text(), f"rev={rev}\n" if rev else "")
+
     def test_the_python_set_is_one_choice(self) -> None:
-        # The six share one yurt_N build and one cpython build, so one run publishes them.
+        # The seven share one yurt_N build and one cpython build, so one run publishes them.
         trigger = self.wf.get("on", self.wf.get(True))
         options = trigger["workflow_dispatch"]["inputs"]["package"]["options"]
         self.assertIn("python-set", options)
-        for package in ["python", "numpy", "pyzmq", "jupyter-kernel", "python-seal", "python-dev"]:
+        for package in ["python", "numpy", "pyzmq", "jupyter-kernel", "python-seal", "python-dev", "python-browser"]:
             self.assertNotIn(package, options)
         self.assertEqual(
             self.wf["env"],
             {
-                "PACKAGES": "${{ inputs.package == 'python-set' && 'python numpy pyzmq jupyter-kernel python-seal python-dev' || inputs.package }}"
+                "PACKAGES": "${{ inputs.package == 'list' && inputs.packages || inputs.package == 'python-set' && 'python numpy pyzmq jupyter-kernel python-seal python-dev python-browser' || inputs.package == 'compiler-set' && 'yurt-sdk-libs clang flang' || inputs.package }}"
             },
         )
 
@@ -401,6 +443,20 @@ class PublishPackagePortsTest(unittest.TestCase):
         git_line = next(line for line in run.splitlines() if line.strip().startswith("git)"))
         self.assertNotIn("openssl", git_line)
         self.assertNotIn("curl", git_line)
+
+    def test_the_container_basics_have_what_their_builds_need(self) -> None:
+        # What Dockerfiles ask for first (yurt-ports#505). bash links ncurses' stage and stops
+        # without it; eudev's configure needs gperf, which it does not install itself.
+        trigger = self.wf.get("on", self.wf.get(True))
+        options = trigger["workflow_dispatch"]["inputs"]["package"]["options"]
+        for package in ["bash", "tini", "eudev", "tzdata"]:
+            self.assertIn(package, options)
+        self.assertIn('bash) ports="ncurses" ;;', self.step("Build dependency stages")["run"])
+        gperf = self.step("Install gperf")
+        self.assertEqual(gperf["if"], "matrix.package == 'eudev'")
+        self.assertIn("apt-get install -y -q gperf", gperf["run"])
+        names = [step.get("name") for step in self.steps]
+        self.assertLess(names.index("Install gperf"), names.index("Build package artifact"))
 
     def test_the_client_libraries_are_built_on_their_dependencies(self) -> None:
         # What pip compiles pycurl, mysqlclient and psycopg against (yurt-ports#439, #168).
@@ -418,6 +474,26 @@ class PublishPackagePortsTest(unittest.TestCase):
                 self.assertIn(package, options)
                 self.assertIn(f'"{package}"', deps["if"])
                 self.assertIn(f'{package}) ports="{ports}" ;;', deps["run"])
+
+    def test_what_clang_depends_on_is_publishable(self) -> None:
+        # pkg skips a release whose dependencies the index lacks: without these two it
+        # installs an old clang and does not say why.
+        trigger = self.wf.get("on", self.wf.get(True))
+        options = trigger["workflow_dispatch"]["inputs"]["package"]["options"]
+        for package in ["binaryen", "yurt-wasm-postlink"]:
+            self.assertIn(package, options)
+        # yurt-wasm-postlink's port exports a pinned yurt-toolchain commit with git archive.
+        checkout = self.step("Check out yurt-toolchain")
+        self.assertEqual(checkout["if"], "matrix.package == 'yurt-wasm-postlink'")
+        self.assertEqual(checkout["with"]["repository"], "YurtOS/yurt-toolchain")
+        self.assertEqual(checkout["with"]["fetch-depth"], 0)
+        self.assertEqual(checkout["with"]["token"], "${{ secrets.PACKAGE_READ_TOKEN }}")
+        names = [step.get("name") for step in self.steps]
+        self.assertLess(names.index("Check out yurt-toolchain"), names.index("Build package artifact"))
+        self.assertEqual(
+            self.step("Build package artifact")["env"]["YURT_TOOLCHAIN_SOURCE"],
+            "${{ github.workspace }}/" + checkout["with"]["path"],
+        )
 
     def test_pkg_builds_its_pinned_yurt_pkg_against_a_fresh_sqlite(self) -> None:
         # rusqlite is not bundled on wasm32: the pkg port links the sqlite
@@ -454,7 +530,7 @@ class PublishPackagePortsTest(unittest.TestCase):
         env = self.step("Build package artifact")["env"]
         self.assertEqual(
             env["GH_TOKEN"],
-            """${{ contains(fromJSON('["node", "clang", "flang", "python-build-tools"]'), inputs.package) && secrets.PACKAGE_READ_TOKEN || '' }}""",
+            """${{ contains(fromJSON('["node", "yurt-sdk-libs", "clang", "flang", "compiler-set", "python-build-tools", "rust"]'), matrix.package) && secrets.PACKAGE_READ_TOKEN || '' }}""",
         )
 
     def test_new_packages_are_choices_and_sudo_is_not(self) -> None:
@@ -468,7 +544,7 @@ class PublishPackagePortsTest(unittest.TestCase):
 
     def test_every_go_port_gets_yurt_go_and_bootstrap_go(self) -> None:
         # go, gh, glow and lazygit build with the yurt-go toolchain their port pins.
-        go_ports = "contains(fromJSON('[\"gh\", \"go\", \"glow\", \"lazygit\"]'), inputs.package)"
+        go_ports = "contains(fromJSON('[\"gh\", \"go\", \"glow\", \"lazygit\"]'), matrix.package)"
         for name in ["Check out yurt-go", "Set up bootstrap Go"]:
             self.assertEqual(self.step(name)["if"], go_ports, name)
 

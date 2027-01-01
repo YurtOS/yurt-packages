@@ -1,0 +1,18 @@
+{
+  "name": "tini",
+  "versions": [
+    {
+      "version": "0.19.0",
+      "build": "yurt_0",
+      "url": "artifacts/tini/0.19.0/tini-0.19.0-yurt_0.yurtpkg",
+      "sha256": "94e07a7fb54221162c10e589f14383d1de5a8e5415548d5ed1c59749bf978d84",
+      "size": 78317,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false
+    }
+  ]
+}

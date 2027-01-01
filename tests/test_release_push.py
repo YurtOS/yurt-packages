@@ -16,6 +16,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import textwrap
 import unittest
@@ -26,16 +27,24 @@ try:
 except ImportError as error:  # fail loudly: the workflow tests must never be skipped
     raise ImportError("PyYAML is required for the workflow tests: pip install pyyaml==6.0.2") from error
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from support_checkout import checkout_like_actions, missing_objects  # noqa: E402
+
 ROOT = Path(__file__).resolve().parent.parent
 RELEASE = ROOT / ".github" / "workflows" / "release.yml"
 REAL_GIT = shutil.which("git")
 OLD_BUNDLE = "artifacts/zlib/1.3.1/zlib-1.3.1-1.yurtpkg.bundle"
 NEW_BUNDLE = "artifacts/zstd/1.5.7/zstd-1.5.7-1.yurtpkg.bundle"
 METADATA = '{"name": "zstd"}\n'
+INDEX = '{"index_version": 40}\n'
 
 
 def copy_of(text: str) -> str:
     return f"packages/by-hash/{hashlib.sha256(text.encode()).hexdigest()}.json"
+
+
+def named(index: str) -> str:
+    return f"index-bundles/{hashlib.sha256(index.encode()).hexdigest()}.bundle"
 
 
 def step(job: str, name: str) -> dict:
@@ -101,8 +110,9 @@ class ReleasePushTest(unittest.TestCase):
         self.files(
             self.sign,
             {
-                "index.json": json.dumps({"index_version": 40}) + "\n",
+                "index.json": INDEX,
                 "index.json.bundle": "signed index 40\n",
+                named(INDEX): "signed index 40\n",
                 NEW_BUNDLE: "signed zstd\n",
                 copy_of(METADATA): METADATA,
                 OLD_BUNDLE: "re-signed zlib\n",
@@ -167,7 +177,11 @@ class ReleasePushTest(unittest.TestCase):
         work = self.tmp / "push"
         if work.exists():
             shutil.rmtree(work)
-        self.git("clone", "-q", f"file://{self.origin}", str(work))
+        checkout_like_actions(self.git, self.origin, work, step("push", "Check out main")["with"], self.head())
+        # The archives: neither on disk nor fetched.
+        self.assertFalse((work / "artifacts").exists())
+        archive = self.git("rev-parse", "main:artifacts/zlib/1.3.1/zlib-1.3.1-1.yurtpkg", cwd=self.origin)
+        self.assertIn(archive, missing_objects(self.git, work))
         temp = self.tmp / "push-temp"
         if temp.exists():
             shutil.rmtree(temp)
@@ -202,7 +216,7 @@ class ReleasePushTest(unittest.TestCase):
         head = self.head()
         self.assertEqual(self.git("--git-dir", str(self.origin), "rev-parse", "main^"), self.main_before)
         changed = self.git("--git-dir", str(self.origin), "diff", "--name-only", "main^", "main").splitlines()
-        self.assertEqual(sorted(changed), sorted(["index.json", "index.json.bundle", copy_of(METADATA), NEW_BUNDLE, OLD_BUNDLE]))
+        self.assertEqual(sorted(changed), sorted(["index.json", "index.json.bundle", named(INDEX), copy_of(METADATA), NEW_BUNDLE, OLD_BUNDLE]))
         return head
 
     # -- the hand-over that is accepted ----------------------------------------------------
@@ -262,6 +276,42 @@ class ReleasePushTest(unittest.TestCase):
                 self.rebundle(self.start)
                 self.main_before = self.head()
                 self.assert_refused(self.run_push_job(), "is not a copy of")
+
+    def test_an_index_bundle_that_is_not_the_new_index_s_is_refused(self) -> None:
+        for extra in [
+            {named("other\n"): "signed index 40\n"},  # another index's name
+            {named(INDEX): "signed index 39\n"},  # not what index.json.bundle holds
+            {named(INDEX).replace("index-bundles/", "index-bundles/x/"): "signed index 40\n"},
+            {"index-bundles/notes.txt": "notes\n"},
+        ]:
+            with self.subTest(extra=extra):
+                self.setUp()
+                self.commit()
+                self.files(self.sign, extra)
+                self.git("commit", "-q", "--amend", "--no-edit", cwd=self.sign)
+                self.rebundle(self.start)
+                self.main_before = self.head()
+                self.assert_refused(self.run_push_job(), "is not the new index's bundle, named by the index's hash")
+
+    def test_an_index_bundle_on_main_is_never_changed(self) -> None:
+        self.move_main({named("old\n"): "signed old\n"})
+        for text in ["changed\n", None]:
+            with self.subTest(text=text):
+                start = self.head()
+                self.git("fetch", "-q", "origin", cwd=self.sign)
+                self.git("reset", "-q", "--hard", "origin/main", cwd=self.sign)
+                self.files(self.sign, {named("old\n"): text})
+                self.git("commit", "-q", "-m", "chore: sign index.json (index_version 40)", cwd=self.sign)
+                self.bundle.parent.mkdir(exist_ok=True)
+                self.bundle.touch()
+                self.rebundle(start)
+                self.main_before = start
+                self.assert_refused(self.run_push_job(start), "the commit may change only")
+
+    def test_the_sign_job_commits_no_other_file_beside_the_index_bundle(self) -> None:
+        self.files(self.sign, {"index-bundles/notes.bundle": "notes\n"}, add=False)
+        with self.assertRaisesRegex(AssertionError, "unexpected changes:\nA  index-bundles/notes.bundle"):
+            self.commit()
 
     def test_the_sign_job_commits_no_other_file_beside_the_copies(self) -> None:
         self.files(self.sign, {"packages/by-hash/notes.json": "notes\n"}, add=False)

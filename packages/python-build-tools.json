@@ -13,6 +13,19 @@
       },
       "depends": [],
       "yanked": false
+    },
+    {
+      "version": "1.0.1",
+      "build": "yurt_0",
+      "url": "artifacts/python-build-tools/1.0.1/python-build-tools-1.0.1-yurt_0.yurtpkg",
+      "sha256": "b83b8b0f522e29eb00c7bc942b3afb3a1b79b1389b9a10369fbd58b71cb1d6f8",
+      "size": 13304193,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false
     }
   ]
 }

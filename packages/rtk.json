@@ -13,6 +13,45 @@
       },
       "depends": [],
       "yanked": false
+    },
+    {
+      "version": "0.50.0",
+      "build": "yurt_2",
+      "url": "artifacts/rtk/0.50.0/rtk-0.50.0-yurt_2.yurtpkg",
+      "sha256": "150fb78d7babb3502f0426ef35dd4f1f3149cec23c4d14092ffa0ca057d5a0fa",
+      "size": 4359858,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false
+    },
+    {
+      "version": "0.50.0",
+      "build": "yurt_3",
+      "url": "artifacts/rtk/0.50.0/rtk-0.50.0-yurt_3.yurtpkg",
+      "sha256": "7b3df05d4199d9ffe5a46fc9601a58fbed52e647521c53c19101b8727ce97335",
+      "size": 4360291,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false
+    },
+    {
+      "version": "0.50.0",
+      "build": "yurt_4",
+      "url": "artifacts/rtk/0.50.0/rtk-0.50.0-yurt_4.yurtpkg",
+      "sha256": "a495725fa91218c47fc55cbf142fc12cc7172f33d18f09d113d467ffc4d6108a",
+      "size": 4377143,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false
     }
   ]
 }

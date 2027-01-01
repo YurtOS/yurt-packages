@@ -204,6 +204,136 @@
         }
       ],
       "yanked": false
+    },
+    {
+      "version": "0.0.1",
+      "build": "yurt_8",
+      "url": "artifacts/jupyter-kernel/0.0.1/jupyter-kernel-0.0.1-yurt_8.yurtpkg",
+      "sha256": "465831b1e292843249dadbf2162a45bf180e5257b1bae446a025536d7730adbd",
+      "size": 8031056,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [
+        {
+          "name": "pip",
+          "req": "^26.1"
+        },
+        {
+          "name": "python",
+          "req": "^3.14"
+        },
+        {
+          "name": "pyzmq",
+          "req": "^26.4"
+        }
+      ],
+      "yanked": false
+    },
+    {
+      "version": "0.0.1",
+      "build": "yurt_9",
+      "url": "artifacts/jupyter-kernel/0.0.1/jupyter-kernel-0.0.1-yurt_9.yurtpkg",
+      "sha256": "cdd8c550ff88f9588e5773f0982a8828f6d99bec6465a3ff0a3f3579fae56b58",
+      "size": 8031056,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [
+        {
+          "name": "pip",
+          "req": "^26.1"
+        },
+        {
+          "name": "python",
+          "req": "^3.14"
+        },
+        {
+          "name": "pyzmq",
+          "req": "^26.4"
+        }
+      ],
+      "yanked": false
+    },
+    {
+      "version": "0.0.1",
+      "build": "yurt_10",
+      "url": "artifacts/jupyter-kernel/0.0.1/jupyter-kernel-0.0.1-yurt_10.yurtpkg",
+      "sha256": "2222c7571857dd9976ce642a744338a4260020ce0e77e0b0eed6811a4f983ab1",
+      "size": 8031053,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [
+        {
+          "name": "pip",
+          "req": "^26.1"
+        },
+        {
+          "name": "python",
+          "req": "^3.14"
+        },
+        {
+          "name": "pyzmq",
+          "req": "^26.4"
+        }
+      ],
+      "yanked": false
+    },
+    {
+      "version": "0.0.1",
+      "build": "yurt_11",
+      "url": "artifacts/jupyter-kernel/0.0.1/jupyter-kernel-0.0.1-yurt_11.yurtpkg",
+      "sha256": "7ffb9ec8a458ea0773d1584f96782fd71990793e06da28be140950200532c462",
+      "size": 8031056,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [
+        {
+          "name": "pip",
+          "req": "^26.1"
+        },
+        {
+          "name": "python",
+          "req": "^3.14"
+        },
+        {
+          "name": "pyzmq",
+          "req": "^26.4"
+        }
+      ],
+      "yanked": false
+    },
+    {
+      "version": "0.0.1",
+      "build": "yurt_12",
+      "url": "artifacts/jupyter-kernel/0.0.1/jupyter-kernel-0.0.1-yurt_12.yurtpkg",
+      "sha256": "f97e9ec516c9cb31de7cd1b93bc67a462b52c2bb7fd0d5842a3a98066db4a671",
+      "size": 8031055,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [
+        {
+          "name": "pip",
+          "req": "^26.1"
+        },
+        {
+          "name": "python",
+          "req": "^3.14"
+        },
+        {
+          "name": "pyzmq",
+          "req": "^26.4"
+        }
+      ],
+      "yanked": false
     }
   ]
 }

@@ -1,0 +1,57 @@
+{
+  "name": "make",
+  "versions": [
+    {
+      "version": "4.4.1",
+      "build": "yurt_0",
+      "url": "artifacts/make/4.4.1/make-4.4.1-yurt_0.yurtpkg",
+      "sha256": "2934961b4dae7c3ca2c410efc2f2f57bca26bdf3bec0afc1aaa4111b3c90a0b9",
+      "size": 199471,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false
+    },
+    {
+      "version": "4.4.1",
+      "build": "yurt_1",
+      "url": "artifacts/make/4.4.1/make-4.4.1-yurt_1.yurtpkg",
+      "sha256": "8b15b0e15497ce027a5882839d021cb34022f1ce093c306055beb1de817deca4",
+      "size": 198761,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false
+    },
+    {
+      "version": "4.4.1",
+      "build": "yurt_2",
+      "url": "artifacts/make/4.4.1/make-4.4.1-yurt_2.yurtpkg",
+      "sha256": "80a1be2df9fb956c74346c19f4cb79d668b1732feea961746e2f7396ff56adb6",
+      "size": 198602,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false
+    },
+    {
+      "version": "4.4.1",
+      "build": "yurt_3",
+      "url": "artifacts/make/4.4.1/make-4.4.1-yurt_3.yurtpkg",
+      "sha256": "d5a8317cc53be80de45804a4dd97d65f75fb3b7578056896b4bbcba8bea963b3",
+      "size": 223833,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false
+    }
+  ]
+}

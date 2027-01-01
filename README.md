@@ -8,6 +8,7 @@ Generated files must match the `yurt-pkg` client contract:
 ```text
 index.json
 index.json.bundle
+index-bundles/<sha256 of index.json>.bundle
 packages/<name>.json
 packages/by-hash/<sha256>.json
 artifacts/<name>/<version>/<name>-<version>-<build>.yurtpkg
@@ -23,21 +24,54 @@ repository builds those ports, publishes package artifacts, regenerates
 changes it. The signed index points at a copy, named by its sha256, that never
 changes, so a publish waiting for `Release` does not break `pkg update`.
 
+`index-bundles/` keeps each index's signature under the sha256 of that index.
+Caches hold `index.json` and `index.json.bundle` apart, so for a few minutes
+after a `Release` a client can get them from different releases; the hash-named
+file always belongs to the index the client has. `index.json.bundle` stays for
+clients that do not ask for it.
+
 Publishing is owned by the manual `Publish Package` GitHub Actions workflow in
-this repository. It runs three jobs, each on a fresh runner:
+this repository. It runs eight jobs, each on a fresh runner:
+- `plan` checks the input, the version (below) and the table of source archives,
+  and records the yurt-ports and yurt-pkg commits and each package's version and
+  build, before any build code runs.
 - `build` checks out the source-light port from `YurtOS/yurt-ports`, builds it,
-  and uploads only the `.yurtpkg` (with its sha256).
+  and uploads only the `.yurtpkg`.
+- `collect` takes from each build job exactly the archives of its own packages,
+  or fails, and records their sha256. It runs no package code and has no token.
+- `test` (`test-packages.yml`) installs the archive over the released slim image
+  and uses it in a sandbox of the released CLI, with yurt-ports'
+  `scripts/test-built-packages.sh`. If that fails, nothing is published. A
+  package without a check in that script fails too: add one there first. For
+  python-seal and python-browser, which the released CLI cannot run, the check
+  is only that they install. Both
+  releases are pinned in yurt-ports' `.github/ci-pins.env`, so a package that
+  needs a newer kernel waits until a release with it is pinned.
 - `publish` checks that archive against the port's manifest at the same
   yurt-ports commit, runs `yurt-repo-ci publish-local --reject-existing` from
   the yurt-pkg commit the build used (which must be on yurt-pkg main), commits
   the archive and its `packages/<name>.json` (nothing else may be staged), and
   uploads only a git bundle of that commit.
+- `sources` makes a source archive for each package with a copyleft part, from
+  `tools/source_archives.toml`, which names those parts. A package that carries
+  its source itself is only checked for it.
+- `source-release` publishes the archives as a release named
+  `gpl-sources-<package>-<run id>-<attempt>`. `push` waits for it, so a copyleft
+  package is never published without its source. If `push` then fails, the next run
+  takes the same number: of two source releases with it, the one that names the
+  sha256 of the published package counts. If the table no longer matches
+  a recipe, the run stops before the build and names the line to update.
 - `push` runs nothing but git (and, for a real publish, the pinned action that
   mints the push token) on a checkout of the run's commit. It pushes the
   bundle's commit only if it is one commit on that checkout that adds the
-  package's archive at the manifest's version and build (recorded by `build`
-  before it builds; a regular file with the build's sha256) and adds or changes `packages/<name>.json` (a regular file),
+  package's archive at the manifest's version and build (recorded by `plan`;
+  a regular file with the sha256 from `collect`) and adds or changes `packages/<name>.json` (a regular file),
   and nothing else.
+
+`artifacts/` is about 3 GB, so only `publish`, which opens every archive, and
+`Release`'s `sign` check out all of it. `plan`, `build`, `sources` and the two `push`
+jobs name the directories they read in `sparse-checkout`; a step there that reads another one
+must add it.
 
 Re-publishing the same package
 `version`/`build` is expected to fail before repository files are modified.
@@ -53,8 +87,16 @@ publish of the same package, or its removal; dispatch the publish again on the
 new main if it should still go out.
 
 **Publish when the version changes.** Archives are committed to git, so every
-publish grows the repository for good (the Python set adds about 23 MB, and
-`python-dev` another 38 MB). Before
+publish grows the repository for good (the Python set adds about 59 MB, and
+`python-dev` another 21 MB). The run sets
+the build number (`tools/build_number.py`): every recipe in yurt-ports says
+`build = "local"`, and the plan takes `yurt_N`, one more than the highest
+published build of that version, or `yurt_0` for a new version. The Python set
+shares one number. Each job that builds or checks a recipe writes it in its own
+checkout, `sources` gets it from the plan, and
+the new entry in `packages/<name>.json` records the yurt-ports commit as
+`ports_commit`. A run that waited while another one published one of its packages
+stops in the plan: dispatch it again. Before
 anything is built, the workflow's "Publish only a new version" step
 (`tools/publish_policy.py`) compares the port's `yurt-pack.toml` with
 `packages/<name>.json`:
@@ -64,9 +106,7 @@ anything is built, the workflow's "Publish only a new version" step
   one. An identical rebuild has nothing to add.
 - Another `build` of a published `version` is refused unless the dispatch sets
   `allow_new_build`. Set it for a packaging fix that has to ship without a
-  version change, and for the Python set, whose shared `yurt_N` build moves
-  without a CPython version change. Bump the port's `build` in yurt-ports
-  first.
+  version change, and for a Python set without a CPython version change.
 - A release that pkg would not rank above the newest published one is refused
   unless the dispatch sets `allow_downgrade`. pkg picks the highest semver
   `version`, then the highest `N` of a `yurt_N` build (any other build, such as
@@ -74,9 +114,7 @@ anything is built, the workflow's "Publish only a new version" step
   while 4.0.0 was the newest unyanked release (it was yanked on 2026-10-31),
   and so is `0.1.1-yurt_0` next to a published `0.1.1-2`. A downgrade publish adds an archive that `pkg install` never
   picks on its own; set the input only when that is the point (to pin
-  `name@version` explicitly, for example). A port still on a plain numeric
-  build (`1`, `2`) ranks 0 against every published build of its version, so a
-  rebuild of that version needs both inputs; moving it to `yurt_N` avoids that.
+  `name@version` explicitly, for example).
 - A new `version`, or a package not published yet, goes ahead.
 
 **One package format.** `pkg` reads one format version. The publish job has
@@ -84,8 +122,10 @@ yurt-pkg validate each new archive, then refuses to commit (`publish_policy.py
 readable`) unless every unyanked release has the newest published `pkg`'s format.
 So a format change is refused whichever goes first, `pkg` or the packages, and no
 input overrides that: it needs a pull request that says how the index moves over.
-One way leaves the check alone: let running publishes finish, yank every release,
-publish `pkg` in the new format, then republish the rest. Start no other publish
+One way leaves that check alone: let running publishes finish, yank every release,
+publish `pkg` in the new format, then republish the rest. The `test` job installs
+published packages, which are then all yanked, so the pull request must also say
+how the first ones are tested. Start no other publish
 until the new `pkg` is published. From the first `Release` after the yank, a
 package cannot be installed until it is republished, and an installed `pkg` can
 read none of the new releases, its own upgrade included.
@@ -97,7 +137,10 @@ installer fetches both releases), yurt-node, yurt-go, yurt-clang, yurt-pypi and
 yurt-sandbox (the pinned CLI for the Reference LAPACK build). `Publish
 Wheelhouse` reads yurt-pypi with the same token (see
 [Python wheels](#python-wheels)).
-`publish` reads yurt-ports and yurt-pkg with it. The push to `main` uses an
+`plan` and `publish` read yurt-ports and yurt-pkg with it, `sources` reads
+yurt-ports, and `collect` has no token. `test` fetches those two, the
+CLI and the image with it, in steps before the one that uses the packages; its
+`GITHUB_TOKEN` has no permissions. The push to `main` uses an
 installation token of the writer app (see [Writing to main](#writing-to-main)):
 only `push` runs in the `main-writer` environment that holds the app's key,
 its next-to-last step mints the token, and only its last step gets it.
@@ -124,20 +167,43 @@ gemini-cli's `yurt_N` builds (published before it, they would go out as
 `22.23.3-3` and `0.64.0-1`, which pkg ranks equal to a later `yurt_0`).
 `python-dev` needs yurt-ports#275 (f4ff9bc), which added its port. Every
 package publishes on its own: no image or playground release is involved, and
-a sandbox picks up a new build with `pkg update` / `pkg upgrade`. Notes:
+a sandbox picks up a new build with `pkg update` / `pkg upgrade`.
+
+Several ordinary packages publish in one run with `package: list` and their
+names in the `packages` input:
+
+```sh
+gh workflow run publish-package.yml -f package=list -f packages="jq xz zstd"
+```
+
+Each builds and is tested in a job of its own, in parallel. If one fails,
+nothing is published; otherwise one commit publishes them all and one `Release`
+signs them. `ports_sha`, `allow_new_build` and `allow_downgrade` hold for the
+whole list. A list has 2 to 30 names, each once. `python-set`, `compiler-set`,
+`reference-lapack` and `pkg` need a run of their own (`tools/publish_units.py`
+says why). The order does not matter: a package builds the libraries it links
+from yurt-ports at the same commit, not from another package's archive.
+A long list needs a `ports_sha` that has yurt-ports#581: without it, every test
+job checks the whole list and can reach its 120-minute limit.
+
+Notes:
 
 - **The Python set** (`python`, `numpy`, `pyzmq`, `jupyter-kernel`,
-  `python-seal`, `python-dev`) is the exception. `python`'s interpreter has
+  `python-seal`, `python-dev`, `python-browser`) is the exception. `python`'s interpreter has
   NumPy's and pyzmq's C extensions linked in, the `numpy` and `pyzmq` packages
   hold only the Python files that go with them, `python-seal` (the
-  playground's Suspend/Resume interpreter) runs `python`'s standard library,
-  and `python-dev` holds the headers and static libpython of `python`'s
-  cpython build, for compiling extensions. So the six publish together: the
+  playground's Suspend/Resume interpreter, with NumPy from `yurt_9` on and with
+  pyzmq and ipykernel from `yurt_10` on) holds a copy of `python`'s standard
+  library and of the Python files of `numpy`, `pyzmq` and `jupyter-kernel`,
+  `python-dev` holds the headers and static libpython of `python`'s
+  cpython build, for compiling extensions, and `python-browser` (from `yurt_11`
+  on) is `python`'s interpreter built for browsers, which the playground puts in
+  its place (needs guest SDK 0.0.62). So the seven publish together: the
   one `package: python-set` choice builds them in one run from one yurt-ports
-  commit (the same `ports_sha`) and publishes all six archives in one commit,
-  with the one `yurt_N` build they share in yurt-ports, which marks the set;
+  commit (the same `ports_sha`) and publishes all seven archives in one commit,
+  with the one `yurt_N` build they share, which marks the set;
   none of them can be dispatched alone. The playground installs
-  the newest build the first four have, and a suspended notebook resumes only
+  the newest build that all but `python-seal` and `python-dev` have, and a suspended notebook resumes only
   on the set it was suspended with. `python-dev` joined the set after the
   rest of 3.14.7 `yurt_0` was published (from yurt-ports b1760fa), so its
   first build comes from f4ff9bc. Nothing the cpython chain builds from
@@ -149,14 +215,19 @@ a sandbox picks up a new build with `pkg update` / `pkg upgrade`. Notes:
     extensions compile against (`cpython-base`), pyzmq, numpy (which links
     the `reference-lapack` release `pins/reference-lapack.json` names; see
     below), the interpreter with them linked
-    in (`cpython`) and the C-only sealable interpreter (`cpython-seal`),
-    whose build fails if the kernel's checkpoint admission would refuse it.
-    libffi needs yurt-ports#386 on the commit being built.
-  - It then packs the six from those stages: `python` the interpreter,
+    in (`cpython`), matplotlib with Pillow, contourpy and kiwisolver
+    (`matplotlib`), the sealable interpreter, which has those, NumPy and pyzmq
+    (`cpython-seal`), whose build fails if the kernel's checkpoint admission
+    would refuse it, and `python`'s interpreter for browsers
+    (`cpython-browser`). libffi needs yurt-ports#386 on the commit being built,
+    and matplotlib yurt-ports#553.
+  - It then packs the seven from those stages: `python` the interpreter,
     `numpy` and `pyzmq` their Python files (their stages are not rebuilt),
     `python-dev` the headers, `libpython3.14.a`,
     `config-3.14-wasm32-linux-musl` and pkg-config files of the cpython
-    stage, and `python-seal` the sealable interpreter.
+    stage, `python-seal` the sealable interpreter with its standard library,
+    NumPy, matplotlib, pyzmq and ipykernel, and `python-browser` the one for browsers
+    (`cpython-browser`).
 - `jupyter-kernel` fetches the pinned, public `jupyter-payload-v0.0.1`
   release of this repository; nothing is built.
 - `pip` (`26.1.0`, pip 26.1 spelled as SemVer) takes pip from that same
@@ -170,31 +241,57 @@ a sandbox picks up a new build with `pkg update` / `pkg upgrade`. Notes:
 - `libffi` is `ffi.h`, `ffitarget.h`, a position-independent `libffi.a` and
   `libffi.pc` under `/usr`, what cffi builds against; `python-dev` depends on
   it from the Python set's `yurt_5` on (yurt-ports#391), so publish `libffi`
-  before that set. Its first build is `1`, which pkg ranks as 0: give a
-  rebuild of 3.8.0 the build `yurt_1` (with `allow_new_build`).
+  before that set.
 - `libjpeg-turbo` is the headers, a position-independent `libjpeg.a` and
-  `libjpeg.pc` that pip compiles Pillow against, together with `zlib`'s
-  `yurt_2` or newer. No package has to be published before it.
+  `libjpeg.pc` that pip compiles Pillow against, together with `zlib`.
+- `yurt-sdk-libs` is the guest SDK's headers and libraries, which `clang` and
+  `flang` use as their sysroot. A fix in them needs no new compilers, only a
+  new `yurt-sdk-libs`; the next Python set needs a new `reference-lapack` and
+  its pin only when a header changed, because LAPACK is compiled with the
+  headers and links nothing (or when the releases cannot be compared, see
+  below). `package: compiler-set` publishes the three in one commit, each
+  tested with the other two; all three need a new version or build. Their
+  first releases without their own copies (`clang` 23.1.7 `yurt_8`, `flang`
+  23.1.3 `yurt_9`) must go this way, with `allow_new_build`.
+  A `clang` up to `yurt_7` has the same files as `yurt-sdk-libs`: a user who has
+  it removes that `clang` first.
 - `reference-lapack` is the static Reference BLAS, CBLAS and LAPACK archives
   (with the Flang runtime they link) that NumPy links, built in Yurt from
   yurt-ports' `ports/reference-lapack` with the pinned Yurt CLI and image and
   the native Clang and Flang. Its build takes 32 to 47 minutes, so it is
-  published on its own, from the yurt-ports commit whose `ports/reference-lapack`,
-  `ports/clang`, `ports/flang` and Yurt CLI and image pins (`.github/ci-pins.env`)
-  the Python set builds against. The package records that commit in
+  published on its own, and only when its result can change. The Python set
+  refuses the pin when `ports/reference-lapack` changed since the pinned
+  commit, or when a file its build reads differs between the `yurt-sdk-libs`,
+  `clang` and `flang` releases of the two commits: the headers, `clang-23`,
+  `llvm-ar`, Flang and their own libraries and modules, compared in the published
+  archives (`READ` in `tools/reference_lapack_pin.py`). It also refuses what it
+  cannot tell. LAPACK is built with the compiler ports of its commit, not with
+  those archives, so for a compiler port that changed it compares the releases
+  whose `ports_commit` has the port's tree at each of the two commits. A release
+  from before `ports_commit` was recorded cannot be used for that. The
+  Yurt CLI and image are not compared. The package records its commit in
   `usr/share/doc/reference-lapack/yurt-ports-commit`; the publish job refuses
   an archive that records another one, and the Python set refuses a pin whose
-  `ports_sha` is not the recorded commit or whose build inputs changed since.
+  `ports_sha` is not the recorded commit.
 - `openssl-dev`, `curl-dev`, `mariadb-connector-c` and `libpq` are what pip
   compiles pycurl, mysqlclient and psycopg against. `curl-dev` and
   `mariadb-connector-c` depend on `openssl-dev` and `zlib`, and need `zlib`'s
   `yurt_2` or newer (position independent, yurt-ports#478). Publish `zlib`
   `yurt_2` (with `allow_new_build`) and `openssl-dev` before them.
+- `rust` packs the pinned yurt-rust release of the Rust that runs inside Yurt
+  (`rust-native-v…`): rustc, Cargo and std. Nothing is compiled. It depends on
+  `clang`, so publish that first.
 - `python-build-tools` packs the cmake, ninja and patchelf wheels of a release
   of the private YurtOS/yurt-pypi, which its port fetches with `gh` using
   `PACKAGE_READ_TOKEN`. `python-dev` depends on it, so publish it before the
   first Python set built from a yurt-ports commit with that dependency.
+- `clang` depends on `yurt-wasm-postlink`, and both on `binaryen`. Publish
+  `binaryen`, then `yurt-wasm-postlink`, before a `clang` that needs new versions
+  of them: an unpinned `pkg install` passes over a release whose dependencies are
+  not in the index and installs an older one, without saying why.
 - `perl` cross-builds with perl-cross, which needs a Linux runner (it does).
+- `tzdata`'s version is the IANA release as SemVer: 2026.6.0 is 2026f.
+  `eudev` has `udevadm` and a static `libudev`, and no `udevd`.
 - `sudo` is not offered: the image's `sudo` is what `sudo pkg install` runs
   under, and replacing it from a package is not a supported upgrade.
 
@@ -259,7 +356,8 @@ Each run:
    never one whose `index_version` is not higher than the one they cached. It
    also writes each package's copy under `packages/by-hash/`, and the index
    names the copies;
-3. signs the planned archives and `index.json`;
+3. signs the planned archives and `index.json`, and copies `index.json.bundle`
+   to `index-bundles/<sha256 of index.json>.bundle`;
 4. runs `tools/repo_signing.py check --strict --cosign cosign`, which runs
    `cosign verify-blob` with the pinned identity on every bundle. Only a
    cosign must be v3.0.6, and once per run it must verify the in-repo goreleaser
@@ -279,7 +377,9 @@ Each run:
    history) that changes only `index.json`, `index.json.bundle`,
    `tools/legacy_placeholder_bundles.txt` and `artifacts/*.yurtpkg.bundle`
    (regular files; bundles added or changed, never deleted), and adds only
-   copies of `packages/<name>.json` under `packages/by-hash/`. It then fetches
+   copies of `packages/<name>.json` under `packages/by-hash/` and the new
+   `index.json.bundle` under `index-bundles/`, named by the sha256 of the new
+   `index.json`. It then fetches
    `main`: if another writer has changed the index, a bundle, `packages/`,
    `artifacts/` or the legacy list since `sign`'s checkout, it fails (the next
    run signs the new state). Otherwise it rebases and pushes with the writer
@@ -314,13 +414,18 @@ unsigned archives allowed are:
 The check also requires every copy that a signed index named to stay unchanged: a
 client may still hold that index. Never delete one, not even to remove a package:
 for that, delete `packages/<name>.json` and the package's archives and bundles.
-Until the next `Release` the old index still offers it, with a 404 archive.
+Until the next `Release` the old index still offers it, with a 404 archive. Never
+publish a removed version again: its numbers would start over, and the mirror
+keeps the old archives and refuses other bytes under their names.
+
+Every bundle in `index-bundles/` must be the signature of the signed index it is
+named after. One may be deleted once no client accepts its index (37 days).
 
 A publish or a yank reaches clients only with the next `Release`. Nothing
 starts one after a pull request, so dispatch `Release` once a yank has merged.
 For a few minutes after a `Release`, caches can serve the new index with the
-old signature, or the reverse; `pkg update` then fails, and a later retry works
-([yurt-pkg#117](https://github.com/YurtOS/yurt-pkg/issues/117)).
+old `index.json.bundle`, or the reverse. A `pkg` that does not ask for the
+hash-named signature then fails to update, and a later retry works.
 
 The checker requires the Rekor v1 log entry (`hashedrekord` 0.0.1) that cosign
 v3.0.6 writes on public-good today. If Sigstore moves signing to Rekor v2,
@@ -339,30 +444,118 @@ Python, no pip, no cosign and no code from this repository.
 A push made with an app token triggers other workflows, so CI runs on
 `Release` commits too.
 
+A push to `main` that changes only `artifacts/`, `packages/`, `index-bundles/` and
+the signed index runs only the tests that read them, plus the `bundles` job.
+Everything else runs all tests, a re-run of such a push included.
+`tools/ci_tests.py` decides, and names those tests.
+
+## The mirror
+
+`https://packages.yurtos.com` serves a copy of this repository from the Cloudflare
+R2 bucket `yurt-packages`. GitHub stays the source: the mirror signs nothing, and
+a client checks the same signatures on both.
+
+`Mirror to R2` (`.github/workflows/mirror.yml`) runs `tools/r2_mirror.py` on the
+current `main` after each successful `Release`, every day at 06:43 UTC, and by
+manual dispatch on `main`. One run at a time. The script:
+
+- lists the bucket (one request per 1000 files) and uploads only files that are
+  missing or whose size or MD5 differs;
+- uploads in this order: archives, their bundles, `packages/by-hash/`,
+  `index-bundles/`, `packages/*.json`, `index.json.bundle`, and `index.json` last.
+  So every file an index names is there before the index is;
+- tries a short failure again, and stops at any other error;
+- refuses to replace an `index.json` whose `index_version` is the same or higher.
+  Each upload also succeeds only if the object is still the one that was listed;
+- refuses to replace an archive or a hash-named file: browsers keep those for a
+  year (`Cache-Control: public, max-age=31536000, immutable`). Everything else,
+  archive bundles included, gets `no-cache`;
+- deletes nothing. A file removed here stays on the mirror until the owner deletes
+  it in the bucket. If it has to go, for example for its license, delete it there
+  too.
+
+The wheels that pip installs go there too ([Python wheels](#python-wheels)). `dist/`
+is not mirrored.
+
+**A half-updated index.** `index.json.bundle` and `index.json` are two uploads, so
+for a moment (or until the next run, if the second one fails) the mirror has the new
+signature with the old index. Nothing unsigned can get in. What a client sees:
+
+- `pkg` built from yurt-pkg `960e07e` (2026-12-26) or later, and the playground,
+  take the signature from `index-bundles/<sha256 of index.json>.bundle`. That file is
+  uploaded before the index and never changes, so they are not affected.
+- An older `pkg` reads `index.json.bundle`, and the signature does not match:
+  `pkg update` fails, installs nothing, and works again after the second upload.
+
+### Mirror setup
+
+The owner does this once:
+
+1. Create the bucket `yurt-packages`, connect `packages.yurtos.com` to it, and allow
+   `GET` and `HEAD` from any origin in its CORS policy.
+2. Create an R2 API token with "Object Read & Write" for this bucket only.
+3. Under Settings > Environments, create `r2-mirror`, with deployment branches set
+   to `main` only, and set these secrets in it: `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`
+   and `R2_SECRET_ACCESS_KEY`. Keep no copy of them among the repository's secrets.
+   Until all three are set, a run ends green with the notice "The mirror is not set
+   up".
+4. Dispatch `Mirror to R2` on `main`. The first run uploads everything (about
+   2.8 GB). Then compare `https://packages.yurtos.com/index.json` with the one here.
+
+The environment is what keeps the key on `main`: any branch's workflow can read a
+repository secret, but not one in `r2-mirror`. The token's narrow scope limits what a
+leaked key gives, and the signatures still protect clients.
+
+### When a mirror run fails
+
+Clients can still use GitHub, and the mirror keeps serving what it has. Nothing has
+to be undone: run the workflow again, or wait for the daily run. It continues where
+the failed one stopped. If it fails again, the last line of the log says why.
+The packages go up before the wheels, so a failure in the wheel steps holds up only
+the wheels: repair or delete the newest `wheelhouse-3.14-M` release. The reasons:
+
+- `403` or `401`: the token is wrong, expired, or not for this bucket. Make a new
+  one and set the two key secrets again.
+- `has other bytes in the bucket`: someone changed an archive or a hash-named file.
+  Find out which copy is right first. If it is the one here, delete the object in the
+  bucket, purge its URL from Cloudflare's cache, and run again.
+- `the mirror already has another index.json`: the bucket's index is as new as
+  `main`'s or newer. This should not happen, so find out who wrote it. If `main` is
+  right, delete `index.json` in the bucket and run again.
+- `changed in the bucket during this run`: something else wrote to the bucket. Run
+  again.
+- `index.json.bundle is not the signature`, `is missing`, `is not a regular file`
+  or `does not have the sha256`: `main` itself is damaged. Fix it here; `CI` should
+  be failing too.
+
+The index expires if the mirror stops being updated: clients reject one more than
+37 days old. GitHub can disable the daily schedule of a quiet repository (see
+[Signing](#signing)); check with `gh workflow view mirror.yml`.
+
 ## Python wheels
 
-pip in a Yurt sandbox finds `linux_wasm32` wheels here, because PyPI has none:
-the python package's `/etc/pip.conf` (from the first build after `yurt_8` on) names
-`https://yurtos.github.io/yurt-packages/wheels/yurt_N/` in `find-links`, with
-its own build as `yurt_N` (extensions link against that build's interpreter).
-Each such page links to the wheels, with their sha256, of the newest release
-`wheelhouse-yurt_N-M` in this repository. pip downloads a wheel only when it
-installs it, and ignores a page that does not exist yet.
+PyPI has no `linux_wasm32` wheels, so the python package's `/etc/pip.conf` names
+`https://packages.yurtos.com/wheels/3.14/index.html` in `find-links`. R2 does not
+serve `index.html` for a folder, so the address has the file name. The page links to
+the wheels of the newest release `wheelhouse-3.14-M` in this repository, with their
+sha256. A wheel is for a Python version, not for one build of the python package: a
+new build uses the wheels already there. Install and use them on it before it is
+published.
 
 To publish, run the manual `Publish Wheelhouse` workflow on `main` with the tag
-of a YurtOS/yurt-pypi release. It checks that release's archive against its
-manifest, creates the release of the same tag here with the wheels as assets,
-and dispatches `pages.yml`, which writes the pages from the releases
-(`tools/wheelhouse.py`). A tag that is already released is refused: publish
-changed wheels as the next `M`. The build tools of a yurt-pypi release (cmake,
-ninja, patchelf) are not published by it.
+of a YurtOS/yurt-pypi release, whose gate installed and used each wheel. It checks
+that release's archive against its manifest, creates the release of the same tag here
+with the wheels as assets, and dispatches `Mirror to R2`, which writes the page
+(`tools/wheelhouse.py`) and uploads the wheels before it. A tag that is already
+released is refused: publish changed wheels as the next `M`. The build tools of a
+yurt-pypi release (cmake, ninja, patchelf) are not published by it.
 
 - `PACKAGE_READ_TOKEN` must also have Contents: read on yurt-pypi.
-- If the release was made but the last step failed, dispatch `pages.yml`.
-- Every Pages deploy, the rustup dist's included, stops when the
-  newest `wheelhouse-*` release of a build is without wheels or with a wheel that has no sha256, and the live site
-  stays as it was. `Publish Wheelhouse` cannot make such a release; repair or
-  delete one made by hand.
+- If the release was made but the last step failed, dispatch `mirror.yml`.
+- The Pythons published up to `yurt_12` read
+  `https://yurtos.github.io/yurt-packages/wheels/yurt_N/`. `pages/` keeps those pages
+  as they were on 2026-12-31. Delete it, and the step in `pages.yml` that copies it,
+  when a train has shipped a newer Python.
 - yurt-pypi is private, and this makes its wheels public. A wheel under the
   GPL needs its source published too.
 
@@ -456,6 +649,8 @@ with the same app: `Release`'s `push` (see [Signing](#signing)), and
 - Tooling code in `emit` and `check` runs on the runner as the runner user.
   It can act with that job's Actions runtime token, and a dispatch on `main`
   writes cache entries scoped to `main`.
+- `test-packages.yml` caches its host tools (key `test-packages`), which no
+  other workflow reads.
 - `publish-package.yml`'s `build` job restores and saves its own cache
   (`Swatinem/rust-cache`, key `publish-package-build`), with read-only
   credentials. Its `publish` job restores no cache and runs yurt-repo-ci from
