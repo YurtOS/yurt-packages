@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "index_version": 279,
-  "generated_at": "2027-01-01T16:20:37Z",
-  "expires_at": "2027-01-08T16:20:37Z",
+  "index_version": 280,
+  "generated_at": "2027-01-01T17:00:10Z",
+  "expires_at": "2027-01-08T17:00:10Z",
   "packages": {
     "bash": {
       "sha256": "7da78b810e8b62f2b81584577e08087314dabdbb94b3e82bff1b96f6d8a6f8f9",
@@ -155,9 +155,9 @@
       "url": "packages/by-hash/7aa3064bdedd67ba2e3415b360e4d13a6ba3c9203acce60876752f2a655a5676.json"
     },
     "node": {
-      "sha256": "27a67f687050e882b1b10e3a676819c18f2a80369671003dc3bfbd1848eb29ff",
-      "size": 4397,
-      "url": "packages/by-hash/27a67f687050e882b1b10e3a676819c18f2a80369671003dc3bfbd1848eb29ff.json"
+      "sha256": "bcdcd0da5da2b1cd7ddd36ccf55c634211d9ebad12e44ed10c3f8f1976090c6e",
+      "size": 4947,
+      "url": "packages/by-hash/bcdcd0da5da2b1cd7ddd36ccf55c634211d9ebad12e44ed10c3f8f1976090c6e.json"
     },
     "numpy": {
       "sha256": "713bc5c1124c90b0f9ae3b68866d9fcbfe4cd4ca4f3ebcc8e2bbd98d23fe454d",
