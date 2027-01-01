@@ -57,6 +57,8 @@ on:
           - eudev
           - tzdata
           - python-build-tools
+          - cmake
+          - libomp
           - rust
           - list
       packages:
@@ -619,9 +621,9 @@ jobs:
           YURTOS_X86_SOURCE: ${{ github.workspace }}/sources/yurtos-x86
           YURT_TOOLCHAIN_SOURCE: ${{ github.workspace }}/sources/yurt-toolchain
           HOST_PYTHON: ${{ steps.host-python.outputs.python-path }}
-          # Node, yurt-sdk-libs, Clang, Flang, Rust and python-build-tools fetch pinned releases from private producer
+          # Node, yurt-sdk-libs, Clang, Flang, Rust, cmake and python-build-tools fetch pinned releases from private producer
           # repositories with gh. Only these builds get the read token in their environment.
-          GH_TOKEN: ${{ contains(fromJSON('["node", "yurt-sdk-libs", "clang", "flang", "compiler-set", "python-build-tools", "rust"]'), matrix.package) && secrets.PACKAGE_READ_TOKEN || '' }}
+          GH_TOKEN: ${{ contains(fromJSON('["node", "yurt-sdk-libs", "clang", "flang", "compiler-set", "python-build-tools", "cmake", "rust"]'), matrix.package) && secrets.PACKAGE_READ_TOKEN || '' }}
         run: |
           set -euxo pipefail
           for port in $PACKAGES; do

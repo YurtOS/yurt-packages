@@ -12,8 +12,8 @@
 #   in_package  the package carries this source itself, at these paths
 
 no_copyleft = [
-  "binaryen", "btop", "clang", "curl", "curl-dev", "file", "flang", "glow", "go", "jq", "lazygit",
-  "libffi", "libpq", "mkpdf", "ncurses", "numpy", "openssl", "openssl-dev", "pkg", "pkgconf", "python-dev",
+  "binaryen", "btop", "clang", "cmake", "curl", "curl-dev", "file", "flang", "glow", "go", "jq", "lazygit",
+  "libffi", "libomp", "libpq", "mkpdf", "ncurses", "numpy", "openssl", "openssl-dev", "pkg", "pkgconf", "python-dev",
   "reference-lapack", "sqlite", "tini", "tzdata", "xz", "yurt-wasm-postlink", "zlib", "zsh", "zstd",
 ]
 
