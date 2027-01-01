@@ -1,0 +1,19 @@
+{
+  "name": "libomp",
+  "versions": [
+    {
+      "version": "23.1.7",
+      "build": "yurt_0",
+      "url": "artifacts/libomp/23.1.7/libomp-23.1.7-yurt_0.yurtpkg",
+      "sha256": "674e6f69a0329554d86e70e770c15515831be608be610acea1c72c7acfd5a94f",
+      "size": 538546,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false,
+      "ports_commit": "a1179c8121df0358d63158e274c9076062582dff"
+    }
+  ]
+}
