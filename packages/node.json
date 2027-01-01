@@ -117,6 +117,20 @@
       },
       "depends": [],
       "yanked": false
+    },
+    {
+      "version": "22.23.3",
+      "build": "yurt_9",
+      "url": "artifacts/node/22.23.3/node-22.23.3-yurt_9.yurtpkg",
+      "sha256": "db8672f2ce7cbbf4e25acbc95a8709ee5ee968bd514215f5a62aae4e4774eeb3",
+      "size": 21225800,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false,
+      "ports_commit": "3e8480ce7d6659e18f79a3a247e1d87367fdc191"
     }
   ]
 }
