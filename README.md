@@ -285,6 +285,11 @@ Notes:
   of the private YurtOS/yurt-pypi, which its port fetches with `gh` using
   `PACKAGE_READ_TOKEN`. `python-dev` depends on it, so publish it before the
   first Python set built from a yurt-ports commit with that dependency.
+- `cmake` packs the program from the cmake wheel that `python-build-tools`
+  pins, fetched the same way. Nothing is compiled.
+- `libomp` is LLVM's OpenMP runtime: `libomp.a` for programs, `libomp.so` for
+  extension modules, and `omp.h`. Publish it before a `clang` that links it for
+  `-fopenmp`.
 - `clang` depends on `yurt-wasm-postlink`, and both on `binaryen`. Publish
   `binaryen`, then `yurt-wasm-postlink`, before a `clang` that needs new versions
   of them: an unpinned `pkg install` passes over a release whose dependencies are
