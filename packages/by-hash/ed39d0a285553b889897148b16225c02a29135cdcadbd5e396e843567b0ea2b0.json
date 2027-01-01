@@ -1,0 +1,24 @@
+{
+  "name": "cmake",
+  "versions": [
+    {
+      "version": "4.5.1",
+      "build": "yurt_0",
+      "url": "artifacts/cmake/4.5.1/cmake-4.5.1-yurt_0.yurtpkg",
+      "sha256": "08eea54fa44929a9179aff53b8a393bd29ce23609e299fdf6e41a6aa32b2456b",
+      "size": 10442958,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [
+        {
+          "name": "make",
+          "req": "^4.4"
+        }
+      ],
+      "yanked": false,
+      "ports_commit": "a1179c8121df0358d63158e274c9076062582dff"
+    }
+  ]
+}

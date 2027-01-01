@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "index_version": 278,
-  "generated_at": "2027-01-01T14:40:03Z",
-  "expires_at": "2027-01-08T14:40:03Z",
+  "index_version": 279,
+  "generated_at": "2027-01-01T16:20:37Z",
+  "expires_at": "2027-01-08T16:20:37Z",
   "packages": {
     "bash": {
       "sha256": "7da78b810e8b62f2b81584577e08087314dabdbb94b3e82bff1b96f6d8a6f8f9",
@@ -33,6 +33,11 @@
       "sha256": "17198cffaf845246d51cf80db81c965126e68e39d79b2168a37c0377eb273a76",
       "size": 4421,
       "url": "packages/by-hash/17198cffaf845246d51cf80db81c965126e68e39d79b2168a37c0377eb273a76.json"
+    },
+    "cmake": {
+      "sha256": "ed39d0a285553b889897148b16225c02a29135cdcadbd5e396e843567b0ea2b0",
+      "size": 665,
+      "url": "packages/by-hash/ed39d0a285553b889897148b16225c02a29135cdcadbd5e396e843567b0ea2b0.json"
     },
     "curl-dev": {
       "sha256": "a3f0a7b23a6ff3339f694aa618e3e96e303d9a19268e8b0c147fd3fcab4f9b37",
@@ -118,6 +123,11 @@
       "sha256": "a6c015dc23697df3fb441496ea9d91fed349a1c1c4aa78c7b51cc11b02a6e1ee",
       "size": 610,
       "url": "packages/by-hash/a6c015dc23697df3fb441496ea9d91fed349a1c1c4aa78c7b51cc11b02a6e1ee.json"
+    },
+    "libomp": {
+      "sha256": "577b82a39fe34414d202a71ba5e9e7dc09a77bc6703bce0fa76f8726a45eef30",
+      "size": 592,
+      "url": "packages/by-hash/577b82a39fe34414d202a71ba5e9e7dc09a77bc6703bce0fa76f8726a45eef30.json"
     },
     "libpq": {
       "sha256": "c4ef63275cc39457d2803b796d7f869e1a53bd84333c1b052f83816d8abd4d2b",
