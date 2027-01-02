@@ -39,6 +39,20 @@
       },
       "depends": [],
       "yanked": false
+    },
+    {
+      "version": "5.3.20",
+      "build": "yurt_3",
+      "url": "artifacts/bash/5.3.20/bash-5.3.20-yurt_3.yurtpkg",
+      "sha256": "0a177ba8f0a987e628a4706c6d03ea91f636c8451142027ff17b309071d4bec3",
+      "size": 987728,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false,
+      "ports_commit": "1e90461a74f718f13f4d2d4af13a0334439b58a0"
     }
   ]
 }
