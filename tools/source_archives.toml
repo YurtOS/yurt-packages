@@ -14,7 +14,7 @@
 no_copyleft = [
   "binaryen", "btop", "clang", "cmake", "curl", "curl-dev", "file", "flang", "glow", "go", "jq", "lazygit",
   "libffi", "libjpeg-turbo", "libomp", "libpq", "mkpdf", "ncurses", "numpy", "openssl", "openssl-dev", "pkg", "pkgconf", "python-dev",
-  "reference-lapack", "sqlite", "tini", "tzdata", "xz", "yurt-wasm-postlink", "zlib", "zsh", "zstd",
+  "reference-lapack", "shadow", "sqlite", "tini", "tzdata", "xz", "yurt-wasm-postlink", "zlib", "zsh", "zstd",
 ]
 
 [bash]

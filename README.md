@@ -290,6 +290,9 @@ Notes:
 - `libomp` is LLVM's OpenMP runtime: `libomp.a` for programs, `libomp.so` for
   extension modules, and `omp.h`. Publish it before a `clang` that links it for
   `-fopenmp`.
+- `shadow` has `useradd`, `usermod`, `userdel`, `groupadd`, `groupmod`,
+  `groupdel` and `nologin`, built without the suite's two GPL programs (`su`
+  and `vipw`).
 - `clang` depends on `yurt-wasm-postlink`, and both on `binaryen`. Publish
   `binaryen`, then `yurt-wasm-postlink`, before a `clang` that needs new versions
   of them: an unpinned `pkg install` passes over a release whose dependencies are

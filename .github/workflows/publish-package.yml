@@ -60,6 +60,7 @@ on:
           - python-build-tools
           - cmake
           - libomp
+          - shadow
           - rust
           - list
       packages:
