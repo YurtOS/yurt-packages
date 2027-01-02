@@ -54,6 +54,25 @@
         }
       ],
       "yanked": false
+    },
+    {
+      "version": "0.0.1",
+      "build": "yurt_3",
+      "url": "artifacts/yurt-wasm-postlink/0.0.1/yurt-wasm-postlink-0.0.1-yurt_3.yurtpkg",
+      "sha256": "44972ae396e6c4f687e0db2bebdf27b11a9ce645349fd0a706d0df9e550ee3d5",
+      "size": 2370798,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [
+        {
+          "name": "binaryen",
+          "req": "^132.0.0"
+        }
+      ],
+      "yanked": false,
+      "ports_commit": "1e90461a74f718f13f4d2d4af13a0334439b58a0"
     }
   ]
 }
