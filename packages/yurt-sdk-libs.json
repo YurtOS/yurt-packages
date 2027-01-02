@@ -1,0 +1,19 @@
+{
+  "name": "yurt-sdk-libs",
+  "versions": [
+    {
+      "version": "0.0.67",
+      "build": "yurt_0",
+      "url": "artifacts/yurt-sdk-libs/0.0.67/yurt-sdk-libs-0.0.67-yurt_0.yurtpkg",
+      "sha256": "de0979867e98114bf8a7a0a44efdb740adf012ac00ab2d81b31a0d354069bb2b",
+      "size": 6766908,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false,
+      "ports_commit": "7dd2bad8a8357fa37d3026c78437251d6d281fe9"
+    }
+  ]
+}
