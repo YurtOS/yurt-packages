@@ -1,0 +1,45 @@
+{
+  "name": "python-browser",
+  "versions": [
+    {
+      "version": "3.14.7",
+      "build": "yurt_11",
+      "url": "artifacts/python-browser/3.14.7/python-browser-3.14.7-yurt_11.yurtpkg",
+      "sha256": "f36642aa5c9c367af6f1bcb2af57d8902459875b2a35da4ff7664a96fdcd10bf",
+      "size": 13940165,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false
+    },
+    {
+      "version": "3.14.7",
+      "build": "yurt_12",
+      "url": "artifacts/python-browser/3.14.7/python-browser-3.14.7-yurt_12.yurtpkg",
+      "sha256": "edbfde4dde95fce59d604d79c76996cb3fea6faf9667df40d304ccc58e0d38cb",
+      "size": 13984154,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false
+    },
+    {
+      "version": "3.14.7",
+      "build": "yurt_13",
+      "url": "artifacts/python-browser/3.14.7/python-browser-3.14.7-yurt_13.yurtpkg",
+      "sha256": "1699c4a17841bd602190c11a993fc31418fd686d0b4d5c236c6b65a8cb19f104",
+      "size": 14893593,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false,
+      "ports_commit": "7dd2bad8a8357fa37d3026c78437251d6d281fe9"
+    }
+  ]
+}

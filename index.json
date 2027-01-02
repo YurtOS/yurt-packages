@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "index_version": 285,
-  "generated_at": "2027-01-02T07:19:35Z",
-  "expires_at": "2027-01-09T07:19:35Z",
+  "index_version": 286,
+  "generated_at": "2027-01-02T08:35:57Z",
+  "expires_at": "2027-01-09T08:35:57Z",
   "packages": {
     "bash": {
       "sha256": "eff9f46dccc231dba6ff78271e733877320e4d065602f3e5e61eb61de0ca95bc",
@@ -100,9 +100,9 @@
       "url": "packages/by-hash/4f1bba66eeb90195d37a15c436fd96743ca93a54416b96d6223784aa30e8657b.json"
     },
     "jupyter-kernel": {
-      "sha256": "e7e4684eeedaca61466edcfc48d7ea846c4fcf43a5eed4e101310646daafd4fb",
-      "size": 9359,
-      "url": "packages/by-hash/e7e4684eeedaca61466edcfc48d7ea846c4fcf43a5eed4e101310646daafd4fb.json"
+      "sha256": "0905fc8829272a391cf7dbc867b17083f8cf12447704e2c4e6fffef398060b97",
+      "size": 10148,
+      "url": "packages/by-hash/0905fc8829272a391cf7dbc867b17083f8cf12447704e2c4e6fffef398060b97.json"
     },
     "lazygit": {
       "sha256": "1929d64329719464858d183ba416162c3fce3622afbb2532cbf5c620b170067f",
@@ -160,9 +160,9 @@
       "url": "packages/by-hash/bcdcd0da5da2b1cd7ddd36ccf55c634211d9ebad12e44ed10c3f8f1976090c6e.json"
     },
     "numpy": {
-      "sha256": "713bc5c1124c90b0f9ae3b68866d9fcbfe4cd4ca4f3ebcc8e2bbd98d23fe454d",
-      "size": 7315,
-      "url": "packages/by-hash/713bc5c1124c90b0f9ae3b68866d9fcbfe4cd4ca4f3ebcc8e2bbd98d23fe454d.json"
+      "sha256": "2993ab41ebd988cf083803aa07cc11e3d9f14b98493f1ea291630b50589c593b",
+      "size": 7942,
+      "url": "packages/by-hash/2993ab41ebd988cf083803aa07cc11e3d9f14b98493f1ea291630b50589c593b.json"
     },
     "openssl": {
       "sha256": "8ac397bf96d75a75253a17236d971e1b5820198d4de35ffab5a6ead9d635d0d8",
@@ -195,14 +195,14 @@
       "url": "packages/by-hash/94bc16d2e2af10baa3bf80ada14902434223f5e74366027db4c01372ffe1b44e.json"
     },
     "python": {
-      "sha256": "205a4b6f884fa9092ed95908b09759c3520a47130a54347c7750d7a1f7042df9",
-      "size": 8428,
-      "url": "packages/by-hash/205a4b6f884fa9092ed95908b09759c3520a47130a54347c7750d7a1f7042df9.json"
+      "sha256": "8869b78df81225f3072edcd8349ca3ee3833fea6bda829ebad605c1f2c1b65d2",
+      "size": 9146,
+      "url": "packages/by-hash/8869b78df81225f3072edcd8349ca3ee3833fea6bda829ebad605c1f2c1b65d2.json"
     },
     "python-browser": {
-      "sha256": "5b24d85b914929e1a706ee4eda48e684eafcb40222890d5440bfe1ef9cd9a09d",
-      "size": 1057,
-      "url": "packages/by-hash/5b24d85b914929e1a706ee4eda48e684eafcb40222890d5440bfe1ef9cd9a09d.json"
+      "sha256": "f6bf264c53c0f0d0d98cfc20e38e02da9db1c758120c82a1215c81877b1294b5",
+      "size": 1626,
+      "url": "packages/by-hash/f6bf264c53c0f0d0d98cfc20e38e02da9db1c758120c82a1215c81877b1294b5.json"
     },
     "python-build-tools": {
       "sha256": "bd1fa0d852a80d8903600301dbda82d746f1e9d05f852b960bfe235786a1f7e6",
@@ -210,19 +210,19 @@
       "url": "packages/by-hash/bd1fa0d852a80d8903600301dbda82d746f1e9d05f852b960bfe235786a1f7e6.json"
     },
     "python-dev": {
-      "sha256": "80481b3d154bd5f0a1eed587778f37bb79220bf024c7bfcdf0fbb20cfdf3dff5",
-      "size": 9667,
-      "url": "packages/by-hash/80481b3d154bd5f0a1eed587778f37bb79220bf024c7bfcdf0fbb20cfdf3dff5.json"
+      "sha256": "59200729ab89b489c50ae8e701b31be6c95a173b78b655bb51c98b13db14a49b",
+      "size": 10619,
+      "url": "packages/by-hash/59200729ab89b489c50ae8e701b31be6c95a173b78b655bb51c98b13db14a49b.json"
     },
     "python-seal": {
-      "sha256": "0724d79d915d0da45113fb7aa754fc6842004b54034e7c455f8bc5bc65a9e118",
-      "size": 6488,
-      "url": "packages/by-hash/0724d79d915d0da45113fb7aa754fc6842004b54034e7c455f8bc5bc65a9e118.json"
+      "sha256": "72551f8af770b29b34556f86304d0ee74c2e49d18c984ac4ade042866a287cdc",
+      "size": 7051,
+      "url": "packages/by-hash/72551f8af770b29b34556f86304d0ee74c2e49d18c984ac4ade042866a287cdc.json"
     },
     "pyzmq": {
-      "sha256": "0d87f0ab0c01ce87d0544b24a96794f274e53aa4097993e03a0efca6cecce7d7",
-      "size": 7328,
-      "url": "packages/by-hash/0d87f0ab0c01ce87d0544b24a96794f274e53aa4097993e03a0efca6cecce7d7.json"
+      "sha256": "5fa237fdf305b72c7afbf6e05e71225ecb780f13b1da5e99ffec4235cb12e3ad",
+      "size": 7956,
+      "url": "packages/by-hash/5fa237fdf305b72c7afbf6e05e71225ecb780f13b1da5e99ffec4235cb12e3ad.json"
     },
     "reference-lapack": {
       "sha256": "82e0f8a2725a710cde4979cd8c4146d63df0c70905e6e1426b51d85522f65c53",
