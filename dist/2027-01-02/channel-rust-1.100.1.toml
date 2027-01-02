@@ -1,0 +1,85 @@
+manifest-version = "2"
+date = "2027-01-02"
+
+[pkg.rust]
+version = "1.100.1 (yurt 0.0.15)"
+
+[pkg.rust.target.aarch64-apple-darwin]
+available = true
+components = [{ pkg = "rustc", target = "aarch64-apple-darwin" }, { pkg = "cargo", target = "aarch64-apple-darwin" }, { pkg = "rust-std", target = "aarch64-apple-darwin" }]
+extensions = [{ pkg = "rust-std", target = "wasm32-yurt-linux-musl" }]
+
+[pkg.rust.target.x86_64-unknown-linux-gnu]
+available = true
+components = [{ pkg = "rustc", target = "x86_64-unknown-linux-gnu" }, { pkg = "cargo", target = "x86_64-unknown-linux-gnu" }, { pkg = "rust-std", target = "x86_64-unknown-linux-gnu" }]
+extensions = [{ pkg = "rust-std", target = "wasm32-yurt-linux-musl" }]
+
+[pkg.rust.target.aarch64-unknown-linux-gnu]
+available = true
+components = [{ pkg = "rustc", target = "aarch64-unknown-linux-gnu" }, { pkg = "cargo", target = "aarch64-unknown-linux-gnu" }, { pkg = "rust-std", target = "aarch64-unknown-linux-gnu" }]
+extensions = [{ pkg = "rust-std", target = "wasm32-yurt-linux-musl" }]
+
+[pkg.rustc]
+version = "1.100.1 (yurt 0.0.15)"
+
+[pkg.rustc.target.aarch64-apple-darwin]
+available = true
+url = "https://github.com/YurtOS/yurt-packages/releases/download/rustup-1.100.1-2027-01-02/rustc-1.100.1-aarch64-apple-darwin.tar.gz"
+hash = "686717d88c70d877689c496e06c98ad81df3216576cfb6dc23563f1051f0ac32"
+
+[pkg.rustc.target.x86_64-unknown-linux-gnu]
+available = true
+url = "https://github.com/YurtOS/yurt-packages/releases/download/rustup-1.100.1-2027-01-02/rustc-1.100.1-x86_64-unknown-linux-gnu.tar.gz"
+hash = "8042cf2fc530d3063601eea2c2a9a8349b7889fc9f17ec9ed1016655c2d11cdf"
+
+[pkg.rustc.target.aarch64-unknown-linux-gnu]
+available = true
+url = "https://github.com/YurtOS/yurt-packages/releases/download/rustup-1.100.1-2027-01-02/rustc-1.100.1-aarch64-unknown-linux-gnu.tar.gz"
+hash = "c58a861f98f1af91a4dce76660445e2bc05d09a526829754b7cf6400ad7d58b0"
+
+[pkg.cargo]
+version = "1.100.1 (yurt 0.0.15)"
+
+[pkg.cargo.target.aarch64-apple-darwin]
+available = true
+url = "https://github.com/YurtOS/yurt-packages/releases/download/rustup-1.100.1-2027-01-02/cargo-1.100.1-aarch64-apple-darwin.tar.gz"
+hash = "5f7244c71763a2124e4c6db72caf6e63c76f3d8c5d90a5e95654d77aea9f8071"
+
+[pkg.cargo.target.x86_64-unknown-linux-gnu]
+available = true
+url = "https://github.com/YurtOS/yurt-packages/releases/download/rustup-1.100.1-2027-01-02/cargo-1.100.1-x86_64-unknown-linux-gnu.tar.gz"
+hash = "cf1b2b4a3cb67242d0015b3289c01818bea290c75b1530dff2a13a6918adbcf1"
+
+[pkg.cargo.target.aarch64-unknown-linux-gnu]
+available = true
+url = "https://github.com/YurtOS/yurt-packages/releases/download/rustup-1.100.1-2027-01-02/cargo-1.100.1-aarch64-unknown-linux-gnu.tar.gz"
+hash = "e2ae623de9c208784a2220a8f3b6fe704621e5ba7b4dc2f106c32bd9be428214"
+
+[pkg.rust-std]
+version = "1.100.1 (yurt 0.0.15)"
+
+[pkg.rust-std.target.aarch64-apple-darwin]
+available = true
+url = "https://github.com/YurtOS/yurt-packages/releases/download/rustup-1.100.1-2027-01-02/rust-std-1.100.1-aarch64-apple-darwin.tar.gz"
+hash = "5f5135b059ca1707deb00a9507e770851b6a5497541d910a555ed06c7bbf1319"
+
+[pkg.rust-std.target.x86_64-unknown-linux-gnu]
+available = true
+url = "https://github.com/YurtOS/yurt-packages/releases/download/rustup-1.100.1-2027-01-02/rust-std-1.100.1-x86_64-unknown-linux-gnu.tar.gz"
+hash = "ab7cff5771d7bc50c5d31af6c761a8ba7322490696d86c6872c448a89a89025e"
+
+[pkg.rust-std.target.wasm32-yurt-linux-musl]
+available = true
+url = "https://github.com/YurtOS/yurt-packages/releases/download/rustup-1.100.1-2027-01-02/rust-std-1.100.1-wasm32-yurt-linux-musl.tar.gz"
+hash = "254d9dda2a8057a0eacb67af73651d872d4c874e6392e3fce9d561fa458cd632"
+
+[pkg.rust-std.target.aarch64-unknown-linux-gnu]
+available = true
+url = "https://github.com/YurtOS/yurt-packages/releases/download/rustup-1.100.1-2027-01-02/rust-std-1.100.1-aarch64-unknown-linux-gnu.tar.gz"
+hash = "dd7517809cef424197df614aa22caf12130fae023153f136b1a45b553fbbc4e2"
+
+[renames]
+
+[profiles]
+minimal = ["rustc", "cargo", "rust-std"]
+default = ["rustc", "cargo", "rust-std"]

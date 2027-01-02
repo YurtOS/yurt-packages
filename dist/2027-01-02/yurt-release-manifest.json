@@ -1,0 +1,61 @@
+{
+  "archives": {
+    "aarch64-apple-darwin": {
+      "extraction_root": "yurt-rust-1.100.1-aarch64-apple-darwin",
+      "host": "aarch64-apple-darwin",
+      "kind": "hosted",
+      "name": "rust_1.100.1-0.0.15-darwin-arm64.tar.gz",
+      "sha256": "5a5583204140aa46b1a3b1f018e4ff610a675e550868eb64974161c1da4f0045",
+      "size": 248517454
+    },
+    "aarch64-unknown-linux-gnu": {
+      "extraction_root": "yurt-rust-1.100.1-aarch64-unknown-linux-gnu",
+      "host": "aarch64-unknown-linux-gnu",
+      "kind": "hosted",
+      "name": "rust_1.100.1-0.0.15-linux-arm64.tar.gz",
+      "sha256": "5d200a4916129f6be93d25f67faffd3fe4c5c705d860c9146867a1d0c0b8d562",
+      "size": 382866798
+    },
+    "x86_64-unknown-linux-gnu": {
+      "extraction_root": "yurt-rust-1.100.1-x86_64-unknown-linux-gnu",
+      "host": "x86_64-unknown-linux-gnu",
+      "kind": "hosted",
+      "name": "rust_1.100.1-0.0.15-linux-amd64.tar.gz",
+      "sha256": "4268564f0b79f5a1f61016674c4b814fcd0004654d61ad24252f4efda9a6ec7f",
+      "size": 423059993
+    }
+  },
+  "date": "2027-01-02",
+  "guest_sdks": {
+    "aarch64-apple-darwin": {
+      "candidate_revision": "94098776ea0952c79c3792f9b5e867b1517d32e3",
+      "candidate_run_id": 53153744714,
+      "candidate_version": "0.0.67",
+      "format": 2,
+      "manifest_host": "darwin-arm64",
+      "sdk_payload_sha256": "4a2a6683ed95f2df5e28b0d3c1bf537d75e821a5c7a78e8346dead11d51ffaec"
+    },
+    "aarch64-unknown-linux-gnu": {
+      "candidate_revision": "94098776ea0952c79c3792f9b5e867b1517d32e3",
+      "candidate_run_id": 53153744714,
+      "candidate_version": "0.0.67",
+      "format": 2,
+      "manifest_host": "linux-arm64",
+      "sdk_payload_sha256": "16d7de6c71de8f018afa9b7b3df3563950b904a85e8d4b08c16365e4e6f8a233"
+    },
+    "x86_64-unknown-linux-gnu": {
+      "candidate_revision": "94098776ea0952c79c3792f9b5e867b1517d32e3",
+      "candidate_run_id": 53153744714,
+      "candidate_version": "0.0.67",
+      "format": 2,
+      "manifest_host": "linux-x86_64",
+      "sdk_payload_sha256": "21d250b7834c1f91f59d7998a8204b4ac739f33e2bfc10de7de27eefb976a66f"
+    }
+  },
+  "producer_host": "x86_64-unknown-linux-gnu",
+  "release_tag": "rust-v1.100.1-0.0.15",
+  "revision": "0.0.15",
+  "rust_version": "1.100.1",
+  "source_git_revision": "abe7a2769ff510c7ce5cd3a8646c99f036ef0c16",
+  "tooling_sha": "abe7a2769ff510c7ce5cd3a8646c99f036ef0c16"
+}
