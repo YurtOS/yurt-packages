@@ -1,13 +1,13 @@
 {
   "schema": 1,
-  "index_version": 281,
-  "generated_at": "2027-01-02T05:02:13Z",
-  "expires_at": "2027-01-09T05:02:13Z",
+  "index_version": 282,
+  "generated_at": "2027-01-02T05:19:48Z",
+  "expires_at": "2027-01-09T05:19:48Z",
   "packages": {
     "bash": {
-      "sha256": "7da78b810e8b62f2b81584577e08087314dabdbb94b3e82bff1b96f6d8a6f8f9",
-      "size": 1478,
-      "url": "packages/by-hash/7da78b810e8b62f2b81584577e08087314dabdbb94b3e82bff1b96f6d8a6f8f9.json"
+      "sha256": "eff9f46dccc231dba6ff78271e733877320e4d065602f3e5e61eb61de0ca95bc",
+      "size": 2023,
+      "url": "packages/by-hash/eff9f46dccc231dba6ff78271e733877320e4d065602f3e5e61eb61de0ca95bc.json"
     },
     "binaryen": {
       "sha256": "d314dad4c2103e78943d57f95e19e74e2a5fdc03c869fc4895a6b2ef0cbd95b8",
@@ -20,9 +20,9 @@
       "url": "packages/by-hash/cfe05bf3feec0c456db1a38562ffed4d5a1575bb47ed17601f0785607c8c2211.json"
     },
     "busybox": {
-      "sha256": "255ddfdb92257ef2f0612472031799bf0ea4611a20fc2027c02e90cefd329010",
-      "size": 3438,
-      "url": "packages/by-hash/255ddfdb92257ef2f0612472031799bf0ea4611a20fc2027c02e90cefd329010.json"
+      "sha256": "9330c783ad7bb989e37135208fcbf239394c594cc7ad28397c2b5fdf0d6355ff",
+      "size": 3989,
+      "url": "packages/by-hash/9330c783ad7bb989e37135208fcbf239394c594cc7ad28397c2b5fdf0d6355ff.json"
     },
     "ca-certificates": {
       "sha256": "8e40103771b64950b29d62cd7f238a606d6e3acbd590e110b086e2b9cac3aba0",
@@ -80,9 +80,9 @@
       "url": "packages/by-hash/3a791da60850a88bd9a5f7cee55dbccad28c25b8315c27ac39df91c52ecbc1f3.json"
     },
     "git": {
-      "sha256": "428d4cc212d7c7bd6f395afd41343c59e9bbba6a90222529968ca1e4822a4398",
-      "size": 2905,
-      "url": "packages/by-hash/428d4cc212d7c7bd6f395afd41343c59e9bbba6a90222529968ca1e4822a4398.json"
+      "sha256": "5a89a31488d04147b13c0068f493522785e268ca4a354e040f02412d18af44d4",
+      "size": 3544,
+      "url": "packages/by-hash/5a89a31488d04147b13c0068f493522785e268ca4a354e040f02412d18af44d4.json"
     },
     "glow": {
       "sha256": "02882c26ef3a926d1e7acd35a324f17dba3e30b8a02524cbd98b08b457d093c2",
@@ -135,9 +135,9 @@
       "url": "packages/by-hash/c4ef63275cc39457d2803b796d7f869e1a53bd84333c1b052f83816d8abd4d2b.json"
     },
     "make": {
-      "sha256": "819fe4d5c2778dce243cd15d67f0c5d340ed1090f51e6cd33b2769fa91403aac",
-      "size": 2897,
-      "url": "packages/by-hash/819fe4d5c2778dce243cd15d67f0c5d340ed1090f51e6cd33b2769fa91403aac.json"
+      "sha256": "a38956d2a145bd657f0ca3766c453fa1a0460ae0bd1752aa981efe9d1133a1d8",
+      "size": 3439,
+      "url": "packages/by-hash/a38956d2a145bd657f0ca3766c453fa1a0460ae0bd1752aa981efe9d1133a1d8.json"
     },
     "mariadb-connector-c": {
       "sha256": "d0890e61e28b845e1db41c6688008c5e0e28962098612b6a5e3fde95f4a04996",
@@ -175,9 +175,9 @@
       "url": "packages/by-hash/8e4ffc2fb22e8a1d67055a6f4c671fe65dda43f97788278d981c31cd3fbbdc4d.json"
     },
     "perl": {
-      "sha256": "02060bed0d99062505e884a613bdbe940465d9c6d273eee21c6abab4bf5553bf",
-      "size": 2927,
-      "url": "packages/by-hash/02060bed0d99062505e884a613bdbe940465d9c6d273eee21c6abab4bf5553bf.json"
+      "sha256": "de9d6b9abcbf0b5fa4fd6c246bb641c15127187bda3ab65d7c541864c72bda76",
+      "size": 3474,
+      "url": "packages/by-hash/de9d6b9abcbf0b5fa4fd6c246bb641c15127187bda3ab65d7c541864c72bda76.json"
     },
     "pip": {
       "sha256": "52c512c1953f519f0ede8e71eb14706e85a429dbb233e813d68dced0b90d36fb",
@@ -245,9 +245,9 @@
       "url": "packages/by-hash/52a32a5384bfec4eb04a30cc9c7426724ee57baa5833a9c267565df3d1b355de.json"
     },
     "sqlite": {
-      "sha256": "f8406c0391cb64d41a4c423e6f066ed00b32b0029f6265b29294f2e8e0e6afb7",
-      "size": 2463,
-      "url": "packages/by-hash/f8406c0391cb64d41a4c423e6f066ed00b32b0029f6265b29294f2e8e0e6afb7.json"
+      "sha256": "66c47fdbc5b64e25c00387f51a52c9285d936c1a0d5dd9dd576e6532e0f7cbbd",
+      "size": 3013,
+      "url": "packages/by-hash/66c47fdbc5b64e25c00387f51a52c9285d936c1a0d5dd9dd576e6532e0f7cbbd.json"
     },
     "tini": {
       "sha256": "e0ac4cb8c9d1d20333822db58d23ca9bf0691c05481cd51bd9bd4d40af4ce7d4",
@@ -280,9 +280,9 @@
       "url": "packages/by-hash/861dc6ec6c69d52c986f22f67ee58e137278653ead0943e0d181c3a3ee171d60.json"
     },
     "zsh": {
-      "sha256": "5edbcf51819956dc7c3e6afdf129cc4aaee3f952ad9950ffa99f57b33dd9411e",
-      "size": 5024,
-      "url": "packages/by-hash/5edbcf51819956dc7c3e6afdf129cc4aaee3f952ad9950ffa99f57b33dd9411e.json"
+      "sha256": "043009630f570ee756b6d1b856ecf47c142f261ad4a5bf6437ab2c9b5cce92b9",
+      "size": 5644,
+      "url": "packages/by-hash/043009630f570ee756b6d1b856ecf47c142f261ad4a5bf6437ab2c9b5cce92b9.json"
     },
     "zstd": {
       "sha256": "1ef49d7a05418fab061efcee9a9bb6cab6f19554702211c424caca6b4fd6dad9",
