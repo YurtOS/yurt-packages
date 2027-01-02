@@ -169,6 +169,20 @@
       },
       "depends": [],
       "yanked": false
+    },
+    {
+      "version": "3.14.7",
+      "build": "yurt_13",
+      "url": "artifacts/python-seal/3.14.7/python-seal-3.14.7-yurt_13.yurtpkg",
+      "sha256": "363115e16bc0c9c1283df979307d92501acad67f67d25b3df525609f8d1797c6",
+      "size": 29866058,
+      "signing": {
+        "subject": "https://github.com/YurtOS/yurt-packages/.github/workflows/release.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com"
+      },
+      "depends": [],
+      "yanked": false,
+      "ports_commit": "7dd2bad8a8357fa37d3026c78437251d6d281fe9"
     }
   ]
 }
