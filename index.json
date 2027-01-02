@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "index_version": 283,
-  "generated_at": "2027-01-02T05:32:52Z",
-  "expires_at": "2027-01-09T05:32:52Z",
+  "index_version": 284,
+  "generated_at": "2027-01-02T06:32:25Z",
+  "expires_at": "2027-01-09T06:32:25Z",
   "packages": {
     "bash": {
       "sha256": "eff9f46dccc231dba6ff78271e733877320e4d065602f3e5e61eb61de0ca95bc",
@@ -30,9 +30,9 @@
       "url": "packages/by-hash/8e40103771b64950b29d62cd7f238a606d6e3acbd590e110b086e2b9cac3aba0.json"
     },
     "clang": {
-      "sha256": "17198cffaf845246d51cf80db81c965126e68e39d79b2168a37c0377eb273a76",
-      "size": 4421,
-      "url": "packages/by-hash/17198cffaf845246d51cf80db81c965126e68e39d79b2168a37c0377eb273a76.json"
+      "sha256": "55f75973650043516ee83791790d01356aed2b23f3f675c3ebc46e040b304bfa",
+      "size": 5226,
+      "url": "packages/by-hash/55f75973650043516ee83791790d01356aed2b23f3f675c3ebc46e040b304bfa.json"
     },
     "cmake": {
       "sha256": "ed39d0a285553b889897148b16225c02a29135cdcadbd5e396e843567b0ea2b0",
@@ -60,9 +60,9 @@
       "url": "packages/by-hash/d85113e10eeccfd3e475ecb441469aa7d990f6949c98a827c9e03b9fb8f6d6b5.json"
     },
     "flang": {
-      "sha256": "a0b7461fc0e37c8d1241446f3bf6409bdea472ec7dde05f9b41cecb5af1d7845",
-      "size": 3423,
-      "url": "packages/by-hash/a0b7461fc0e37c8d1241446f3bf6409bdea472ec7dde05f9b41cecb5af1d7845.json"
+      "sha256": "ffd30cdcb1c3b891252983800c77d4d5aaceeb4f7b828497b44061db958460e4",
+      "size": 4062,
+      "url": "packages/by-hash/ffd30cdcb1c3b891252983800c77d4d5aaceeb4f7b828497b44061db958460e4.json"
     },
     "gemini-cli": {
       "sha256": "3cbb55e784c84e4fb26c57fbfba61baf4e49ce3b5fe6c8073b4772089f668d0c",
@@ -263,6 +263,11 @@
       "sha256": "fdd20da5259dcdb4b8c79d30bd67c923e2617849476379f0ac4cd87e9ab305aa",
       "size": 2861,
       "url": "packages/by-hash/fdd20da5259dcdb4b8c79d30bd67c923e2617849476379f0ac4cd87e9ab305aa.json"
+    },
+    "yurt-sdk-libs": {
+      "sha256": "55feb4c9b52f4227ebba5f7d4bc7a4f909f5e5805225d19c6014b6c562b28c27",
+      "size": 614,
+      "url": "packages/by-hash/55feb4c9b52f4227ebba5f7d4bc7a4f909f5e5805225d19c6014b6c562b28c27.json"
     },
     "yurt-wasm-postlink": {
       "sha256": "4837357668e27b6f6e66642760d6a9e97ac311eb9fb74ad76c3e134129208f4a",
