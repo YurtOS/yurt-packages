@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "index_version": 280,
-  "generated_at": "2027-01-01T17:00:10Z",
-  "expires_at": "2027-01-08T17:00:10Z",
+  "index_version": 281,
+  "generated_at": "2027-01-02T05:02:13Z",
+  "expires_at": "2027-01-09T05:02:13Z",
   "packages": {
     "bash": {
       "sha256": "7da78b810e8b62f2b81584577e08087314dabdbb94b3e82bff1b96f6d8a6f8f9",
@@ -265,9 +265,9 @@
       "url": "packages/by-hash/fdd20da5259dcdb4b8c79d30bd67c923e2617849476379f0ac4cd87e9ab305aa.json"
     },
     "yurt-wasm-postlink": {
-      "sha256": "c9f90e555de9588e5e38998fd6068ddaf51b77b7bc3ff6bd452e84dbd5a0a760",
-      "size": 1825,
-      "url": "packages/by-hash/c9f90e555de9588e5e38998fd6068ddaf51b77b7bc3ff6bd452e84dbd5a0a760.json"
+      "sha256": "4837357668e27b6f6e66642760d6a9e97ac311eb9fb74ad76c3e134129208f4a",
+      "size": 2481,
+      "url": "packages/by-hash/4837357668e27b6f6e66642760d6a9e97ac311eb9fb74ad76c3e134129208f4a.json"
     },
     "yurtos-x86": {
       "sha256": "167e53a6b8a693f1c2202a225f71dd82bcd1b0db4a6983dcaa27cf7c8dc46d41",
